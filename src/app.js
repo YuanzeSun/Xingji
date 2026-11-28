@@ -1111,10 +1111,10 @@ function boardingLoyaltyEditor(record) {
     [program, [program, airlineNameForCode(program)].filter(Boolean).join(' · ')]);
   const picker = plans.length ? `<div class="full-field" data-profile-loyalty ${canChooseMembership(record) ? '' : 'hidden'}>
     <label class="field"><span>已保存的常旅客计划</span><select>${selectOptions([['', '选择计划'], ...plans], '')}</select></label></div>` : '';
-  return `<details class="editor-extra" data-boarding-fields="loyalty" ${scanned || keys.some(key => record[key]) ? 'open' : ''}>
-    <summary>${scanned ? '常旅客与代码共享' : '常旅客'}</summary>
+  return `<section class="editor-extra editor-section" data-boarding-fields="loyalty">
+    <h3>${scanned ? '常旅客与代码共享' : '常旅客'}</h3>
     <div class="form-grid">${picker}${keys.map(key => field(key, record, { hint: hints[key] })).join('')}</div>
-  </details>`;
+  </section>`;
 }
 
 function flightEditorSections(record) {
@@ -1332,7 +1332,6 @@ function editRecord(record, {
       const loyalty = form.querySelector('[data-boarding-fields="loyalty"]');
       if (hasOriginalBoardingCode(draft) !== Boolean(form.elements.marketingFlightNumber)) loyalty.outerHTML = boardingLoyaltyEditor(draft);
       else {
-        if (BOARDING_LOYALTY_FIELDS.some(key => draft[key])) loyalty.open = true;
         const picker = loyalty.querySelector('[data-profile-loyalty]');
         if (picker) picker.hidden = !canChooseMembership(draft);
       }

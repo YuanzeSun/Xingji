@@ -79,6 +79,7 @@ test('manual entry always previews, validates required fields and resolves airpo
   fill('type','flight');fill('passenger','示例旅客');fill('identity','p000001');fill('seat','24k');fill('seatClass','m1');fill('departureTime','12:00');assert.match(document.querySelector('[name="seat"]').closest('.field').textContent.trim(),/^座位号\*/);assert.equal(document.querySelector('[data-field-source="seat"]').textContent,'手动输入');
   const seatClass=document.querySelector('input[name="seatClass"]');
   assert.equal(seatClass.value,'M1');assert.equal(seatClass.required,true);assert.equal(seatClass.hidden,false);
+  assert.equal(seatClass.placeholder, '如：R');
   assert.equal(document.querySelector('[data-seat-preset]'),null);
   const englishName=document.querySelector('[data-bcbp="passenger"]');
   englishName.value='li/ming';englishName.dispatchEvent(new window.InputEvent('input',{bubbles:true}));
@@ -102,6 +103,7 @@ test('manual entry always previews, validates required fields and resolves airpo
   assert.ok(document.querySelector('section[data-boarding-fields="baggage"] [name="baggageTagNumbers"]'));
   assert.equal(document.querySelector('[name="marketingCarrier"], [name="marketingFlightNumber"]'), null);
   const program = document.querySelector('[name="frequentFlyerCarrier"]');
+  assert.equal(program.closest('[data-boarding-fields="loyalty"]').tagName, 'SECTION');
   assert.match(document.getElementById(program.getAttribute('aria-describedby')).textContent, /凤凰知音 CA（国航、深航共用）、厦航白鹭 MF、汉莎 LH/);
   fill('boardingCodeOperatingFlight', 'nh 964');
   fill('baggageTagNumbers', '0123456789');

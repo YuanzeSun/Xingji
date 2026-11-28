@@ -8,7 +8,7 @@ export function seatClassField(record) {
   const required = requiredRecordFields(record).includes('seatClass');
   const marks = ticketRequiredMark(record, 'seatClass', required) + fieldSourceBadge('seatClass', record);
   if (record.type === 'flight') {
-    return `<label class="field"><span>舱位代码${marks}</span><input type="text" name="seatClass" value="${e(value)}" ${required ? 'required' : ''} spellcheck="false" /></label>`;
+    return `<label class="field"><span>舱位代码${marks}</span><input type="text" name="seatClass" value="${e(value)}" placeholder="如：R" ${required ? 'required' : ''} spellcheck="false" /></label>`;
   }
   const custom = !!value && !RAIL_SEAT_CLASSES.includes(value);
   const presets = RAIL_SEAT_CLASSES.map(label => `<option value="${e(label)}" ${value === label ? 'selected' : ''}>${e(label)}</option>`).join('');

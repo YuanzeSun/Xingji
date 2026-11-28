@@ -52,7 +52,7 @@ test('the app saves generated code edits immediately, persists provenance, and k
     await open('original');
     assert.equal(document.querySelector('[data-bcbp-fields]').disabled,true);
     const purchase = document.querySelector('[name="marketingFlightNumber"]');
-    assert.equal(purchase.closest('details').open, true);
+    assert.equal(purchase.closest('[data-boarding-fields="loyalty"]').tagName, 'SECTION');
     assert.equal(purchase.readOnly, false);
     assert.equal(purchase.value, '');
     assert.equal(purchase.closest('.field').previousElementSibling.querySelector('input').name, 'marketingCarrier');
