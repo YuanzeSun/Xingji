@@ -19,7 +19,7 @@ test('rail and flight require their visible essential fields, with carriage limi
 });
 
 test('ticket forms and archive imports require a complete identity when one is provided', () => {
-  const record = createRecord({ type: 'flight', template: 'air-boarding-pass', flightStatus: 'open',
+  const record = createRecord({ type: 'flight', template: 'air-boarding-pass',
     origin: 'PEK', destination: 'HND', passenger: 'DEMO/TRAVELER', identity: 'AB1234＊＊' });
   assert.throws(() => validateTicketForm(record), /证件号不能包含星号/);
   assert.throws(() => mergeBackupRecords([], [record]), /证件号不能包含星号/);

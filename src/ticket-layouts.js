@@ -15,7 +15,6 @@ import { uppercaseName } from './uppercase-input.js';
 import { renderBoardingCode, boardingCodeSize } from './boarding-code.js';
 import { airlineLogo } from './airline-logo.js';
 import { isRefundReceipt } from './record-kind.js';
-import { isInactiveFlight } from './flight-status.js';
 import { isAnonymousRedTemplate, isOldRedTemplate, isRailReceiptTemplate } from './rail-template.js';
 import { PINYIN_ADVANCES, PINYIN_TRACKING } from './data/rail-pinyin-metrics.js';
 const text = (x, y, value, size = 30, family = 'TicketSong', attrs = '') => value ? `<text x="${x}" y="${y}" font-size="${size}" font-family="${family},TicketRailFallback,TicketSong,serif" ${attrs}>${esc(value)}</text>` : '';
@@ -339,9 +338,6 @@ function baggageSticker(record, baggage, presentation, mark) {
 function flight(r) {
   const presentation = boardingPresentation(r), words = presentation.words;
   const baggage = boardingBaggage(r);
-  const inactive = isInactiveFlight(r), open = r.flightStatus === 'open';
-  const statusLabel = presentation.language === 'zh' ? open ? 'OPEN / 未定航班' : 'VOID / 无效票' : open ? 'OPEN / UNDATED' : 'VOID / INVALID';
-  const service = r.service || (open ? 'OPEN' : '');
   const label = (x, y, value) => text(x, y, value, 14, 'TicketHei', 'fill="#565c5c"');
   const printed = (x, y, value, size = 26, width = 320, family = 'TicketMono,TicketHei', attrs = '') => {
     const string = String(value || '—'), units = textUnits(string);
@@ -388,8 +384,8 @@ function flight(r) {
   <g fill="#1a2022">
     <g data-boarding-section="main">
       ${label(35, 100, words.name)}${printed(35, 135, presentation.passenger, 28, 410)}
-      ${label(35, 181, words.flight)}${printed(35, 215, service, 29, 165)}
-      ${label(233, 181, words.date)}${printed(233, 215, boardingDate(r.departureDate) || (open ? 'OPEN' : ''), 25, 212)}
+      ${label(35, 181, words.flight)}${printed(35, 215, r.service, 29, 165)}
+      ${label(233, 181, words.date)}${printed(233, 215, boardingDate(r.departureDate), 25, 212)}
       ${label(35, 260, words.from)}${label(265, 260, words.to)}
       ${originName.markup}${destinationName.markup}
       ${printed(35, 321, r.originCode, 18, 190)}${printed(265, 321, r.destinationCode, 18, 183)}
@@ -402,16 +398,14 @@ function flight(r) {
       ${label(710, 300, words.departure)}${printed(710, 339, r.departureTime, 31, 155)}
       ${code}
       ${r.aircraft || r.aircraftRegistration ? `<g data-boarding-aircraft="true">${r.aircraft ? label(510, 383, words.aircraft) + printed(610, 383, r.aircraft, 18, 255) : ''}${r.aircraftRegistration ? label(510, r.aircraft ? 416 : 383, words.registration) + printed(610, r.aircraft ? 416 : 383, r.aircraftRegistration, 20, 255) : ''}</g>` : ''}
-      ${inactive ? `<g data-flight-status="${r.flightStatus}" aria-label="${statusLabel}" fill="#a04039"><rect x="510" y="429" width="355" height="29" rx="2" fill="none" stroke="#a04039" stroke-width="1.5"/>${text(687, 450, statusLabel, 21, 'TicketMono,TicketHei', 'text-anchor="middle"')}</g>` : ''}
       ${r.ticketNumber ? printed(35, 475, words.ticket + ' ' + r.ticketNumber, 17, 410) : ''}
       ${r.pnr ? printed(510, 475, words.pnr + ' ' + r.pnr, 17, 355) : ''}
       ${destinationMark}${departureMark}
     </g>
     <g data-boarding-section="stub">
       ${label(930, 100, words.name)}${printed(930, 133, presentation.passenger, 22, 270)}
-      ${label(930, 181, words.flight)}${label(1084, 181, words.date)}${printed(930, 215, service, 26, 140)}${printed(1084, 215, boardingDate(r.departureDate) || (open ? 'OPEN' : ''), 21, 120)}
+      ${label(930, 181, words.flight)}${label(1084, 181, words.date)}${printed(930, 215, r.service, 26, 140)}${printed(1084, 215, boardingDate(r.departureDate), 21, 120)}
       ${label(930, 264, words.route)}${printed(930, 297, [r.originCode, r.destinationCode].filter(Boolean).join(' - ') || [presentation.origin, presentation.destination].filter(Boolean).join(' - '), 27, 270)}
-      ${inactive ? `<g data-flight-status="${r.flightStatus}" aria-label="${statusLabel}" fill="#a04039"><rect x="930" y="310" width="270" height="25" rx="2" fill="none" stroke="#a04039" stroke-width="1.5"/>${text(1065, 328, statusLabel, 18, 'TicketMono,TicketHei', 'text-anchor="middle"')}</g>` : ''}
       ${label(930, 351, words.gate)}${label(1084, 351, words.seat)}${printed(930, 398, r.gate, 35, 125)}${printed(1084, 401, r.seat, 43, 120)}
       ${label(930, 444, words.boarding)}${label(1084, 444, words.terminal)}${printed(930, 477, r.boardingTime, 26, 140)}${printed(1084, 477, r.departureTerminal, 25, 120)}
     </g>

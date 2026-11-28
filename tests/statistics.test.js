@@ -25,7 +25,6 @@ test('repeat visits group physical vehicle IDs and expose only the included trip
     flight({ id: 'first-flight', service: 'CA181', aircraftRegistration: 'b1813' }),
     flight({ id: 'second-flight', service: 'CA182', departureDate: '2024-03-05', aircraftRegistration: 'Ｂ－１８１３' }),
     flight({ id: 'once', aircraftRegistration: 'B-1814' }),
-    flight({ id: 'invalid', aircraftRegistration: 'B-1814', flightStatus: 'invalid' }),
     flight({ id: 'deleted-flight', aircraftRegistration: 'B-1814', deleted: true })
   ];
   const data = journeyStatistics(rows, range);
@@ -64,7 +63,6 @@ test('rail and flight mileage count recorded values within the date range indepe
   const rows = [
     rail({ railMileage: '1318' }), tracked, flight({ id: 'untracked', flightDistance: '9999' }),
     createRecord({ ...tracked, id: 'track-only', flightDistance: '' }),
-    createRecord({ ...tracked, id: 'void', flightStatus: 'invalid' }),
     createRecord({ ...tracked, id: 'deleted', deleted: true })
   ];
   const all = journeyStatistics(rows, range);
@@ -107,7 +105,6 @@ test('rail and flight travel times are totaled independently across dates, time 
     createRecord({ ...overnight, arrivalDate: '', arrivalTime: '01:10' }),
     createRecord({ ...overnight, arrivalDate: '2024-02-29' }),
     createRecord({ ...overnight, template: 'rail-refund-receipt' }),
-    createRecord({ ...actual, flightStatus: 'invalid' }),
     createRecord({ ...planned, deleted: true })];
   const all = journeyStatistics(rows, range);
   assert.deepEqual(all.travelTime, { rail: { minutes: 100, trips: 1 }, flight: { minutes: 1275, trips: 4 } });
@@ -141,7 +138,7 @@ test('ticket fare totals follow the journey date range and distinguish zero pric
     rail({ price: '0.1' }), rail({ price: '0.20', template: 'rail-supplement', railSupplementFee: '0.10' }),
     rail({ id: 'missing-rail-fare' }), rail({ price: '20', template: 'rail-refund-receipt' }),
     flight({ price: '0' }), flight({ price: '1024.57', departureDate: '2024-03-02' }),
-    flight({ price: '300', flightStatus: 'invalid' }), flight({ price: '400', departureDate: '2024-03-03' }),
+    flight({ price: '400', departureDate: '2024-03-03' }),
     flight({ id: 'missing-flight-fare', departureDate: '2024-03-02' })
   ];
   const options = { dateTo: '2024-03-02' };
@@ -280,7 +277,6 @@ test('the arrival delay chart preserves exact counts across midnight and clock c
     trip('12:45', { actualArrivalDate: '' }),
     trip('12:45', { arrivalDate: '' }),
     trip('12:45', { destination: '未识别机场' }),
-    trip('15:00', { flightStatus: 'invalid' }),
     trip('15:00', { deleted: true })
   );
   const all = journeyStatistics(rows, range);
@@ -408,7 +404,7 @@ test('the airline ranking merges recognized aliases and switches between operati
       boardingCode: code, boardingCodeSource: 'generated', boardingLegIndex: '0', boardingCodeOperatingFlight: 'CX1234' }),
     flight({ service: 'CA124', marketingCarrier: 'CA' }), flight({ service: 'YY12' }),
     flight({ airline: 'JL', departureDate: '2024-01-01' }), flight({ airline: 'JL', departureDate: '2200-01-01' }),
-    flight({ airline: 'JL', flightStatus: 'open' }), flight({ airline: 'JL', deleted: true })
+    flight({ airline: 'JL', deleted: true })
   ];
   const options = { ...range, dateFrom: '2024-03-01' }, before = JSON.stringify(rows);
   const result = journeyStatistics(rows, options, '2026-11-25');

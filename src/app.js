@@ -58,7 +58,6 @@ import { bindAirlinePicker } from './reference-suggestions.js';
 import { airlineNameForCode } from './airline-codes.js';
 import { bindAirportPicker } from './airport-picker.js';
 import { bindStationPicker } from './station-picker.js';
-import { FLIGHT_STATUSES } from './flight-status.js';
 import { isRefundReceipt, isJourneyRecord } from './record-kind.js';
 import { bindUppercaseInputs } from './uppercase-input.js';
 import { applyProfileDefaults, applyTicketIdentity, profileMembershipNumber } from './personal-profile.js';
@@ -88,7 +87,7 @@ const icons = {
   chart: '<path d="M4 3v17h17M7 14l4-5 4 3 5-7"/>'
 };
 const icon = (name, cls = '') => `<svg class="icon ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name] || icons.ticket}</svg>`;
-const labels = { ...BOARDING_METADATA_LABELS, flightStop: '经停机场', ...SUPPLEMENT_FIELDS, railPlatform:'上车站台', type: '交通方式', template: '票面样式', origin: '出发站 / 机场', destination: '到达站 / 机场', originCity: '出发城市', destinationCity: '到达城市', originCode: '出发站拼音 / 机场码', destinationCode: '到达站拼音 / 机场码', service: '车次 / 航班号', departureDate: '出发日期', departureTime: '出发时间', arrivalDate: '到达日期', arrivalTime: '到达时间', departureZone: '出发地时区', arrivalZone: '到达地时区', passenger: '旅客姓名', identity: '证件号（身份证 / 护照）', carriage: '车厢', seat: '座位 / 铺位', seatClass: '席别 / 舱位', price: '票价（元）', orderNumber: '订单号', ticketNumber: '票号', saleCode: '底部售票码', issuer: '售票站', gate: '检票口 / 登机口', departureTerminal: '出发航站楼', arrivalTerminal: '到达航站楼', boardingTime: '登机时间', airline: '航空公司', flightStatus: '机票状态', aircraft: '机型', railBureau: '担当路局', railModel: '车型', railTrainsets:'车组编号', railInvoice:'电子报销凭证资料', railPowerSupply:'供电制式', railMileage:'铁路里程（km）', flightTrack: '飞行航迹', flightDistance:'航程距离（km）', railRunner: '担当客运段', railCarOwner: '车辆归属单位', railJourney: '铁路行程资料', aircraftRegistration: '飞机编号', pnr: '订座编号 PNR', provenance: '票面性质', deleted: '删除状态', ticketMarks: '票面标识', ticketCode: '条码', boardingCode: '机票条码' };
+const labels = { ...BOARDING_METADATA_LABELS, flightStop: '经停机场', ...SUPPLEMENT_FIELDS, railPlatform:'上车站台', type: '交通方式', template: '票面样式', origin: '出发站 / 机场', destination: '到达站 / 机场', originCity: '出发城市', destinationCity: '到达城市', originCode: '出发站拼音 / 机场码', destinationCode: '到达站拼音 / 机场码', service: '车次 / 航班号', departureDate: '出发日期', departureTime: '出发时间', arrivalDate: '到达日期', arrivalTime: '到达时间', departureZone: '出发地时区', arrivalZone: '到达地时区', passenger: '旅客姓名', identity: '证件号（身份证 / 护照）', carriage: '车厢', seat: '座位 / 铺位', seatClass: '席别 / 舱位', price: '票价（元）', orderNumber: '订单号', ticketNumber: '票号', saleCode: '底部售票码', issuer: '售票站', gate: '检票口 / 登机口', departureTerminal: '出发航站楼', arrivalTerminal: '到达航站楼', boardingTime: '登机时间', airline: '航空公司', aircraft: '机型', railBureau: '担当路局', railModel: '车型', railTrainsets:'车组编号', railInvoice:'电子报销凭证资料', railPowerSupply:'供电制式', railMileage:'铁路里程（km）', flightTrack: '飞行航迹', flightDistance:'航程距离（km）', railRunner: '担当客运段', railCarOwner: '车辆归属单位', railJourney: '铁路行程资料', aircraftRegistration: '飞机编号', pnr: '订座编号 PNR', provenance: '票面性质', deleted: '删除状态', ticketMarks: '票面标识', ticketCode: '条码', boardingCode: '机票条码' };
 const imports = { task: null, backup: null, railPoints: null };
 let importView = 0;
 const state = { records: [], base: [], settings: sharedSettings(), settingsBase: sharedSettings(), flightKeyDraft: null, settingsError: '', page: 'archive', profileDraft: null, profileBase: null, profileDirty: false, profileError: '', filters: searchOptions(), filterOpen: false, mapView: { layers: ['airway', 'railway'], year: 'all' }, limit: 48, showDemo: false, config: null, syncMeta: { verified: false, pending: false, head: '', revision: 0 }, connectionStatus: 'checking', saving: false, syncing: false, lastSync: null, syncMessage: '', resetRequest: null, resetting: false, flightYear: String(new Date().getFullYear()), flightResultYear: null, flightResult: null };
@@ -996,7 +995,7 @@ function viewRecord(id) {
     <summary>数据来源 · ${record.sources.length} 条</summary>
     ${record.sources.map(source => `<p>${e(source.label)}<span>${e(source.at.slice(0, 10))}</span></p>`).join('')}
   </details>` : '';
-  const service = record.service || (record.flightStatus === 'open' ? 'OPEN' : '班次待补充');
+  const service = record.service || '班次待补充';
   const heading = `<span class="heading-service">${e(service)}</span><span class="heading-route">${e(record.origin || '出发地')} <span class="muted">→</span> ${e(record.destination || '到达地')}</span>`;
   openModal(modalHead(heading, demo ? '虚构示例' : '') + `
     <div class="detail-preview">${preview}</div>
@@ -1171,10 +1170,9 @@ function editRecord(record, {
   const flight = draft.type === 'flight';
   const sharedEdits = flight ? (preserve && editor?.sharedEdits || new Set()) : undefined;
   editor = { original, draft, imported, editingSaved, serviceFixed, context, dirty: preserve, passengerEdited, photo, flightStopInput, sharedEdits };
-  const ticketEntry = field('type', draft, { full: !flight, options: [['rail', '火车票'], ['flight', '机票']] })
+  const ticketEntry = field('type', draft, { full: true, options: [['rail', '火车票'], ['flight', '机票']] })
     + (flight
       ? '<input type="hidden" name="template" value="air-boarding-pass" />'
-        + field('flightStatus', draft, { options: Object.entries(FLIGHT_STATUSES) })
         + ticketCodeEditor(draft, { editingSaved })
       : ticketCodeEditor(draft, { fromScan:!!localFileURL, editingSaved }) + railReceiptControls() + railPhotoControls() + railTicketOptions(draft));
   const requiredHint = `<span class="editor-required-hint"><span><b class="required-mark" role="img" aria-label="红色星号">*</b> 保存必填</span><span><b class="required-mark barcode-required-mark" role="img" aria-label="蓝色星号">*</b> 生成${flight ? '条码' : '二维码'}必填</span></span>`;
@@ -1413,7 +1411,7 @@ function editRecord(record, {
     }
     if (draft.railJourney && !railJourneyMatches(draft)) draft.railJourney='';
     editor.dirty = true;
-    if (previousRecord.flightStatus !== draft.flightStatus || previousRecord.template !== draft.template) { editRecord(draft, { imported, preserve: true, original }); return; }
+    if (previousRecord.template !== draft.template) { editRecord(draft, { imported, preserve: true, original }); return; }
     if(flight)updatePersonalFields(previousRecord);
     refreshFieldSources(form,draft);
     refreshTicketFieldLocks(form,draft);

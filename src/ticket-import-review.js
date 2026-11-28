@@ -70,7 +70,7 @@ function importMatch(existing, incoming) {
   return { record: existing, strong, reason, conflicts };
 }
 
-const excluded = new Set(['type', 'template', 'flightStatus', 'provenance', 'deleted', 'fieldSources',
+const excluded = new Set(['type', 'template', 'provenance', 'deleted', 'fieldSources',
   'lookupValues', 'ticketMarks', ...BOARDING_FIELDS]);
 
 function supplement(existing, incoming) {

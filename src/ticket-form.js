@@ -25,8 +25,8 @@ const journeyFields = ['origin', 'destination', 'service', 'departureDate'];
 const passengerFields = ['passenger', 'seat', 'seatClass'];
 const flightFields = [...journeyFields, ...passengerFields];
 const railFields = [...journeyFields, 'departureTime', ...passengerFields];
-export function requiredTicketFields(type, template, flightStatus = 'normal', railStanding = false) {
-  if (type === 'flight') return ['open', 'invalid'].includes(flightStatus) ? ['origin', 'destination', 'passenger'] : flightFields;
+export function requiredTicketFields(type, template, railStanding = false) {
+  if (type === 'flight') return flightFields;
   if (template === 'rail-supplement') return journeyFields;
   const fields = template === 'rail-refund-receipt'
     ? [...journeyFields, 'passenger', 'price']
@@ -38,7 +38,7 @@ export function requiredRecordFields(record) {
   if (record.template !== 'rail-refund-receipt' && isRailPointsRecord(record)) {
     return journeyFields;
   }
-  return requiredTicketFields(record.type, record.template, record.flightStatus, record.railStanding);
+  return requiredTicketFields(record.type, record.template, record.railStanding);
 }
 
 export function ticketFieldLabel(key, type, fallback = key) {

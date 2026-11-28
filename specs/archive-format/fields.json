@@ -40,7 +40,6 @@
     "arrivalTerminal",
     "boardingTime",
     "airline",
-    "flightStatus",
     "aircraft",
     "aircraftRegistration",
     "railBureau",

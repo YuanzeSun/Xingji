@@ -100,7 +100,6 @@ export function demoRecords(today=todayDate()){
       values.sources.push({kind:'rail-lookup',label:'RailGo 列车与铁路线路快照（示例日期用于展示）',at:values.railJourney.queriedAt});
     }else{
       values.arrivalDate=values.actualDepartureDate=values.actualArrivalDate=values.departureDate;
-      values.flightStatus='normal';
       if (row.service === 'CA181') values.flightTrack = {
         flightStr: flightTrackRequest(values), queriedAt: verifiedAt,
         segments: [[[116.59, 40.08], [116.76, 40.04], [117.14, 39.97], [118.61, 39.53], [120.21, 39.51],

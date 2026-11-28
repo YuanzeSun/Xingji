@@ -55,7 +55,7 @@ test('demo flights have independent boarding codes and cover the aircraft groupi
   const baggage = boardingBaggageIndex(rows);
   for(const record of rows){
     const code=readBoardingCode(record.boardingCode);assert.equal(record.boardingCodeSource,'generated');assert.equal(code.service,record.service);assert.equal(code.originCode,record.originCode);assert.equal(code.destinationCode,record.destinationCode);assert.equal(code.seat,record.seat);assert.equal(code.cabin,record.seatClass);assert.equal(code.pnr,record.pnr);assert.equal(atob(record.boardingCode.rawBytes)[22],' ');
-    for(const key of ['airline','aircraft','aircraftRegistration','departureTerminal','arrivalTerminal','boardingTime','pnr','flightStatus','flightDistance','actualDepartureDate','actualDepartureTime','actualArrivalDate','actualArrivalTime','frequentFlyerCarrier','frequentFlyerNumber','marketingCarrier'])assert.ok(record[key],record.service+' '+key);
+    for(const key of ['airline','aircraft','aircraftRegistration','departureTerminal','arrivalTerminal','boardingTime','pnr','flightDistance','actualDepartureDate','actualDepartureTime','actualArrivalDate','actualArrivalTime','frequentFlyerCarrier','frequentFlyerNumber','marketingCarrier'])assert.ok(record[key],record.service+' '+key);
   }
   assert.deepEqual(rows.filter(record => baggage.get(record.id)?.sticker).map(record => record.service), ['CA181', 'MU9901']);
   const first = rows.find(record => record.service === 'CA181'), onward = rows.find(record => record.service === 'NH108');

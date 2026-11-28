@@ -75,7 +75,7 @@ test('same-city and empty maps remain finite and retain their tickets', () => {
 });
 
 test('individual journeys retain repeated and return flights while air routes merge both directions by airport pair', () => {
-  const records = [flight(), flight({id:'repeat'}), flight({id:'return',origin:'东京羽田',destination:'北京首都'}), flight({id:'other',origin:'北京大兴'}), flight({id:'open',flightStatus:'open'})];
+  const records = [flight(), flight({id:'repeat'}), flight({id:'return',origin:'东京羽田',destination:'北京首都'}), flight({id:'other',origin:'北京大兴'}), flight({id:'deleted',deleted:true})];
   const trips = journeyNetwork(records, {type:'flight',deduplicate:false}), routes = journeyNetwork(records,{type:'flight'});
   assert.equal(trips.mapped,4);assert.equal(trips.routes.length,4);assert.equal(routes.routes.length,2);
   assert.equal(routes.routes.find(route=>route.records.length===3).records.length,3);

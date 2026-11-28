@@ -15,8 +15,8 @@ test('list view keeps ticket actions and selection without constructing ticket f
   assert.equal(dom.window.document.querySelector('[data-action="view"]').dataset.id,'a');
   assert.equal(dom.window.document.querySelector('.ticket-preview'),null);
   assert.match(dom.window.document.body.textContent,/<示例>/);assert.equal(dom.window.document.querySelector('示例'),null);
-  const markup=timeline([rail('a'),rail('fee',{template:'rail-refund-receipt'}),rail('open',{type:'flight',template:'air-boarding-pass',flightStatus:'open'})],icon);
-  assert.match(markup,/timeline-list-compact/);assert.match(markup,/data-id="fee"/);assert.match(markup,/data-id="open"/);assert.doesNotMatch(markup,/ticket-preview/);
+  const markup=timeline([rail('a'),rail('fee',{template:'rail-refund-receipt'}),createRecord({id:'flight',type:'flight',template:'air-boarding-pass',service:'CA181',departureDate:'2026-11-16'})],icon);
+  assert.match(markup,/timeline-list-compact/);assert.match(markup,/data-id="fee"/);assert.match(markup,/data-id="flight"/);assert.doesNotMatch(markup,/ticket-preview/);
   dom.window.close();
 });
 

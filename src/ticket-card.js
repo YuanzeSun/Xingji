@@ -6,7 +6,7 @@ import {flightCabinLabel} from './seat-classes.js';
 
 const kind = record => isRefundReceipt(record) ? '退票费凭证' : record.type === 'rail' ? '火车票' : '机票';
 const routeLabel = record => `${record.service || '票据'} ${record.origin || '出发地待补充'}至${record.destination || '到达地待补充'}`;
-const serviceLabel = (record, fallback = '班次待补充') => record.service || (record.flightStatus === 'open' ? 'OPEN' : fallback);
+const serviceLabel = (record, fallback = '班次待补充') => record.service || fallback;
 export function ticketSelection(record, selected) {
   return `<label class="card-select"><input type="checkbox" data-archive-select="${e(record.id)}" ${selected ? 'checked' : ''} aria-label="选择 ${e(routeLabel(record))} ${e(formatDate(record.departureDate))}票据"/></label>`;
 }

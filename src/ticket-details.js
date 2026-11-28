@@ -9,7 +9,6 @@ import { readBoardingCode } from './bcbp.js';
 import { barcodePayloadMarkup } from './barcode-payload.js';
 import { flightPassengerName } from './flight-passenger.js';
 import { ACTUAL_FLIGHT_FIELDS, flightTimeZoneLabel } from './flight-times.js';
-import { FLIGHT_STATUSES } from './flight-status.js';
 import { boardingMetadataDetails } from './boarding-details.js';
 import { railInvoiceDetails } from './rail-invoice.js';
 import { SUPPLEMENT_FIELDS } from './rail-template.js';
@@ -40,7 +39,6 @@ function flightSections(record) {
     ]],
     ['baggage', '行李与常旅客', metadata.filter(([key]) => !codeshare(key))],
     ['booking', '票务与条码', [
-      ['flightStatus', FLIGHT_STATUSES[record.flightStatus || 'normal']],
       ['price', record.price && `¥${record.price}`],
       ...values(record, 'pnr', 'ticketNumber'),
       ['boardingCode', record.boardingCode ? '已保存条码数据' : '未收录']

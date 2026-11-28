@@ -33,7 +33,7 @@ const domesticCoordinates = [[[116.40673, 39.49975], [110.092, 38.549], [102.044
 test('flight tracks are keyed to the dated airport pair and never change the journey map', () => {
   assert.equal(flightTrackRequest(flight), flightStr);
   assert.throws(() => flightTrackRequest({ ...flight, destination: '', destinationCode: '' }), /到达机场/);
-  assert.throws(() => flightTrackRequest({ ...flight, flightStatus: 'open' }), /无法查询/);
+  assert.throws(() => flightTrackRequest({ ...flight, deleted: true }), /无法查询/);
   const track = readFlightTrack({ content: [{ type: 'text', text: JSON.stringify(payload) }] }, flightStr, '2026-11-24T00:00:00.000Z');
   assert.deepEqual(track.segments, coordinates);
   assert.equal(readFlightTrack({ structuredContent: { items: [] } }, flightStr), undefined);
