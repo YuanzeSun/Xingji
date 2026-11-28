@@ -5,6 +5,7 @@ import { dateLabel, todayDate } from './journey-date.js';
 import { journeyStatistics, statisticsOptions, tripSeries, countryName } from './statistics-model.js';
 import { rankingViews, rankingChartMarkup } from './statistics-ranking.js';
 import { showRelatedTickets } from './related-tickets.js';
+import { airlineIataForName } from './airline-codes.js';
 
 const empty = text => `<p class="statistics-empty">${text}</p>`;
 const metricMarkup = (value, unit, maximumFractionDigits = 0, minimumFractionDigits = 0) =>
@@ -74,7 +75,12 @@ export function mountStatistics(container, records, { options = {}, canEdit = ()
   function rankingPlot(kind, view) {
     const { title, data, emptyText } = rankings[kind];
     const rows = statistics[data];
-    return !rows.length && emptyText ? empty(emptyText) : rankingChartMarkup(title, rows, view);
+    if (!rows.length && emptyText) return empty(emptyText);
+    const displayRows = kind === 'airlines' ? rows.map(row => {
+      const code = airlineIataForName(row.name);
+      return code ? { ...row, name: `${code} ${row.name}` } : row;
+    }) : rows;
+    return rankingChartMarkup(title, displayRows, view);
   }
   function rankingPanel(kind) {
     const { title, data, unit, option, label, unknown, unknownLabel, unknownDetails } = rankings[kind];

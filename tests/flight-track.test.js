@@ -78,6 +78,7 @@ test('flight track queries run in the editor and saved tracks replay in details'
   Object.defineProperty(globalThis, 'navigator', { value: window.navigator, configurable: true });
   Object.defineProperty(globalThis, 'indexedDB', { value: indexedDB, configurable: true });
   window.scrollTo = () => {};
+  globalThis.confirm = () => true;
   window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
   window.HTMLDialogElement.prototype.close = function () { this.open = false; };
   let sequence = 0;
@@ -135,6 +136,7 @@ test('flight track queries run in the editor and saved tracks replay in details'
     element('[data-action=edit]').click();
     const query = await waitFor(() => element('[data-flight-lookup]:not(:disabled)'));
     assert.deepEqual([...element('.flight-lookup').querySelectorAll('button')].map(button => button.textContent), ['查询并补全']);
+    assert.equal(element('[data-flight-track-editor]').hidden, true);
     assert.equal(requests.length, 0);
     query.click();
     query.click();
@@ -143,6 +145,13 @@ test('flight track queries run in the editor and saved tracks replay in details'
     query.click();
     await waitFor(() => element('[data-flight-status]')?.textContent.includes('已有信息均已填写'));
     assert.equal(server.records()[0].flightTrack, undefined);
+    const preview = element('[data-preview-flight-track]');
+    preview.click();
+    await waitFor(() => element('#flight-track-preview [data-flight-stopover="ANC"]'));
+    assert.equal(preview.getAttribute('aria-expanded'), 'true');
+    assert.equal(requests.length, 1);
+    preview.click();
+    assert.equal(element('#flight-track-preview').hidden, true);
     element('#editor-form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
     await waitFor(() => !element('dialog'));
     element('[data-action=view]').click();
@@ -214,8 +223,18 @@ test('flight track queries run in the editor and saved tracks replay in details'
     assert.equal(element('.flight-track-highlight path').style.strokeDashoffset, '0');
     assert.equal(requests.length, 1);
 
-    element('[data-action=close-modal]').click();
+    element('[data-action=edit]').click();
+    await waitFor(() => element('[data-remove-flight-track]:not(:disabled)'));
+    element('[data-preview-flight-track]').click();
+    await waitFor(() => element('#flight-track-preview svg'));
+    element('[data-remove-flight-track]').click();
+    assert.equal(element('[data-flight-track-editor]').hidden, true);
+    assert.match(element('[data-flight-status]').textContent, /保存后生效/);
+    assert.ok(server.records()[0].flightTrack);
+    element('.ticket-editor-modal [data-action=close-modal]').click();
     await waitFor(() => !element('dialog'));
+    assert.ok(server.records()[0].flightTrack);
+    assert.equal(requests.length, 1);
     Object.defineProperty(window.navigator, 'userAgent', { value: 'Chrome/158' });
     element('[data-action=new]').click();
     await waitFor(() => element('#editor-form'));
@@ -259,6 +278,18 @@ test('flight track queries run in the editor and saved tracks replay in details'
     const domesticCenter = longitudeCenter(domesticCoordinates.flat().map(point => point[0]));
     assert.equal(element('[data-flight-terminator]').getAttribute('d'),
       solarTerminator(Date.parse('2026-08-11T10:05:00Z'), domesticCenter).boundary);
+    element('[data-action=edit]').click();
+    await waitFor(() => element('[data-remove-flight-track]:not(:disabled)'));
+    element('[data-remove-flight-track]').click();
+    element('#editor-form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+    await waitFor(() => !element('dialog'));
+    const updated = server.records().find(record => record.id === savedFlight.id);
+    assert.equal(updated.flightTrack, undefined);
+    assert.equal(updated.aircraftRegistration, 'B-5846');
+    assert.equal(requests.length, 4);
+    element(`[data-action="view"][data-id="${updated.id}"]`).click();
+    await waitFor(() => element('.ticket-detail-modal'));
+    assert.equal(element('[data-flight-track]'), null);
   } finally {
     window.dispatchEvent(new window.Event('offline'));
     window.close();

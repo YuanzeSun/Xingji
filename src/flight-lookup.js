@@ -30,7 +30,7 @@ export function bindFlightLookup(form, { getRecord, getKey, canQuery, desktop, a
   const cache = new Map();
   const calledTools = new Set();
   const connectorOptions = { onToolCall: name => calledTools.add(name) };
-  let disposed = false, activeRequest, candidates = [], choiceStamp = '', selectedKey = '';
+  let disposed = false, activeRequest, candidates = [], choiceStamp = '', selectedKey = '', removedDuringLookup = false;
   const stamp = () => { const record = getRecord(); return JSON.stringify(['type', 'service', 'departureDate', 'origin', 'originCode', 'destination', 'destinationCode'].map(field => record[field] || '')); };
   const isOpen = () => !disposed && form.isConnected;
   const validContext = original => isOpen() && canQuery() && desktop() && stamp() === original && getKey() === selectedKey;
@@ -60,7 +60,7 @@ export function bindFlightLookup(form, { getRecord, getKey, canQuery, desktop, a
   }
   const source = () => ({ kind: 'flight-lookup', label: '飞常准航班查询', at: new Date().toISOString() });
   function missingTrackRequest() {
-    if (!applyTrack) return;
+    if (!applyTrack || removedDuringLookup) return;
     const record = getRecord();
     try {
       const flightStr = flightTrackRequest(record);
@@ -173,6 +173,7 @@ export function bindFlightLookup(form, { getRecord, getKey, canQuery, desktop, a
   }
   function run(action) {
     if (activeRequest || disposed || !canQuery()) return;
+    removedDuringLookup = false;
     activeRequest = new AbortController();
     refreshButton();
     const pending = action(activeRequest.signal)
@@ -200,6 +201,20 @@ export function bindFlightLookup(form, { getRecord, getKey, canQuery, desktop, a
     }
     refreshButton();
   };
-  section.addEventListener('click', click); form.addEventListener('input', input);
-  return () => { disposed = true; activeRequest?.abort(); cache.clear(); section.removeEventListener('click', click); form.removeEventListener('input', input); };
+  const forgetTrack = event => {
+    cache.delete('track:' + event.detail);
+    removedDuringLookup = Boolean(activeRequest);
+    status.textContent = '已移除航迹，保存后生效。';
+  };
+  section.addEventListener('click', click);
+  form.addEventListener('input', input);
+  form.addEventListener('flight-track-removed', forgetTrack);
+  return () => {
+    disposed = true;
+    activeRequest?.abort();
+    cache.clear();
+    section.removeEventListener('click', click);
+    form.removeEventListener('input', input);
+    form.removeEventListener('flight-track-removed', forgetTrack);
+  };
 }

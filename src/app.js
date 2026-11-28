@@ -43,6 +43,7 @@ import { seatClassField, bindSeatClassFields } from './seat-class-field.js';
 import { seatField, bindSeatFields } from './seat-field.js';
 import { bindDatePickers,dateControl,ticketDateField,bindTicketDates,readTicketDate,writeTicketDate,barcodeDateDay } from './date-field.js';
 import { flightLookupMarkup, bindFlightLookup } from './flight-lookup.js';
+import { flightTrackEditorMarkup, bindFlightTrackPreview, loadFlightTrackMap } from './flight-track-preview.js';
 import { flightStopText } from './flight-stop.js';
 import { bindFlightStopEditor, flightStopField } from './flight-stop-editor.js';
 import { railLookupMarkup, railTimetableMarkup, bindRailLookup, railTrainsetField } from './rail-lookup.js';
@@ -977,13 +978,6 @@ async function saveReviewedTicket(ticket, form, context, sharedEdits) {
   return null;
 }
 function findRecord(id) { return live().find(r => r.id === id); }
-function bindFlightTrackDetail(container, record) {
-  import('./flight-track-ui.js').then(({ mountFlightTrack }) => {
-    if (container.isConnected) flightTrackCleanup = mountFlightTrack(container, record);
-  }).catch(() => {
-    if (container.isConnected) container.textContent = '航迹未能加载，请刷新后再试。';
-  });
-}
 function viewRecord(id) {
   const records = live();
   const record = records.find(item => item.id === id);
@@ -1026,7 +1020,7 @@ function viewRecord(id) {
     if (route.isConnected) railRouteCleanup = mountRailRoute(route, record);
   }).catch(() => {});
   const track = dialog.querySelector('[data-flight-track]');
-  if (track) bindFlightTrackDetail(track, record);
+  if (track) flightTrackCleanup = loadFlightTrackMap(track, record);
 }
 function field(key, r, options = {}) {
   if (key === 'seatClass') return seatClassField(r);
@@ -1127,7 +1121,7 @@ function flightEditorSections(record) {
   return [
     `<div data-boarding-journey>${boardingJourneyMarkup(record)}</div>`,
     editorSection('航班行程', fields('origin', 'departureTerminal', 'destination', 'arrivalTerminal', 'service') + flightStopField() +
-      fields('departureDate') + flightLookupMarkup()),
+      fields('departureDate') + flightLookupMarkup() + flightTrackEditorMarkup()),
     editorSection('计划起降', fields('departureTime', 'arrivalDate', 'arrivalTime')),
     editorSection('旅客与登机', fields('passenger', 'identity', 'seat', 'seatClass', 'gate', 'boardingTime')),
     `<section class="editor-extra editor-section" data-boarding-fields="baggage">
@@ -1253,10 +1247,24 @@ function editRecord(record, {
   }
   form.setAttribute('autocapitalize', 'characters');
   bindUppercaseInputs(form);
+  let flightTrackPreview;
   const flightStopEditor = flight ? bindFlightStopEditor(form, draft, flightStopInput, value => {
     editor.flightStopInput = value;
     editor.dirty = true;
+    flightTrackPreview?.refresh();
   }) : null;
+  if (flight) {
+    flightTrackPreview = bindFlightTrackPreview(form, () => ({ ...draft, flightStop: flightStopEditor.preview() }), () => {
+      if (!canWrite() || state.saving || form.dataset.pending || !isArchiveContext(context) || !draft.flightTrack) return false;
+      const { flightStr } = draft.flightTrack;
+      delete draft.flightTrack;
+      delete draft.fieldSources.flightTrack;
+      editor.dirty = true;
+      form.dispatchEvent(new window.CustomEvent('flight-track-removed', { detail: flightStr }));
+      return true;
+    });
+    flightTrackCleanup = flightTrackPreview.dispose;
+  }
   bindSeatClassFields(form);
   bindSeatFields(form);
   bindDatePickers(form);
@@ -1269,6 +1277,7 @@ function editRecord(record, {
       else if (form.elements[key]) form.elements[key].value='';
     }
     flightStopEditor?.refresh();
+    flightTrackPreview?.refresh();
   }
   form.addEventListener('change',event=>{
     const input=event.target;
@@ -1302,6 +1311,7 @@ function editRecord(record, {
         delete draft.flightStop;
         delete draft.fieldSources.flightStop;
         flightStopEditor?.refresh();
+        flightTrackPreview?.refresh();
       }
       else clearEditorLookupValues();
     }
@@ -1504,6 +1514,7 @@ function editRecord(record, {
         }
         normalizePlaces(draft);
         if (changes.flightStop) flightStopEditor.refresh();
+        flightTrackPreview.refresh();
       }
       if (!draft.sources.length) draft.sources.push({ kind: 'manual', label: '录入', at: now() });
       if (source && !draft.sources.some(item => item.kind === source.kind && item.label === source.label)) draft.sources.push(source);
@@ -1514,7 +1525,11 @@ function editRecord(record, {
     getRecord: () => editor.flightStopInput !== undefined ?
       { ...draft, fieldSources: { ...draft.fieldSources, flightStop: 'manual' } } : draft,
     getKey: flightKey, canQuery: canWrite, desktop: supportsBrowserConnector, apply: applyEditorLookup,
-    applyTrack: track => { draft.flightTrack = track; editor.dirty = true; },
+    applyTrack: track => {
+      draft.flightTrack = track;
+      editor.dirty = true;
+      flightTrackPreview.refresh();
+    },
     onPending: trackLookup
   });
   else railLookupCleanup = bindRailLookup(form, {

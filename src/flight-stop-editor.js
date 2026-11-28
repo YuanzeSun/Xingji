@@ -64,6 +64,11 @@ export function bindFlightStopEditor(form, record, manualInput, onEdit) {
 
   return {
     refresh,
+    preview() {
+      if (manualInput === undefined) return record.flightStop;
+      try { return readFlightStop(record, manualInput); }
+      catch { return undefined; }
+    },
     commit() {
       if (manualInput === undefined) return;
       const value = readFlightStop(record, manualInput);

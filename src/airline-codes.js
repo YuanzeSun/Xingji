@@ -9,6 +9,8 @@ for(const row of AIRLINES)for(const code of row[3]){
 const nameKey=value=>String(value || '').normalize('NFKC').toUpperCase().replace(/[^\p{L}\p{N}]/gu,'').replace(/(?:AIR(?:LINES?)?|AIRWAYS)$/,'');
 const labelKey = value => nameKey(value).replace(/(?:股份)?有限公司$|公司$|(?:COLTD|LTD|INCORPORATED|INC|LIMITED)$/, '').replace(/(?:AIR(?:LINES?)?|AIRWAYS)$/, '');
 let labels;
+let iataByName;
+const iataCode = /^(?:[A-Z][A-Z0-9]|[0-9][A-Z])$/;
 
 export function airlineNameForCode(value) {
   const code=String(value || '').trim().toUpperCase();
@@ -42,4 +44,20 @@ export function airlineNameForLabel(value) {
   }
   const matches = labels.get(labelKey(label));
   return matches?.size === 1 ? matches.values().next().value : label;
+}
+
+export function airlineIataForName(name) {
+  const brand = airlineLogo(name);
+  if (brand && iataCode.test(brand.code)) return brand.code;
+  if (!iataByName) {
+    iataByName = new Map();
+    for (const [, zh, en, airlineCodes] of AIRLINES) {
+      const label = zh || en;
+      if (!iataByName.has(label)) iataByName.set(label, new Set());
+      const matches = iataByName.get(label);
+      for (const code of airlineCodes) if (iataCode.test(code)) matches.add(code);
+    }
+  }
+  const matches = iataByName.get(name);
+  return matches?.size === 1 ? matches.values().next().value : '';
 }

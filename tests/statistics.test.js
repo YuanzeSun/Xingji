@@ -428,7 +428,7 @@ test('the airline ranking merges recognized aliases and switches between operati
   const panel = () => root.querySelector('[data-stat-ranking="airlines"]');
   const basis = value => panel().querySelector(`[name="airline-basis"][value="${value}"]`);
   assert.equal(panel().querySelector('header span').textContent, '4 家');
-  assert.match(panel().querySelector('li').textContent, /中国国际航空6 次/);
+  assert.match(panel().querySelector('li').textContent, /CA 中国国际航空6 次/);
   assert.match(panel().textContent, /未识别航司 · 2 次/);
   assert.equal(panel().querySelector('[data-stat-view][aria-pressed="true"]').dataset.statView, 'donut');
   assert.equal(panel().querySelector('.statistics-ring strong').textContent, '11');
@@ -444,12 +444,16 @@ test('the airline ranking merges recognized aliases and switches between operati
   assert.equal(basis('marketing').checked, true);
   assert.equal(dom.window.document.activeElement, basis('marketing'));
   assert.equal(panel().querySelector('.statistics-ring strong').textContent, '12');
+  assert.match(panel().textContent, /CA 中国国际航空10 次/);
   assert.match(panel().textContent, /未识别航司 · 1 次/);
   panel().querySelector('[data-stat-view="bars"]').click();
   basis('operating').click();
   assert.equal(basis('operating').checked, true);
   assert.equal(basis('marketing').checked, false);
   assert.equal(panel().querySelector('[data-stat-view][aria-pressed="true"]').dataset.statView, 'bars');
+  assert.match(panel().textContent, /CZ 中国南方航空/);
+  panel().querySelector('[data-stat-view="columns"]').click();
+  assert.ok([...panel().querySelectorAll('.statistics-column-label')].some(label => label.textContent === 'CX 国泰航空'));
   assert.match(panel().textContent, /未识别航司 · 2 次/);
   cleanup(); dom.window.close();
 });

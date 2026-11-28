@@ -286,6 +286,12 @@ test('skipping optional flight information queries only a missing track', async 
     assert.deepEqual(instance.current.flightTrack.segments, segments);
     assert.match(status(), /已跳过航班信息查询。已带入飞行航迹/);
     assert.match(instance.form.querySelector('[data-flight-apis]').textContent, /getFlightTrackLine/);
+    delete instance.current.flightTrack;
+    instance.form.dispatchEvent(new instance.dom.window.CustomEvent('flight-track-removed', { detail: flightStr }));
+    button.click(); await settle();
+    skip(); await settle();
+    assert.deepEqual(tools, ['getFlightTrackLine', 'getFlightTrackLine']);
+    assert.deepEqual(instance.current.flightTrack.segments, segments);
   } finally { globalThis.fetch = originalFetch; instance.dispose(); instance.dom.window.close(); }
 });
 
