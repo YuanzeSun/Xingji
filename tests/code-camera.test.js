@@ -30,13 +30,15 @@ function fixture(values) {
   return { dom, form, draft, stream, queue, delays, track, options, stopped: () => stopped, reads: () => reads };
 }
 
-test('camera opens only on request, captures and rebuilds code data, then releases its stream', async () => {
-  const f = fixture(); let changed = 0;
+test('camera opens only on request, reuses its capture canvas, then releases its stream', async () => {
+  const f = fixture(); let changed = 0, firstFrame;
   const load = f.options.loadRebuilder;
   f.options.loadRebuilder = async () => {
     const rebuild = await load();
     return (image, _type, { cameraFrame }) => {
       assert.equal(image.width, 1920);
+      if (cameraFrame === 1) firstFrame = image;
+      else assert.equal(image, firstFrame);
       return cameraFrame === 1 ? { codes: [], issues: [] } : rebuild(image);
     };
   };
@@ -51,7 +53,7 @@ test('camera opens only on request, captures and rebuilds code data, then releas
     f.queue.delete(id);
     await frame();
   }
-  assert.deepEqual(f.delays, [80, 200]);
+  assert.deepEqual(f.delays, [40, 120]);
   assert.equal(f.reads(), 1); assert.equal(changed, 1);
   assert.deepEqual(f.draft.ticketCode, DEMO_RAIL_TICKET_CODE);
   assert.equal(f.stopped(), 1); assert.equal(f.form.querySelector('[data-code-camera]').hidden, true);
@@ -80,14 +82,14 @@ test('the boarding-code camera retries promptly and queues a shutter press durin
       return fn();
     };
     await advance();
-    assert.deepEqual(f.delays, [80, 200]);
+    assert.deepEqual(f.delays, [40, 120]);
     assert.deepEqual(modes, [1]);
     const scanning = advance();
     await settle();
     f.form.querySelector('[data-code-shutter]').click();
     finishFrame();
     await scanning;
-    assert.deepEqual(f.delays, [80, 200, 0]);
+    assert.deepEqual(f.delays, [40, 120, 0]);
     await advance();
     assert.deepEqual(modes, [1, 2, 0]);
     assert.deepEqual(f.draft.boardingCode, code);

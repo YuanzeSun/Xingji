@@ -35,14 +35,21 @@ function rasterSource(image) {
   const crops = [];
   return { ...image, crops, ownerDocument: { createElement() {
     return { getContext() {
-      let crop;
-      return { fillRect() {}, drawImage(_image, x, y, width, height) { crop = [x, y, width, height]; }, getImageData(_x, _y, width, height) {
+      let crop, destination, centerX = 0, centerY = 0, angle = 0;
+      return { fillRect() {}, translate(x, y) { centerX = x; centerY = y; }, rotate(value) { angle = value; },
+        drawImage(_image, x, y, width, height, dx, dy, dw, dh) {
+          crop = [x, y, width, height]; destination = [dx, dy, dw, dh];
+        }, getImageData(_x, _y, width, height) {
         const [left, top, sourceWidth, sourceHeight] = crop;
+        const [dx, dy, dw, dh] = destination, cosine = Math.cos(angle), sine = Math.sin(angle);
         crops.push(crop);
-        const data = new Uint8ClampedArray(width * height * 4);
+        const data = new Uint8ClampedArray(width * height * 4).fill(255);
         for (let row = 0; row < height; row++) for (let col = 0; col < width; col++) {
-          const x = left + Math.floor((col + .5) * sourceWidth / width);
-          const y = top + Math.floor((row + .5) * sourceHeight / height);
+          const along = col + .5 - centerX, down = row + .5 - centerY;
+          const u = (along * cosine + down * sine - dx) / dw;
+          const v = (down * cosine - along * sine - dy) / dh;
+          if (u < 0 || u >= 1 || v < 0 || v >= 1) continue;
+          const x = Math.floor(left + u * sourceWidth), y = Math.floor(top + v * sourceHeight);
           const pixel = (y * image.width + x) * 4;
           data.set(image.data.subarray(pixel, pixel + 4), (row * width + col) * 4);
         }
@@ -51,6 +58,42 @@ function rasterSource(image) {
     } };
   } } };
 }
+
+function photographedCode(code, { angle = 0, scale, contrast, shadow, atX = .5, atY = .5, short = false }) {
+  const width = 1920, height = 1080, { width: barWidth, height: fullHeight, data: bars } = symbolFromCodeData(code);
+  const barHeight = short ? 9 : fullHeight, cosine = Math.cos(angle), sine = Math.sin(angle);
+  const data = new Uint8ClampedArray(width * height * 4).fill(255);
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const along = x + .5 - width * atX, down = y + .5 - height * atY;
+    const col = Math.floor((along * cosine + down * sine) / scale + barWidth / 2);
+    const row = Math.floor((down * cosine - along * sine) / scale + barHeight / 2);
+    const bar = col >= 0 && col < barWidth && row >= 0 && row < barHeight && bars[row * barWidth + col] < 128;
+    const light = 242 - shadow * (x / width + .55 * Math.exp(-20 * ((x / width - .56) ** 2 + (y / height - .49) ** 2)));
+    const i = (y * width + x) * 4;
+    data[i] = data[i + 1] = data[i + 2] = light - (bar ? contrast : 0);
+  }
+  return { data, width, height };
+}
+
+test('a weak Code128 crossing a shadow is recovered without changing its bytes', async () => {
+  const code = DEMO_RAIL_LINEAR_CODE;
+  const image = photographedCode(code, { scale: 1.5, contrast: 6, shadow: 100, atX: .71, atY: .45, short: true });
+  assert.equal((await rebuildCodeSymbols(image)).codes.length, 0);
+  const result = await rebuildCodesFromImage(rasterSource(image), 'rail', { cameraFrame: 1 });
+  assert.equal(result.codes[0]?.data.rawBytes, code.rawBytes);
+});
+
+test('an angled PDF417 that fails the ordinary scan is straightened and verified', async () => {
+  const payload = encodeBCBP({ passenger: 'DEMO/PASSENGER', pnr: 'ABC123', origin: 'PEK', destination: 'CTU',
+    carrier: 'CA', flightNumber: '1234', date: '2026-07-31', cabin: 'Y', seat: '12A', sequence: '25', status: '1' }) +
+    ' AIRTICKET DEMO EXTENSION 170098744060 DEN2010 '.repeat(3);
+  const code = { ...DEMO_BOARDING_CODE, rawBytes: btoa(payload) };
+  const image = photographedCode(code, { angle: 16 * Math.PI / 180, scale: 1.7, contrast: 90, shadow: 25 });
+  assert.equal((await rebuildCodeSymbols(image, 'flight', { boardingPass: true })).codes.length, 0);
+  const result = await rebuildCodesFromImage(rasterSource(image), 'flight', { cameraFrame: 1 });
+  assert.equal(result.codes[0]?.data.rawBytes, code.rawBytes);
+  assert.equal(result.codes[0]?.verified, true);
+});
 
 test('the first camera frame can recover a faded Code128 with only one readable line', async () => {
   const width = 820, height = 730, symbol = symbolFromCodeData(DEMO_RAIL_LINEAR_CODE);
@@ -62,8 +105,10 @@ test('the first camera frame can recover a faded Code128 with only one readable 
   }
   const image = { data, width, height };
   assert.equal((await rebuildCodeSymbols(image, 'rail')).codes.length, 0);
-  const result = await rebuildCodesFromImage(rasterSource(image), 'rail', { cameraFrame: 1 });
+  const frame = rasterSource(image);
+  const result = await rebuildCodesFromImage(frame, 'rail', { cameraFrame: 1 });
   assert.equal(result.codes[0]?.data.rawBytes, DEMO_RAIL_LINEAR_CODE.rawBytes);
+  assert.equal(frame.crops.length, 1, 'the live full-frame pass accepts the single readable line');
 
   const qr = rasterSource(symbolImage(symbolFromCodeData(DEMO_RAIL_TICKET_CODE)));
   assert.equal((await rebuildCodesFromImage(qr, 'rail', { cameraFrame: 1 })).codes[0]?.data.rawBytes, DEMO_RAIL_TICKET_CODE.rawBytes);
@@ -105,14 +150,16 @@ test('a native-resolution crop recovers a small low-contrast PDF417 in either ca
     const frame = rasterSource(image);
     const result = await rebuildCodesFromImage(frame, 'flight', { cameraFrame: 1 });
     assert.equal(result.codes[0]?.data.rawBytes, btoa(text));
-    assert.equal(frame.crops.length, 2);
+    assert.equal(frame.crops.length, 1, 'the centered crop is the first live pass');
   }
 });
 
 test('live boarding scan keeps looking after an unrelated symbol while the shutter can archive it', async () => {
   const unrelated = await writeBarcode('XINGJI DEMO CODE', { format: 'PDF417' });
   const image = symbolImage(unrelated.symbol, 'flight');
-  assert.deepEqual((await rebuildCodesFromImage(rasterSource(image), 'flight', { cameraFrame: 1 })).codes, []);
+  const live = rasterSource(image);
+  assert.deepEqual((await rebuildCodesFromImage(live, 'flight', { cameraFrame: 4 })).codes, []);
+  assert.ok(live.crops.length <= 6, 'deeper retries are spread across live frames');
   assert.equal((await rebuildCodesFromImage(rasterSource(image), 'flight', { cameraFrame: 0 })).codes[0]?.data.rawBytes, btoa('XINGJI DEMO CODE'));
   const boardingQR = await writeBarcode(taggedBoardingPayload(), { format: 'QRCode' });
   const qr = rasterSource(symbolImage(boardingQR.symbol, 'flight'));

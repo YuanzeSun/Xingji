@@ -20,10 +20,12 @@ export function bindCodeCamera(section, onCapture, {
   const doc = section.ownerDocument, win = doc.defaultView;
   const shutter = panel.querySelector('[data-code-shutter]');
   const controls = bindCodeCameraControls(panel, video, mediaDevices);
+  let frameCanvas;
   let stream, timer, generation = 0, disposed = false, reading = -1, frame = 0, shutterPending = false;
   function stop() {
     generation++; frame = 0; shutterPending = false; unschedule(timer); timer = null;
     controls.stop();
+    frameCanvas = undefined;
     stopCameraStream(stream);
     stream = null; if (video.srcObject) video.pause(); video.srcObject = null; panel.hidden = true; trigger.disabled = false;
     shutter.disabled = true;
@@ -38,13 +40,13 @@ export function bindCodeCamera(section, onCapture, {
     try {
       if (video.readyState >= 2 && video.videoWidth && video.videoHeight) {
         const crop = controls.crop(), width = video.videoWidth / crop, height = video.videoHeight / crop;
-        const canvas = doc.createElement('canvas'), scale = Math.min(1, 2400 / Math.max(width, height));
-        canvas.width = Math.round(width * scale); canvas.height = Math.round(height * scale);
-        canvas.getContext('2d').drawImage(video, (video.videoWidth - width) / 2, (video.videoHeight - height) / 2,
+        const canvas = frameCanvas ??= doc.createElement('canvas'), scale = Math.min(1, 2400 / Math.max(width, height));
+        const targetWidth = Math.round(width * scale), targetHeight = Math.round(height * scale);
+        if (canvas.width !== targetWidth) canvas.width = targetWidth;
+        if (canvas.height !== targetHeight) canvas.height = targetHeight;
+        canvas.getContext('2d', { alpha: false, willReadFrequently: true }).drawImage(video, (video.videoWidth - width) / 2, (video.videoHeight - height) / 2,
           width, height, 0, 0, canvas.width, canvas.height);
-        try {
-          if (await onCapture(canvas, { cameraFrame: manual ? 0 : ++frame })) { if (request === generation) stop(); return; }
-        } finally { canvas.width = canvas.height = 1; }
+        if (await onCapture(canvas, { cameraFrame: manual ? 0 : ++frame })) { if (request === generation) stop(); return; }
       }
       if (request === generation) status.textContent = '';
     } catch (error) { if (request === generation) status.textContent = error.message || '暂未读到码，请调整距离重试'; }
@@ -53,7 +55,7 @@ export function bindCodeCamera(section, onCapture, {
       if (!disposed && stream && request === generation) {
         const manualNext = shutterPending;
         shutterPending = false;
-        timer = schedule(() => capture(request, manualNext), manualNext ? 0 : 200);
+        timer = schedule(() => capture(request, manualNext), manualNext ? 0 : 120);
       }
     }
   }
@@ -74,6 +76,8 @@ export function bindCodeCamera(section, onCapture, {
     panel.hidden = false; trigger.disabled = true; status.textContent = '正在开启相机…';
     try {
       if (!mediaDevices?.getUserMedia) throw new Error('此浏览器无法开启相机，请上传图片');
+      // Initialize the decoder while the browser opens the camera.
+      void import('./code-reader.js').then(({ prepareCodeReader }) => prepareCodeReader()).catch(() => {});
       const incoming = await open(request);
       if (disposed || request !== generation) { stopCameraStream(incoming); return; }
       stream = incoming; video.srcObject = stream; video.muted = true; await video.play();
@@ -81,7 +85,7 @@ export function bindCodeCamera(section, onCapture, {
       controls.start(stream.getVideoTracks?.()[0]);
       shutter.disabled = false;
       status.textContent = '';
-      timer = schedule(() => capture(request), 80);
+      timer = schedule(() => capture(request), 40);
     } catch (error) {
       if (disposed || request !== generation) return;
       stop(); panel.hidden = false;
