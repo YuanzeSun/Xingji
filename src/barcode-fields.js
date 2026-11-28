@@ -2,6 +2,7 @@ import {refreshTicketDateLocks} from './date-field.js';
 import {matchedIdentityLocked, railBarcodeFieldLocked, railImportFieldLocked, railInvoiceFieldLocked, railPointsFieldLocked} from './field-sources.js';
 import {splitBerth} from './seat-field.js';
 import {refreshRailQRMarks} from './ticket-form.js';
+import {RAIL_POINTS_FARE} from './ticket-fare.js';
 import {BOARDING_BAGGAGE_FIELDS,hasOriginalBoardingCode} from './boarding-metadata.js';
 export const ticketFieldLocked = (record, key) => matchedIdentityLocked(record,key) || railImportFieldLocked(record,key) || railBarcodeFieldLocked(record,key) ||
   (key!=='departureDate' && !BOARDING_BAGGAGE_FIELDS.includes(key) && record.type === 'flight' && hasOriginalBoardingCode(record) && (key === 'type' || record.fieldSources?.[key]==='barcode'));
@@ -34,6 +35,14 @@ export function refreshTicketFieldLocks(root, record) {
   }
   if (record.type !== 'rail') return;
   refreshRailQRMarks(root, record);
+  const pointsFare = root.querySelector('[data-rail-points-fare]');
+  if (pointsFare) {
+    pointsFare.checked = record.price === RAIL_POINTS_FARE;
+    pointsFare.disabled = ticketFieldLocked(record, 'price');
+    const amount = root.querySelector('input[name="price"]');
+    amount.disabled = pointsFare.checked;
+    if (pointsFare.checked) amount.value = '';
+  }
   const seatLocked = ticketFieldLocked(record, 'seat');
   const seat = splitBerth(record.seat);
   for (const [selector, value] of [['[data-seat-number]', seat.number], ['[data-berth]', seat.berth]]) {

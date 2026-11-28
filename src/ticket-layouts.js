@@ -15,6 +15,7 @@ import { uppercaseName } from './uppercase-input.js';
 import { renderBoardingCode, boardingCodeSize } from './boarding-code.js';
 import { airlineLogo } from './airline-logo.js';
 import { isRefundReceipt } from './record-kind.js';
+import { POINTS_FARE_LABEL, RAIL_POINTS_FARE } from './ticket-fare.js';
 import { isAnonymousRedTemplate, isOldRedTemplate, isRailReceiptTemplate } from './rail-template.js';
 import { PINYIN_ADVANCES, PINYIN_TRACKING } from './data/rail-pinyin-metrics.js';
 const text = (x, y, value, size = 30, family = 'TicketSong', attrs = '') => value ? `<text x="${x}" y="${y}" font-size="${size}" font-family="${family},TicketRailFallback,TicketSong,serif" ${attrs}>${esc(value)}</text>` : '';
@@ -158,6 +159,7 @@ function seats(r, x, y, size = 36) {
 function fare(r, x, y, numberFamily = 'TicketOCR') {
   if (!r.price) return '';
   const classic = isOldRedTemplate(r.template);
+  if (r.price === RAIL_POINTS_FARE) return text(x, y, POINTS_FARE_LABEL, classic ? 42 : 32, railBody(r));
   const scale = classic ? 1.35 : 1;
   const numberSize = classic ? 56 : isRailReceiptTemplate(r.template) ? 35 : 40;
   const symbol = `<path d="m3 -31 10 13 10-13m-10 13v19m-11-17h22m-22 7h22" transform="translate(${x} ${y}) scale(${scale})" fill="none" stroke="#172226" stroke-width="1.8"/>`;

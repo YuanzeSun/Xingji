@@ -14,6 +14,8 @@
 
 `orderNumber` 用于火车票订单号。
 
+Web 的 `price` 保存十进制金额字符串、空字符串或 `"points"`。`"points"` 表示使用积分兑换的火车票，且不保存积分数。
+
 纸质报销凭证与退票费报销凭证可保存 `railShowIssuer: true`，表示票面显示售票站。默认省略此字段，售票站本身仍记录在 `issuer`。
 
 机票可附带 `flightTrack`，包含飞常准查询标识 `flightStr`、查询时间 `queriedAt` 和按段保存的经纬度 `segments`。快照仅匹配本票的航班号、出发日期和起降机场。

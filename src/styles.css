@@ -861,6 +861,9 @@ p.flight-local-time{margin:-4px 0 13px}
 .rail-ticket-options>.field{margin-bottom:0}
 .rail-ticket-flags{display:flex;flex-wrap:wrap;column-gap:14px}
 .rail-ticket-flags>.checkbox-row{margin:0;min-height:44px}
+.rail-fare-entry .field{margin-bottom:0}
+.rail-fare-entry .checkbox-row{width:fit-content;min-height:44px;margin:0 0 8px;color:var(--ink)}
+.rail-fare-entry input[name=price]:disabled{background:#f1f3ed;cursor:not-allowed}
 @media(max-width:540px){.rail-ticket-options{grid-template-columns:1fr}}
 
 #rail-points-form .button{min-height:44px}

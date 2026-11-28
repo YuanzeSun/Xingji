@@ -3,6 +3,7 @@ import {formatDate} from './model.js';
 import {ticketSVG} from './tickets.js';
 import {isRefundReceipt} from './record-kind.js';
 import {flightCabinLabel} from './seat-classes.js';
+import {fareLabel} from './ticket-fare.js';
 
 const kind = record => isRefundReceipt(record) ? '退票费凭证' : record.type === 'rail' ? '火车票' : '机票';
 const routeLabel = record => `${record.service || '票据'} ${record.origin || '出发地待补充'}至${record.destination || '到达地待补充'}`;
@@ -47,5 +48,5 @@ export function ticketCard(record, {icon, selectable = true, selected}) {
 export function ticketListRow(record, {icon, selectable = true, selected}) {
   const checked = selected?.has(record.id);
   const seat = [record.type === 'rail' && record.carriage ? record.carriage+'车' : '',record.seat,record.type === 'flight' ? flightCabinLabel(record.seatClass) : record.seatClass].filter(Boolean).join(' · ');
-  return `<article class="ticket-card ticket-list-row${checked ? ' is-selected' : ''}">${selectable ? ticketSelection(record,checked) : ''}<button class="ticket-list-open" data-action="view" data-id="${e(record.id)}" aria-label="查看 ${e(routeLabel(record))}票据"><span class="ticket-list-date"><time>${e(formatDate(record.departureDate))}</time><small>${e(record.departureTime)}</small></span><span class="ticket-list-service"><span class="transport-tag ${record.type}" title="${kind(record)}">${icon(record.type === 'rail' ? 'train' : 'plane')}</span><strong>${e(serviceLabel(record, '待补充'))}</strong></span><span class="ticket-list-route"><span>${e(record.origin || '出发地待补充')}</span><span class="route-arrow">→</span><span>${e(record.destination || '到达地待补充')}</span></span><span class="ticket-list-person" title="${e(record.passenger)}">${e(record.passenger)}</span><span class="ticket-list-seat" title="${e(seat)}">${e(seat)}</span><span class="ticket-list-price">${record.price ? '¥'+e(record.price) : ''}</span>${icon('chevron')}</button></article>`;
+  return `<article class="ticket-card ticket-list-row${checked ? ' is-selected' : ''}">${selectable ? ticketSelection(record,checked) : ''}<button class="ticket-list-open" data-action="view" data-id="${e(record.id)}" aria-label="查看 ${e(routeLabel(record))}票据"><span class="ticket-list-date"><time>${e(formatDate(record.departureDate))}</time><small>${e(record.departureTime)}</small></span><span class="ticket-list-service"><span class="transport-tag ${record.type}" title="${kind(record)}">${icon(record.type === 'rail' ? 'train' : 'plane')}</span><strong>${e(serviceLabel(record, '待补充'))}</strong></span><span class="ticket-list-route"><span>${e(record.origin || '出发地待补充')}</span><span class="route-arrow">→</span><span>${e(record.destination || '到达地待补充')}</span></span><span class="ticket-list-person" title="${e(record.passenger)}">${e(record.passenger)}</span><span class="ticket-list-seat" title="${e(seat)}">${e(seat)}</span><span class="ticket-list-price">${e(fareLabel(record.price))}</span>${icon('chevron')}</button></article>`;
 }

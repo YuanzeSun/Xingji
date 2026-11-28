@@ -6,6 +6,7 @@ import { BOARDING_FIELDS, refreshGeneratedCode } from './boarding-code-state.js'
 import { takeBoardingCode, takeField } from './record-merge-metadata.js';
 import { hasFieldValue } from './field-sources.js';
 import { requireCompleteIdentity } from './identity.js';
+import { cashFare } from './ticket-fare.js';
 
 const normalized = value => String(value || '').normalize('NFKC').replace(/[\s·]/gu, '').toUpperCase();
 const passengerName = value => normalized(value).replace(/\//g, '');
@@ -64,7 +65,7 @@ function importMatch(existing, incoming) {
   if (rail && differentKnown(electronicNumber(existing), electronicNumber(incoming))) conflicts.push('railInvoice');
   if (!strong && differentKnown(existing.departureTime, incoming.departureTime)) conflicts.push('departureTime');
   if (!strong && differentKnown(normalized(existing.seatClass), normalized(incoming.seatClass))) conflicts.push('seatClass');
-  if (rail && !strong && existing.price && incoming.price && Number(existing.price) !== Number(incoming.price)) conflicts.push('price');
+  if (rail && !strong && existing.price && incoming.price && cashFare(existing.price) !== cashFare(incoming.price)) conflicts.push('price');
   if (differentKnown(numeric(existing.seat), numeric(incoming.seat)) || (existing.railStanding && incoming.seat) || (incoming.railStanding && existing.seat)) conflicts.push('seat');
   if (rail && differentKnown(numeric(existing.carriage), numeric(incoming.carriage))) conflicts.push('carriage');
   return { record: existing, strong, reason, conflicts };

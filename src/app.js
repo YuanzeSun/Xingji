@@ -17,6 +17,7 @@ import { barcodePayloadMarkup } from './barcode-payload.js';
 import { createRecord, validateRecord, deletionMarker, DEFAULT_RAIL_TEMPLATE, FIELDS, now, clone, formatDate } from './model.js';
 import { SUPPLEMENT_FIELDS, isRailReceiptTemplate, ticketTemplateChoices } from './rail-template.js';
 import { hasRailQRCode, railTicketFaceCode } from './ticket-code.js';
+import { fareLabel, POINTS_FARE_LABEL, RAIL_POINTS_FARE } from './ticket-fare.js';
 import * as db from './db.js';
 import { readSyncState, readResetState, activeBinding, sameArchiveBaseline, activateD1, bindRepository, signOutCloud, keepUnlinkedArchive, saveArchiveResetProgress, stageBackupRestore, stageTicket, stageTicketEdit, stageRecords, stageSettings, rejectPendingChange, discardRejectedChange, acknowledgeSync, adoptVerifiedArchive, replaceWithRemote } from './sync-state.js';
 import { TicketImportReview } from './ticket-import-review.js';
@@ -938,6 +939,7 @@ function reviewDuplicateTicket(incoming, review) {
   const fieldValue = (field, record) => {
     const value = record[field];
     if (field === 'identity') return maskIdentity(value);
+    if (field === 'price') return fareLabel(value) || '未填写';
     if (field === 'seat' && record.railStanding) return '无座';
     if (field === 'railInvoice') return record.railInvoice?.electronicTicketNumber || '';
     if (JOURNEY_DATE_FIELDS.includes(field)) return formatDate(value);
@@ -1138,6 +1140,10 @@ function flightEditorSections(record) {
 function railEditorSections(record) {
   const fields = (...keys) => keys.map(key => field(key, record)).join('');
   const lookup = !isRefundReceipt(record);
+  const price = field('price', record);
+  const fare = lookup ? `<div class="rail-fare-entry">${price}
+    <label class="checkbox-row"><input type="checkbox" data-rail-points-fare />${POINTS_FARE_LABEL}</label>
+  </div>` : price;
   const invoiceRows = railInvoiceDetails(record.railInvoice);
   return [
     editorSection('乘车行程', fields('origin', 'destination', 'service', 'departureDate') +
@@ -1146,7 +1152,7 @@ function railEditorSections(record) {
       ...(record.railStanding ? [] : ['seat']), 'gate', 'railPlatform')),
     editorSection('列车资料', fields('railModel') + (lookup ? railTrainsetField(record) : '') +
       fields('railBureau', 'railRunner', 'railCarOwner', 'railPowerSupply', 'railMileage')),
-    editorSection('票务与凭证', fields('price', 'orderNumber', 'ticketNumber', 'saleCode', 'issuer',
+    editorSection('票务与凭证', fare + fields('orderNumber', 'ticketNumber', 'saleCode', 'issuer',
       ...(record.template === 'rail-supplement' ? Object.keys(SUPPLEMENT_FIELDS) : []))),
     invoiceRows.length ? `<details class="editor-extra"><summary>电子报销凭证资料</summary><dl class="detail-grid">${invoiceRows.map(([label, value]) => `<div><dt>${e(label)}</dt><dd>${e(value)}</dd></div>`).join('')}</dl></details>` : '',
     marksEditor(record)
@@ -1352,6 +1358,7 @@ function editRecord(record, {
     const dateKey=target.closest('[data-journey-date]')?.dataset.journeyDate;
     const changedKey=target.name || (target.matches('[data-seat-preset]') ? 'seatClass'
       : target.matches('[data-seat-number],[data-berth]') ? 'seat'
+      : target.matches('[data-rail-points-fare]') ? 'price'
       : target.matches('[data-rail-standing]') ? 'railStanding' : '');
     if (!lookupApplying && changedKey === 'type') {
       if (typeFixed || ticketFieldLocked(draft,'type')) { form.elements.type.value=draft.type; return; }
@@ -1384,7 +1391,11 @@ function editRecord(record, {
     if (!flight) {
       if(!ticketFieldLocked(draft,'railStanding') && !ticketFieldLocked(draft,'seat'))draft.railStanding = form.querySelector('[data-rail-standing]').checked;
       draft.ticketMarks = collectMarks(form).filter(mark => mark.text);
-      if (data.get('template') === 'rail-receipt' && form.querySelector('[data-refund-receipt]')?.checked) draft.template = 'rail-refund-receipt';
+      if (target.matches('[data-rail-points-fare]')) draft.price = target.checked ? RAIL_POINTS_FARE : '';
+      if (data.get('template') === 'rail-receipt' && form.querySelector('[data-refund-receipt]')?.checked) {
+        draft.template = 'rail-refund-receipt';
+        if (draft.price === RAIL_POINTS_FARE) draft.price = '';
+      }
       if (isRailReceiptTemplate(draft.template) && form.querySelector('[data-rail-show-issuer]')?.checked) draft.railShowIssuer = true;
       else delete draft.railShowIssuer;
     }
@@ -2367,6 +2378,7 @@ function showConflicts(conflicts) {
   const valueText = (value, field) => field === 'railJourney' ? value ? `${value.query?.startDate || ''} 始发 · ${value.stops?.length || 0} 个全程站点 · ${(value.trainsets || []).map(stock=>stock.id).join(' / ') || '具体车组未收录'}` : '未收录' : field === 'ticketMarks' ? describeMarks(value) : field === 'deleted' ? value ? '删除票据' : '保留票据' : String(value || '（空白）');
   const conflictValue = (value, field) => {
     if (field === 'flightStop') return e(flightStopText(value) || '未收录');
+    if (field === 'price') return e(fareLabel(value) || '未收录');
     return field === 'connections' ? (value ? '访问凭证已隐藏' : '未收录') : field === 'flightMcpKey' ? e(maskedKey(value)) : field === 'profile' ? `<span class="profile-conflict">${e(personalProfileSummary(value))}</span>` : ['ticketCode', 'boardingCode'].includes(field) ? value ? renderCodeData(value, { className: 'conflict-code' }) : '未收录' : e(valueText(value, field));
   };
   const settingLabels = { profile: '个人常用资料', flightMcpKey: '飞常准 MCP Key', connections: '云端账号设置' };

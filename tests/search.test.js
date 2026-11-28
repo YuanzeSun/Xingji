@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createRecord } from '../src/model.js';
 import { searchTickets, searchOptions, clearSearchField, activeSearch, dateInterval } from '../src/search.js';
 import { DEMO_TICKET_CODE } from '../src/demo-code.js';
+import { RAIL_POINTS_FARE } from '../src/ticket-fare.js';
 
 const record = (id, extra = {}) => createRecord({ id, origin: '北京南', destination: '上海虹桥', originCode: 'Beijingnan', destinationCode: 'Shanghaihongqiao', service: 'G103', departureDate: '2025-08-16', passenger: '张三', carriage: '05', seat: '08F', seatClass: '二等座', price: '553.0', ...extra });
 const rows = [
@@ -65,7 +66,10 @@ test('RMB price comparisons include rail and flight tickets, support zero and pu
   const sorted = searchTickets(rows, { sort: 'price-asc' }).records;
   assert.equal(sorted[0].id, 'flight');
   assert.ok(sorted.findIndex(r => !r.price) > sorted.findIndex(r => r.id === 'return'));
-  assert.deepEqual(ids({ minPrice: '0', maxPrice: '0' }, [record('free', { price: '0' }), record('missing', { price: '' })]), ['free']);
+  const redemptions = [record('reward', { price: RAIL_POINTS_FARE }), record('free', { price: '0' }), record('missing', { price: '' })];
+  assert.deepEqual(ids({ minPrice: '0', maxPrice: '0' }, redemptions), ['free']);
+  assert.deepEqual(ids({ query: '积分兑换' }, redemptions), ['reward']);
+  assert.equal(searchTickets(redemptions, { sort: 'price-asc' }).records[0].id, 'free');
   for (const filters of [{ minPrice: '-1' }, { maxPrice: 'NaN' }, { minPrice: '10', maxPrice: '9' }, { minPrice: '1.234' }]) assert.ok(searchTickets(rows, filters).error);
 });
 

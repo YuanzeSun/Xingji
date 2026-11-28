@@ -4,20 +4,21 @@ import { requireCompleteIdentity } from './identity.js';
 import { isAnonymousRedTemplate } from './rail-template.js';
 import { railQRNeedsField } from './rail-ticket-qr.js';
 import { isRailPointsRecord } from './field-sources.js';
+import { RAIL_POINTS_FARE } from './ticket-fare.js';
 
 export const barcodeRequiredMark = '<b class="required-mark barcode-required-mark" aria-label="生成条码必填">*</b>';
 
 export function ticketRequiredMark(record, key, required) {
   if (required) return '<b class="required-mark" aria-label="必填">*</b>';
   if (railQRNeedsField(record, key)) {
-    return `<b class="required-mark barcode-required-mark" data-rail-qr-mark${record.ticketCode ? ' hidden' : ''} aria-label="生成二维码必填">*</b>`;
+    return `<b class="required-mark barcode-required-mark" data-rail-qr-mark${record.ticketCode || record.price === RAIL_POINTS_FARE ? ' hidden' : ''} aria-label="生成二维码必填">*</b>`;
   }
   return record.type === 'flight' && key === 'pnr' ? barcodeRequiredMark : '';
 }
 
 export function refreshRailQRMarks(root, record) {
   for (const mark of root.querySelectorAll('[data-rail-qr-mark]')) {
-    mark.hidden = Boolean(record.ticketCode);
+    mark.hidden = Boolean(record.ticketCode) || record.price === RAIL_POINTS_FARE;
   }
 }
 

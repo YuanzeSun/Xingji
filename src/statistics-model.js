@@ -14,6 +14,7 @@ import { railModelsForRecord } from './rail-model-statistics.js';
 import { railText, railTrainsetIds } from './rail-journey.js';
 import { railRouteMatches } from './rail-route-snapshot.js';
 import { compareFlightDeparture, flightDepartureOrder, journeyTiming } from './journey-duration.js';
+import { RAIL_POINTS_FARE } from './ticket-fare.js';
 
 const CONTINENTS = Object.freeze({ AF: '非洲', AN: '南极洲', AS: '亚洲', EU: '欧洲', NA: '北美洲', OC: '大洋洲', SA: '南美洲' });
 const airportContinents = new Map(Object.entries(CONTINENT_AIRPORT_CODES).flatMap(([continent, codes]) => codes.split(' ').filter(Boolean).map(code => [code, continent])));
@@ -92,7 +93,8 @@ export function journeyStatistics(records, input = {}, today = todayDate()) {
   for (const record of rows) {
     const { type } = record;
     const railTrip = type === 'rail';
-    if (record.price) {
+    if (record.price === RAIL_POINTS_FARE) fares.rail.trips++;
+    else if (record.price) {
       const fare = fares[type];
       fare.trips++;
       const ticket = type === 'flight' && flightTicketNumber(record.ticketNumber);

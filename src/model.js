@@ -1,7 +1,8 @@
 import {BOARDING_METADATA_FIELDS} from './boarding-metadata.js';
 import {fieldState,takeField,takeBoardingCode,mergeBoardingCode,mergeExtraFieldSources} from './record-merge-metadata.js';
 import {JOURNEY_DATE_FIELDS,journeyDate,storedJourneyDate,calendarDate,fullDate,dateLabel} from './journey-date.js';
-import { ticketKind, ticketServiceNumber } from './record-kind.js';
+import { isRefundReceipt, ticketKind, ticketServiceNumber } from './record-kind.js';
+import { RAIL_POINTS_FARE } from './ticket-fare.js';
 import {readBoardingCode} from './bcbp.js';
 export {resolveRecordConflict} from './record-merge-metadata.js';
 import {LOOKUP_FIELDS,normalizeLookupValues,isLookupValue as isAutomatic} from './lookup-values.js';
@@ -118,7 +119,9 @@ export function validateRecord(input) {
   if (out.type !== 'flight' || !out.marketingFlightNumber) delete out.marketingFlightNumber;
   for (const field of ['departureTime', 'arrivalTime', 'boardingTime', 'actualDepartureTime', 'actualArrivalTime']) if (out[field] && !/^([01]\d|2[0-3]):[0-5]\d$/.test(out[field])) throw new Error('时间请填写 HH:mm');
   for (const field of ['departureZone', 'arrivalZone']) if (out[field] && !isStoredTimeZone(out[field])) throw new Error('请填写有效时区，例如 Asia/Shanghai');
-  if (out.price && !/^\d{1,9}(\.\d{1,2})?$/.test(out.price)) throw new Error('票价请填写正数，最多两位小数');
+  if (out.price === RAIL_POINTS_FARE) {
+    if (out.type !== 'rail' || isRefundReceipt(out)) throw new Error('此票据的票价须为金额');
+  } else if (out.price && !/^\d{1,9}(\.\d{1,2})?$/.test(out.price)) throw new Error('票价请填写正数，最多两位小数');
   for (const key of ['railSupplementFee', 'railSupplementSurcharge']) {
     if (out[key] && !/^\d{1,9}(\.\d{1,2})?$/.test(out[key])) throw new Error(SUPPLEMENT_FIELDS[key] + '须为非负金额，最多两位小数');
   }

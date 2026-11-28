@@ -13,6 +13,7 @@ import { boardingMetadataDetails } from './boarding-details.js';
 import { railInvoiceDetails } from './rail-invoice.js';
 import { SUPPLEMENT_FIELDS } from './rail-template.js';
 import { isRefundReceipt } from './record-kind.js';
+import { fareLabel } from './ticket-fare.js';
 import { ticketFieldLabel } from './ticket-form.js';
 import { fieldSourceBadge, isRailLookupSource } from './field-sources.js';
 import { flightStopText } from './flight-stop.js';
@@ -39,7 +40,7 @@ function flightSections(record) {
     ]],
     ['baggage', '行李与常旅客', metadata.filter(([key]) => !codeshare(key))],
     ['booking', '票务与条码', [
-      ['price', record.price && `¥${record.price}`],
+      ['price', fareLabel(record.price)],
       ...values(record, 'pnr', 'ticketNumber'),
       ['boardingCode', record.boardingCode ? '已保存条码数据' : '未收录']
     ]]
@@ -54,7 +55,7 @@ function railSections(record, hasRenderedCode) {
       ...values(record, 'railPowerSupply', 'railRunner', 'railCarOwner')
     ]],
     ['booking', '票务与凭证', [
-      ['price', record.price && `¥${record.price}`],
+      ['price', fareLabel(record.price)],
       ...values(record, 'orderNumber', 'ticketNumber', 'issuer', 'saleCode'),
       ...railInvoiceDetails(record.railInvoice),
       ...(record.template === 'rail-supplement' ? values(record, ...Object.keys(SUPPLEMENT_FIELDS)) : []),

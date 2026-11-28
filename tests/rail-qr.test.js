@@ -17,6 +17,7 @@ import { createRecord } from '../src/model.js';
 import { renderTicketCode } from '../src/ticket-code.js';
 import { ticketSVG } from '../src/tickets.js';
 import { prepareCloud } from './helpers/cloud.js';
+import { RAIL_POINTS_FARE } from '../src/ticket-fare.js';
 
 // Fictional tickets with known station codes, a dummy document number and no live travel credentials.
 const seated = atob(DEMO_RAIL_TICKET_CODE.rawBytes);
@@ -62,7 +63,7 @@ test('a reconstructed railway QR round-trips the original fields through the pri
   assert.equal(record.ticketCode, '');
   assert.doesNotMatch(ticketSVG({ ...record, saleCode: '' }), /data-ticket-code/);
   for (const changes of [{ identity: '1101011990****001X' }, { identity: 'E12345678' }, { ticketNumber: 'B000001' },
-    { price: '553.25' }, { template: 'rail-red-barcode' }, { template: 'rail-refund-receipt' }]) {
+    { price: '553.25' }, { price: RAIL_POINTS_FARE }, { template: 'rail-red-barcode' }, { template: 'rail-refund-receipt' }]) {
     assert.equal(createRailTicketQR({ ...record, ...changes }), '');
   }
   const standing = { ...record, railStanding: true, seat: '' };

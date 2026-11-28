@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { indexedDB } from 'fake-indexeddb';
 import { prepareCloud } from './helpers/cloud.js';
+import { RAIL_POINTS_FARE } from '../src/ticket-fare.js';
 
 test('manual entry always previews, validates required fields and resolves airport codes and zones automatically', async () => {
   const dom = new JSDOM('<div id="app"></div><div id="modal-root"></div><div id="toast-root"></div>', { url: 'http://localhost/#archive' }), { window } = dom;
@@ -75,8 +76,34 @@ test('manual entry always previews, validates required fields and resolves airpo
   submit();await wait(()=>document.querySelector('.duplicate-dialog'));
   click('.duplicate-dialog [data-duplicate-value]:not([data-duplicate-value=""])');await wait(()=>!document.querySelector('dialog'));
   records=await db.get('records',[]);assert.equal(records.length,1);assert.equal(records[0].price,'100');assert.equal(records[0].seat,'08F');
+  const openRail = async () => {
+    click(`[data-action="view"][data-id="${records[0].id}"]`);
+    await wait(() => document.querySelector('[data-action="edit"]'));
+  };
+  await openRail();
+  click('[data-action="edit"]');
+  await wait(() => document.querySelector('#editor-form'));
+  click('[data-rail-points-fare]');
+  const amount = document.querySelector('[name="price"]');
+  assert.equal(amount.disabled, true);
+  assert.equal(amount.value, '');
+  assert.match(document.querySelector('#editor-preview').textContent, /积分兑换/);
+  click('[data-rail-points-fare]');
+  assert.equal(amount.disabled, false);
+  fill('price','100');
+  click('[data-rail-points-fare]');
+  submit();await wait(()=>!document.querySelector('dialog'));
+  assert.equal(server.records().find(record => record.id === records[0].id).price, RAIL_POINTS_FARE);
+  await openRail();
+  assert.equal(document.querySelector('[data-detail-field="price"] dd').textContent, '积分兑换');
+  click('[data-action="edit"]');
+  await wait(() => document.querySelector('#editor-form'));
+  assert.equal(document.querySelector('[data-rail-points-fare]').checked, true);
+  assert.equal(document.querySelector('[name="price"]').disabled, true);
+  click('#editor-form [data-action="close-modal"]');
   click('[data-action="new"]');await wait(()=>document.querySelector('#editor-form'));
   fill('type','flight');fill('passenger','示例旅客');fill('identity','p000001');fill('seat','24k');fill('seatClass','m1');fill('departureTime','12:00');assert.match(document.querySelector('[name="seat"]').closest('.field').textContent.trim(),/^座位号\*/);assert.equal(document.querySelector('[data-field-source="seat"]').textContent,'手动输入');
+  assert.equal(document.querySelector('[data-rail-points-fare]'),null);
   const seatClass=document.querySelector('input[name="seatClass"]');
   assert.equal(seatClass.value,'M1');assert.equal(seatClass.required,true);assert.equal(seatClass.hidden,false);
   assert.equal(seatClass.placeholder, '如：R');
@@ -166,8 +193,11 @@ test('manual entry always previews, validates required fields and resolves airpo
   const controls=[...document.querySelectorAll('#editor-form input,#editor-form select')];
   assert.ok(controls.indexOf(document.querySelector('[data-seat-preset]'))<controls.indexOf(document.querySelector('[data-seat-number]')));
   const template=document.querySelector('[name="template"]');assert.equal([...template.options].some(option=>option.value==='rail-refund-receipt'),false);
+  click('[data-rail-points-fare]');
   click('[data-rail-standing]');
   click('[data-refund-receipt]');
+  assert.equal(document.querySelector('[data-rail-points-fare]'),null);
+  assert.equal(document.querySelector('[name="price"]').value,'');
   assert.equal(document.querySelector('[name="template"]').value,'rail-receipt');
   assert.equal(document.querySelector('[data-refund-receipt]').checked,true);
   assert.equal(document.querySelector('[data-rail-standing]').checked,true);
