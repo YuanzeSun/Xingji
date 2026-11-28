@@ -18,6 +18,9 @@ test('barcode-derived fields stay protected against manual attribution, provider
   markManualFields(current,['passenger']);assert.equal(current.fieldSources.passenger,'barcode');
   const filled=applyProfileDefaults(current,{chineseName:'王五',documents:[]},{previousProfile:{chineseName:'张三',documents:[]}});
   assert.equal(filled.passenger,'张三');
+  applyLookupValues(current,{gate:'B9',passenger:'OTHER'},true,{kind:'flight-lookup',replace:['gate','passenger']});
+  assert.equal(current.gate,'B9');assert.equal(current.fieldSources.gate,'variflight');
+  assert.equal(current.passenger,'张三');assert.equal(ticketFieldLocked(current,'passenger'),true);
 });
 
 test('readonly controls including the cabin input unlock after the original code is removed',()=>{

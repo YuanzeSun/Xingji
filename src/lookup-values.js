@@ -3,6 +3,7 @@ import {placeIdentity} from './places.js';
 import {markFieldSources,importFieldSource,isRailLookupSource,railTimetableSource} from './field-sources.js';
 import {ACTUAL_FLIGHT_FIELDS} from './flight-times.js';
 import {ticketFieldLocked} from './barcode-fields.js';
+import { isScannedBoardingDetail } from './boarding-metadata.js';
 
 export const LOOKUP_FIELDS = ['railBureau','railModel','railTrainsets','railPowerSupply','railMileage','railRunner','railCarOwner','railPlatform','departureTime','arrivalDate','arrivalTime','boardingTime',...ACTUAL_FLIGHT_FIELDS,'flightDistance','airline','marketingCarrier','aircraft','aircraftRegistration','departureTerminal','arrivalTerminal','gate','origin','destination','originCode','destinationCode'];
 export const isLookupValue = (record,key) => Object.hasOwn(record.lookupValues || {},key) && JSON.stringify(record.lookupValues[key]) === JSON.stringify(record[key]) && !record.lockedFields?.includes(key);
@@ -28,7 +29,8 @@ export function markManualFields(record,fields) {
 }
 export function applyLookupValues(record,changes,automatic=true,source) {
   changes=Object.fromEntries(Object.entries(changes)
-    .filter(([key]) => !ticketFieldLocked(record, key))
+    .filter(([key]) => !ticketFieldLocked(record, key) ||
+      (automatic && source?.kind === 'flight-lookup' && source.replace?.includes(key) && isScannedBoardingDetail(record, key)))
     .map(([key,value])=>[key,JOURNEY_DATE_FIELDS.includes(key) ? journeyDate(value) : value]));
   if (source?.replace?.length) record.lockedFields = record.lockedFields.filter(key =>
     !source.replace.includes(key) || !Object.hasOwn(changes, key));
@@ -55,6 +57,7 @@ export function applyLookupValues(record,changes,automatic=true,source) {
     if(automatic && value && !record.lockedFields?.includes(key))record.lookupValues[key]=value;
     else delete record.lookupValues[key];
   }
+  return changes;
 }
 export function lookupContext(record) {
   return JSON.stringify([record.type,record.template==='rail-refund-receipt',String(record.service || '').replace(/\s/g,'').toUpperCase(),record.departureDate,...['origin','destination'].map(side=>placeIdentity(record,side) || record[side])]);

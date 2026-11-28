@@ -12,6 +12,9 @@ export const BOARDING_BAGGAGE_FIELDS = Object.keys(baggageLabels);
 export const BOARDING_LOYALTY_FIELDS = Object.keys(loyaltyLabels);
 export const BOARDING_MARKETING_FIELDS = Object.keys(marketingLabels);
 export const hasOriginalBoardingCode = record => Boolean(record.boardingCode && record.boardingCodeSource === 'original');
+export const BOARDING_CHANGE_FIELDS = ['gate', 'boardingTime'];
+export const isScannedBoardingDetail = (record, field) => record.type === 'flight' && BOARDING_CHANGE_FIELDS.includes(field) &&
+  hasOriginalBoardingCode(record) && record.fieldSources?.[field] === 'barcode' && Boolean(record[field]);
 export const flightTicketNumber = value => String(value || '').normalize('NFKC').replace(/[\s-]/g, '')
   .match(/^(\d{13})(?:\/\d{1,2})?$/)?.[1] || '';
 export function boardingMetadataValues(read) {

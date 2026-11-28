@@ -8,7 +8,7 @@ import { airlineNameForCode } from './airline-codes.js';
 import { airportCode, normalizeFlightStop } from './flight-stop.js';
 import { ticketFieldLocked } from './barcode-fields.js';
 import { OPTIONAL_FLIGHT_TIMES } from './flight-times.js';
-import { hasOriginalBoardingCode } from './boarding-metadata.js';
+import { BOARDING_CHANGE_FIELDS, hasOriginalBoardingCode, isScannedBoardingDetail } from './boarding-metadata.js';
 
 const clean = value => typeof value === 'string' && !/^(?:-+|null|undefined|n\/?a)$/i.test(value.trim()) ? value.trim().slice(0, 1000) : '';
 const flightIdentity = value => flightNumber(value).replace(/^([A-Z0-9]{2})0+(?=\d)/, '$1');
@@ -169,15 +169,34 @@ export function flightLookupNeeds(record) {
     terminals ||= canFill(record, terminal);
   }
   return {
-    schedule: airports || scheduleFields.some(field => canFill(record, field)) || timePairs.some(pair => canCompletePair(record, pair)),
+    schedule: airports || scheduleFields.some(field => canFill(record, field) || isScannedBoardingDetail(record, field)) ||
+      timePairs.some(pair => canCompletePair(record, pair)),
     terminals,
     registration: canFill(record, 'aircraftRegistration'),
     stopover: canFillFlightStop(record)
   };
 }
 
+const sameFlight = (record, candidate) => record.type === 'flight' && candidate.type === 'flight' &&
+  flightIdentity(record.service) === flightIdentity(candidate.service) && sameDate(record.departureDate, candidate.departureDate);
+
+export function scannedBoardingChanges(record, candidate) {
+  const fields = BOARDING_CHANGE_FIELDS.filter(key => isScannedBoardingDetail(record, key) && candidate[key]);
+  if (!fields.length || !sameFlight(record, candidate) || !airportTerminals.every(([side]) => {
+    const current = resolvePlace(record, side), found = resolvePlace(candidate, side);
+    return current.status === 'matched' && found.status === 'matched' && current.code === found.code;
+  })) return [];
+  const gateKey = value => value.normalize('NFKC').replace(/\s+/gu, '').toUpperCase();
+  return fields.flatMap(key => {
+    const previous = record[key];
+    const value = key === 'gate' ? gateKey(candidate[key]) : candidate[key];
+    if (!value || (key === 'gate' ? gateKey(previous) : previous) === value) return [];
+    return [{ key, previous, value }];
+  });
+}
+
 export function flightCompletion(record, candidate) {
-  if (record.type !== 'flight' || candidate.type !== 'flight' || flightIdentity(record.service) !== flightIdentity(candidate.service) || !sameDate(record.departureDate,candidate.departureDate)) return {};
+  if (!sameFlight(record, candidate)) return {};
   const changes = {};
   const fill = (field, value) => { if (canFill(record, field) && value) changes[field] = value; };
   for (const [side, terminal] of airportTerminals) {

@@ -932,6 +932,25 @@ function reviewFlightTimes(warnings) {
     <div class="spacer"></div><button class="button primary" type="button" data-confirm-flight-times>仍然保存</button></div>`;
   return openEditorReview(dialog, button => button.hasAttribute('data-confirm-flight-times') ? true : null);
 }
+function reviewFlightBoarding(changes) {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'modal';
+  dialog.setAttribute('aria-labelledby', 'flight-boarding-review-title');
+  const choices = changes.map(({ key, previous, value }) => `<fieldset class="conflict">
+    <legend>${e(ticketFieldLabel(key, 'flight'))}</legend>
+    <div class="form-grid flight-boarding-options">
+      <label><input type="radio" name="boarding-update-${key}" value="barcode" checked /><span><small>原登机牌</small>${e(previous)}</span></label>
+      <label><input type="radio" name="boarding-update-${key}" value="variflight" /><span><small>飞常准</small>${e(value)}</span></label>
+    </div>
+  </fieldset>`).join('');
+  dialog.innerHTML = `<div class="modal-heading"><h2 id="flight-boarding-review-title">核对登机信息</h2></div>
+    <div class="conflicts">${choices}</div>
+    <div class="modal-footer"><button type="button" class="button secondary" autofocus>取消</button>
+    <div class="spacer"></div><button type="button" class="button primary" data-confirm-boarding-update>确认所选</button></div>`;
+  return openEditorReview(dialog, button => button.hasAttribute('data-confirm-boarding-update')
+    ? changes.map(({ key }) => key).filter(key => dialog.querySelector(`[name="boarding-update-${key}"]:checked`).value === 'variflight')
+    : null);
+}
 function reviewDuplicateTicket(incoming, review) {
   const ticketLine = record => [record.service, formatDate(record.departureDate), record.departureTime,
     `${record.origin || '出发地'} → ${record.destination || '到达地'}`, record.passenger].filter(Boolean).join(' · ');
@@ -1510,7 +1529,7 @@ function editRecord(record, {
   function applyEditorLookup(changes, source) {
     lookupApplying=true;
     try {
-      applyLookupValues(draft,changes,!!source,source);
+      changes = applyLookupValues(draft,changes,!!source,source);
       for (const [key,value] of Object.entries(changes)) {
         if (JOURNEY_DATE_FIELDS.includes(key)) writeTicketDate(form,key,draft[key]);
         else if (form.elements[key]) form.elements[key].value=value;
@@ -1540,7 +1559,7 @@ function editRecord(record, {
       editor.dirty = true;
       flightTrackPreview.refresh();
     },
-    onPending: trackLookup
+    reviewBoarding: reviewFlightBoarding, onPending: trackLookup
   });
   else railLookupCleanup = bindRailLookup(form, {
     getRecord: () => draft, canQuery: canWrite, scannedRail, scannedRailQR, railPointsTrip, apply: applyEditorLookup,

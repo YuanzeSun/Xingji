@@ -1,12 +1,12 @@
 import {calendarDate,sameDate} from './journey-date.js';
 import { escape as e } from './html.js';
-import { flightCandidates, flightCompletion, flightLookupNeeds, rotationRegistration } from './flight-lookup-model.js';
+import { flightCandidates, flightCompletion, flightLookupNeeds, rotationRegistration, scannedBoardingChanges } from './flight-lookup-model.js';
 import { flightQuery } from './flight-query.js';
 import { FlightConnector } from './mcp.js';
 import { flightTrackRequest, readFlightTrack } from './flight-track.js';
 import { reconcileAircraft } from './aircraft.js';
 import { ticketFieldLabel } from './ticket-form.js';
-import { BOARDING_METADATA_LABELS } from './boarding-metadata.js';
+import { BOARDING_METADATA_LABELS, isScannedBoardingDetail } from './boarding-metadata.js';
 
 const lookupLabels = {
   ...BOARDING_METADATA_LABELS, originCode: '出发机场', destinationCode: '到达机场',
@@ -22,7 +22,7 @@ export function flightLookupMarkup() {
   return `<section class="flight-lookup" aria-label="航班信息补全"><div class="flight-lookup-heading"><span>数据来源：飞常准</span><button class="button secondary small" type="button" data-flight-lookup>查询并补全</button></div><p class="flight-lookup-note">飞常准提供的机型等信息可能有误，建议用航旅纵横核对。</p><p class="flight-lookup-status" data-flight-status role="status" aria-live="polite"></p><p class="flight-lookup-note" data-flight-apis role="status"></p><div data-flight-candidates></div></section>`;
 }
 
-export function bindFlightLookup(form, { getRecord, getKey, canQuery, desktop, apply, applyTrack, onPending, lookup }) {
+export function bindFlightLookup(form, { getRecord, getKey, canQuery, desktop, apply, applyTrack, reviewBoarding, onPending, lookup }) {
   const section = form.querySelector('.flight-lookup');
   if (!section) return () => {};
   const button = section.querySelector('[data-flight-lookup]'), status = section.querySelector('[data-flight-status]'), list = section.querySelector('[data-flight-candidates]');
@@ -124,6 +124,20 @@ export function bindFlightLookup(form, { getRecord, getKey, canQuery, desktop, a
     if (conflicts.length) summary += `机型有出入（${conflicts.join('、')}），请核对。`;
     if (!recordBeforeLookup.boardingTime && !recordBeforeLookup.lockedFields?.includes('boardingTime') && !candidate.boardingTime) {
       summary += '飞常准未提供登机时间。';
+    }
+    const boardingChanges = scannedBoardingChanges(getRecord(), candidate);
+    if (boardingChanges.length && reviewBoarding) {
+      const reviewStamp = stamp();
+      const selected = await reviewBoarding(boardingChanges);
+      if (!validContext(reviewStamp)) return changed();
+      const current = getRecord();
+      const replacement = Object.fromEntries(boardingChanges.filter(({ key, previous }) =>
+        selected?.includes(key) && current[key] === previous && isScannedBoardingDetail(current, key)).map(({ key, value }) => [key, value]));
+      const replace = Object.keys(replacement);
+      if (replace.length) {
+        apply(replacement, { ...source(), replace });
+        summary += `已更新 ${replace.map(key => ticketFieldLabel(key, 'flight')).join('、')}。`;
+      } else summary += '已保留扫码信息。';
     }
     await fillMissing(connector, summary, '本次没有可补全的航班信息。');
   }
