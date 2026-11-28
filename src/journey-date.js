@@ -32,6 +32,11 @@ export function calendarDate(value) {
   if(date.dayOfYear===null)return String(date.year);
   return new Date(Date.UTC(date.year,0,date.dayOfYear)).toISOString().slice(0,10);
 }
+
+export function compareRecentDepartures(a, b) {
+  return calendarDate(b.departureDate).localeCompare(calendarDate(a.departureDate)) ||
+    (b.departureTime || '').localeCompare(a.departureTime || '');
+}
 export const sameDate=(a,b)=>JSON.stringify(journeyDate(a))===JSON.stringify(journeyDate(b));
 export const fullDate=value=>{const date=journeyDate(value);return !!date&&date.year!==null&&date.dayOfYear!==null;};
 export const monthDay = value => calendarDate(value).slice(5);

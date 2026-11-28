@@ -1,15 +1,13 @@
 import { escape as e } from './html.js';
-import { calendarDate, dateLabel } from './journey-date.js';
+import { compareRecentDepartures, dateLabel } from './journey-date.js';
 
 export function showRelatedTickets(container, title, records, trigger, { onClose, edit = false } = {}) {
   const tickets = [...new Map(records.map(record => [record.id, record])).values()];
   if (!tickets.length || container.querySelector('.related-tickets-dialog[open]')) return;
-  const doc = container.ownerDocument;
-  const dialog = doc.createElement('dialog');
+  const dialog = container.ownerDocument.createElement('dialog');
   dialog.className = 'modal related-tickets-dialog';
   dialog.setAttribute('aria-labelledby', 'related-tickets-title');
-  tickets.sort((a, b) => calendarDate(b.departureDate).localeCompare(calendarDate(a.departureDate)) ||
-    (b.departureTime || '').localeCompare(a.departureTime || ''));
+  tickets.sort(compareRecentDepartures);
   dialog.innerHTML = `<div class="modal-heading">
     <div><h2 id="related-tickets-title">${e(title)}</h2><p>${tickets.length} 张相关票据</p></div>
     <button class="button secondary small" type="button" data-close-related autofocus>关闭</button>

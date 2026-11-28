@@ -1,4 +1,4 @@
-import {calendarDate, todayDate} from './journey-date.js';
+import {calendarDate, compareRecentDepartures, todayDate} from './journey-date.js';
 import { resolvePlace } from './places.js';
 import { aircraftClassification, normalizeAircraftRegistration } from './aircraft.js';
 import { airlineNameForCode, airlineNameForLabel } from './airline-codes.js';
@@ -23,6 +23,9 @@ const regionNames = new Intl.DisplayNames(['zh-CN'], { type: 'region' });
 const compare = new Intl.Collator('zh-CN', { numeric: true }).compare;
 const rankOrder = (a, b) => b.count - a.count || compare(a.name, b.name);
 const fareCents = record => Math.round(Number(record.price) * 100);
+function incrementCount(counts, key) {
+  counts.set(key, (counts.get(key) || 0) + 1);
+}
 function addVehicleTrip(collection, name, record) {
   if (!collection.has(name)) collection.set(name, []);
   collection.get(name).push(record);
@@ -31,8 +34,7 @@ function repeatedVehicleTrips(collection) {
   return [...collection].filter(([, trips]) => trips.length >= 2)
     .map(([name, trips]) => ({
       name, count: trips.length,
-      trips: trips.sort((a, b) => calendarDate(b.departureDate).localeCompare(calendarDate(a.departureDate)) ||
-        (b.departureTime || '').localeCompare(a.departureTime || ''))
+      trips: trips.sort(compareRecentDepartures)
     })).sort(rankOrder);
 }
 export const countryName = code => code === 'CN' ? '中国' : regionNames.of(code) || code;
@@ -88,10 +90,12 @@ export function journeyStatistics(records, input = {}, today = todayDate()) {
   const pricedFlightTickets = new Map();
   const arrivalDelays = new Map();
   for (const record of rows) {
+    const { type } = record;
+    const railTrip = type === 'rail';
     if (record.price) {
-      const fare = fares[record.type];
+      const fare = fares[type];
       fare.trips++;
-      const ticket = record.type === 'flight' && flightTicketNumber(record.ticketNumber);
+      const ticket = type === 'flight' && flightTicketNumber(record.ticketNumber);
       if (!ticket) fare.cents += fareCents(record);
       else {
         const previous = pricedFlightTickets.get(ticket);
@@ -99,43 +103,44 @@ export function journeyStatistics(records, input = {}, today = todayDate()) {
           pricedFlightTickets.set(ticket, record);
         }
       }
-    } else missing[record.type === 'rail' ? 'railFare' : 'flightFare'].push(record);
+    } else missing[railTrip ? 'railFare' : 'flightFare'].push(record);
     const { minutes, arrivalDifference: delay } = journeyTiming(record);
     if (minutes) {
-      travelTime[record.type].minutes += minutes;
-      travelTime[record.type].trips++;
-    } else missing[record.type === 'rail' ? 'railTravelTime' : 'flightTravelTime'].push(record);
-    if (record.type === 'rail') {
+      const travel = travelTime[type];
+      travel.minutes += minutes;
+      travel.trips++;
+    } else missing[railTrip ? 'railTravelTime' : 'flightTravelTime'].push(record);
+    if (railTrip) {
       rail++;
       if (record.railMileage) railMileage += Number(record.railMileage);
       else missing.railMileage.push(record);
       const lineLabels = record.railRoute?.lineLabels;
       if (lineLabels?.length && railRouteMatches(record)) {
         railLineTrips++;
-        for (const name of new Set(lineLabels.map(label => label.name))) railLines.set(name, (railLines.get(name) || 0) + 1);
+        for (const name of new Set(lineLabels.map(label => label.name))) incrementCount(railLines, name);
       }
-      for (const model of railModelsForRecord(record,options)) railModels.set(model, (railModels.get(model) || 0) + 1);
+      for (const model of railModelsForRecord(record, options)) incrementCount(railModels, model);
       for (const id of railTrainsetIds(record)) if (railText(id)) addVehicleTrip(trainsets, id, record);
       let bureau = normalizeRailBureau(record.railBureau);
       if (options.railUnits) {
         const owner = String(record.railCarOwner || '').trim();
         bureau = owner ? [bureau, owner].filter(Boolean).join(' · ') : bureau ? bureau + ' · 单位未收录' : '';
       }
-      if (bureau) railBureaus.set(bureau, (railBureaus.get(bureau) || 0) + 1);
+      if (bureau) incrementCount(railBureaus, bureau);
     }
     const endpoints = ['origin', 'destination'].map(side => placeGeography(record, side));
     for (const place of endpoints) {
       if (!place) continue;
-      const collection = record.type === 'flight' ? airports : stations;
+      const collection = type === 'flight' ? airports : stations;
       collection.set(place.id, { id: place.id, name: place.name, code: place.code, country: place.country });
       if (place.country) countries.set(place.country, { code: place.country, name: countryName(place.country) });
       if (place.continent) continents.add(place.continent);
     }
-    if (record.type !== 'flight') continue;
+    if (type !== 'flight') continue;
     flight++;
     if (Number.isFinite(delay)) {
       arrivalDelayTrips++;
-      arrivalDelays.set(delay, (arrivalDelays.get(delay) || 0) + 1);
+      incrementCount(arrivalDelays, delay);
     }
     const code = options.includeStopoverAirports && record.flightStop?.airport;
     if (code && !airports.has(code)) {
@@ -145,17 +150,17 @@ export function journeyStatistics(records, input = {}, today = todayDate()) {
     const registration = normalizeAircraftRegistration(record.aircraftRegistration);
     if (registration) addVehicleTrip(registrations, registration, record);
     const airline = flightAirline(record, options.marketingAirlines);
-    if (airline) airlines.set(airline, (airlines.get(airline) || 0) + 1);
+    if (airline) incrementCount(airlines, airline);
     else unknownAirlines++;
     if (record.flightDistance) flightMileage += Number(record.flightDistance);
     else missing.flightMileage.push(record);
     const classification = aircraftClassification(record.aircraft);
     if (classification) {
       const model = options.aircraftSubtypes ? classification.label : classification.series;
-      aircraft.set(model, (aircraft.get(model) || 0) + 1);
+      incrementCount(aircraft, model);
     } else {
       const name = String(record.aircraft ?? '').trim();
-      if (name) unknownAircraftCounts.set(name, (unknownAircraftCounts.get(name) || 0) + 1);
+      if (name) incrementCount(unknownAircraftCounts, name);
     }
     if (endpoints.some(place => !place)) continue;
     const pair = options.mergeDirections ? [...endpoints].sort((a,b)=>a.code.localeCompare(b.code)) : endpoints, id=pair.map(place=>place.code).join('-');

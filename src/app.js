@@ -797,7 +797,6 @@ function bindPage() {
     if (mapRoot.isConnected && epoch === mapEpoch) mapCleanup = mountJourneyMap(mapRoot, live(), { icon, options: state.mapView });
   }).catch(error => { if (mapRoot.isConnected) mapRoot.innerHTML = '<p class="form-error">' + e(error.message) + '</p>'; });
   if (state.page === 'archive') refreshArchiveSelection();
-  bindSeatClassFields(root);
   bindPlaceFields(root);
   bindDatePickers(root);
   for (const input of document.querySelectorAll('[data-search-field]')) {
@@ -897,6 +896,29 @@ function setImportReference(image) {
   localFileURL = image ? URL.createObjectURL(image) : null;
 }
 const modalHead = (title, subtitle = '') => `<div class="modal-heading"><div><h2>${title}</h2>${subtitle ? `<p>${subtitle}</p>` : ''}</div><button class="icon-button" data-action="close-modal" aria-label="关闭对话框">${icon('close')}</button></div>`;
+function openEditorReview(dialog, readChoice) {
+  return new Promise(resolve => {
+    const finish = value => {
+      modalCancel = null;
+      dialog.close();
+      dialog.remove();
+      resolve(value);
+    };
+    modalCancel = () => finish(null);
+    dialog.addEventListener('cancel', event => {
+      event.preventDefault();
+      finish(null);
+    });
+    dialog.addEventListener('click', event => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      const choice = readChoice(button);
+      if (choice !== undefined) finish(choice);
+    });
+    modalRoot.append(dialog);
+    dialog.showModal();
+  });
+}
 function reviewFlightTimes(warnings) {
   const dialog = document.createElement('dialog');
   dialog.className = 'modal';
@@ -906,20 +928,7 @@ function reviewFlightTimes(warnings) {
     <div class="detail-body" id="flight-time-review-details"><ul>${warnings.map(warning => `<li>${e(warning)}</li>`).join('')}</ul></div>
     <div class="modal-footer"><button class="button secondary" type="button" autofocus>返回修改</button>
     <div class="spacer"></div><button class="button primary" type="button" data-confirm-flight-times>仍然保存</button></div>`;
-  return new Promise(resolve => {
-    const finish = accepted => {
-      modalCancel = null;
-      dialog.close();
-      dialog.remove();
-      resolve(accepted);
-    };
-    modalCancel = () => finish(false);
-    dialog.addEventListener('cancel', event => { event.preventDefault(); finish(false); });
-    dialog.querySelector('[autofocus]').addEventListener('click', () => finish(false));
-    dialog.querySelector('[data-confirm-flight-times]').addEventListener('click', () => finish(true));
-    modalRoot.append(dialog);
-    dialog.showModal();
-  });
+  return openEditorReview(dialog, button => button.hasAttribute('data-confirm-flight-times') ? true : null);
 }
 function reviewDuplicateTicket(incoming, review) {
   const ticketLine = record => [record.service, formatDate(record.departureDate), record.departureTime,
@@ -946,22 +955,9 @@ function reviewDuplicateTicket(incoming, review) {
             : `<p>已有票据包含这些资料。</p><button class="button secondary" type="button" data-duplicate-value="${e(record.id)}">使用已有票据</button>`}</section>`).join('')}
     </div><div class="modal-footer"><button class="button secondary" type="button" data-duplicate-cancel autofocus>取消录入</button><div class="spacer"></div>
     ${review.canSaveSeparately ? '<button class="button secondary" type="button" data-duplicate-value="">单独保存</button>' : ''}</div>`;
-  return new Promise(resolve => {
-    const finish = value => {
-      modalCancel = null;
-      dialog.close();
-      dialog.remove();
-      resolve(value);
-    };
-    modalCancel = () => finish(null);
-    dialog.addEventListener('cancel', event => { event.preventDefault(); finish(null); });
-    dialog.addEventListener('click', event => {
-      const button = event.target.closest('button');
-      if (button?.hasAttribute('data-duplicate-cancel')) finish(null);
-      else if (button?.hasAttribute('data-duplicate-value')) finish({ id: button.dataset.duplicateValue, matches: review.matches });
-    });
-    modalRoot.append(dialog);
-    dialog.showModal();
+  return openEditorReview(dialog, button => {
+    if (button.hasAttribute('data-duplicate-cancel')) return null;
+    if (button.hasAttribute('data-duplicate-value')) return { id: button.dataset.duplicateValue, matches: review.matches };
   });
 }
 async function saveReviewedTicket(ticket, form, context, sharedEdits) {
@@ -1443,7 +1439,8 @@ function editRecord(record, {
     }
     const railReview = form.querySelector('[data-rail-review]:not([hidden])');
     if (railReview) { railReview.querySelector('h3').focus(); return; }
-    let release = () => {};
+    let release, saveError;
+    let returnToEditor = false;
     try {
       if (!isArchiveContext(context)) throw new Error('票库已变化，请保留输入并重新打开票据。');
       if (serviceFixed && draft.service !== original.service) {
@@ -1454,9 +1451,6 @@ function editRecord(record, {
       }
       validateTicketForm(draft);
       flightStopEditor?.commit();
-    } catch (error) { showError(error); return; }
-    let returnToEditor = false;
-    try {
       const saveDraft = flight ? restoreUneditedSharedFields({ ...draft }) : draft;
       const checked = validateRecord({ ...saveDraft, updatedAt: now(), sources: draft.sources.length ? draft.sources : [{ kind: 'manual', label: '录入', at: now() }] });
       const warnings = flightTimeWarnings(checked);
@@ -1474,7 +1468,6 @@ function editRecord(record, {
         if (!result) return;
       }
       if (!isArchiveContext(context) || !form.isConnected) return;
-      editor.dirty = false;
       closeModal(true);
       if (result) {
         if (imported) navigate('archive');
@@ -1483,12 +1476,16 @@ function editRecord(record, {
         render();
         toast(savedMessage());
       }
-    } catch (err) { release(); release = () => {}; applyAccessPolicy(); showError(err); }
-    finally {
-      release();
-      applyAccessPolicy();
+    } catch (error) {
+      saveError = error;
+    } finally {
+      if (release) {
+        release();
+        applyAccessPolicy();
+      }
       if (returnToEditor && form.isConnected) form.querySelector('[type="submit"]').focus();
     }
+    if (saveError) showError(saveError);
   });
   function applyEditorLookup(changes, source) {
     lookupApplying=true;
