@@ -21,6 +21,7 @@ const boardingOptions = { ...options, formats: flightFormats };
 const pdfOptions = { ...options, formats: pdfFormats };
 const boardingStripOptions = { ...options, formats: [...pdfFormats, 'Code128'], minLineCount: 1 };
 const railStripOptions = { ...options, formats: ['Code128'], minLineCount: 1 };
+const baggageStripOptions = { ...options, formats: ['ITF', 'Code128'], minLineCount: 1 };
 const stripContrast = { clip: .01, minRange: 20 };
 const faintPDFContrast = { clip: .001, minRange: 8 };
 const rawText = result => String.fromCharCode(...result.bytes);
@@ -111,6 +112,27 @@ function centeredBarcodeFrames(width, height) {
     { ...enhanced, width, y: Math.floor((height - stripHeight) / 2), height: stripHeight },
     { ...enhanced, x: Math.floor((width - stripWidth) / 2), width: stripWidth, height }
   ];
+}
+
+async function readBaggageTagSymbols(image) {
+  await prepareCodeReader();
+  const results = await readBarcodes(image, baggageStripOptions);
+  return [...new Set(results.filter(result => result.isValid && result.bytes.length === 10)
+    .map(rawText).filter(number => /^\d{10}$/.test(number)))];
+}
+
+export async function readBaggageTagsFromImage(source, { cameraFrame = 0 } = {}) {
+  return withCodeImage(source, async image => {
+    const width = image.naturalWidth || image.width, height = image.naturalHeight || image.height;
+    if (width * height > 24_000_000) throw new Error('图片尺寸过大');
+    const frames = [{ edge: 1800 }, ...centeredBarcodeFrames(width, height)];
+    if (cameraFrame % 4 === 0) frames.push({ edge: 2400, upscale: true, contrast: stripContrast });
+    for (const frame of frames) {
+      const numbers = await readBaggageTagSymbols(imagePixels(image, frame));
+      if (numbers.length) return numbers;
+    }
+    return [];
+  });
 }
 
 function* boardingFrames(source, fullSearch) {

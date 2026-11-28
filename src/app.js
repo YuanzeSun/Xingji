@@ -36,6 +36,7 @@ import { escape as e, selectOptions } from './html.js';
 import { demoRecords } from './demo.js';
 import { MARK_SHAPES, describeMarks } from './ticket-marks.js';
 import { ticketCodeEditor, bindTicketCodeEditor } from './code-editor.js';
+import { baggageTagScannerMarkup } from './baggage-tag-scanner.js';
 import {ticketViewOptions,ticketViewControls,ticketViewEntries,visibleTicketCount,ticketCollection,appendTicketCollection,bindTicketViewControls} from './ticket-view.js';
 import {mountTicketSpace} from './ticket-space.js';
 import { requiredRecordFields, ticketRequiredMark, ticketFieldLabel, validateTicketForm, ticketFormFeedback } from './ticket-form.js';
@@ -1126,7 +1127,8 @@ function flightEditorSections(record) {
     editorSection('旅客与登机', fields('passenger', 'identity', 'seat', 'seatClass', 'gate', 'boardingTime')),
     `<section class="editor-extra editor-section" data-boarding-fields="baggage">
       <h3>行李</h3><p class="flight-local-time" data-baggage-later-leg hidden>行李牌随首段登机牌展示。</p><p class="flight-local-time" data-flight-shared hidden>保存后，同票号航段的行李和票价会一起更新。</p>
-      <div class="form-grid">${fields(...BOARDING_BAGGAGE_FIELDS)}</div>
+      <div class="form-grid"><div class="full-field baggage-tag-entry">${fields('baggageTagNumbers')}${baggageTagScannerMarkup()}</div>
+        ${fields('checkedBaggageCount', 'checkedBaggageWeight')}</div>
     </section>`,
     editorSection('航司与票务', fields('airline', 'aircraft', 'aircraftRegistration', 'flightDistance', 'pnr', 'ticketNumber', 'price')),
     editorSection('实际起降', fields(...ACTUAL_FLIGHT_FIELDS)),

@@ -10,6 +10,7 @@ import {markManualFields} from './lookup-values.js';
 import {fieldSourceBadge,markFieldSources,railBarcodeFieldLocked,railCodeEntryLocked,refreshFieldSources} from './field-sources.js';
 import {ticketFieldLocked,refreshTicketFieldLocks} from './barcode-fields.js';
 import { codeCameraMarkup, bindCodeCamera } from './code-camera.js';
+import { bindBaggageTagScanner } from './baggage-tag-scanner.js';
 import { renderCodeData } from './barcode-data.js';
 import { barcodePayloadMarkup } from './barcode-payload.js';
 import { hasRailQRCode, isLinearTicketCode, normalizeTicketCode } from './ticket-code.js';
@@ -314,16 +315,21 @@ export function bindTicketCodeEditor(form, draft, changed, {
     catch (failure) { if (!disposed && request === generation) { loading = false; status.textContent = ''; error.textContent = failure.message;  } }
   }
   const clearFeedback = () => { reset(); status.textContent = ''; error.textContent = ''; };
+  const beginTicketScan = () => { baggageScanner?.stop(); onCameraStart?.(); };
   const camera = railCodeEntryLocked(draft) ? null : bindCodeCamera(section, (image, options) => read(image, 'camera', options), {
-    ...cameraOptions, onStart: () => { clearFeedback(); onCameraStart?.(); }, onCancel: clearFeedback
+    ...cameraOptions, onStart: () => { clearFeedback(); beginTicketScan(); }, onCancel: clearFeedback
   });
+  const baggageScanner = flight ? bindBaggageTagScanner(form, {
+    isCurrent, cameraOptions,
+    onStart() { camera.stop(); onCameraStart?.(); }
+  }) : null;
   if (camera) {
     form.querySelector('[data-rail-photo]')?.addEventListener('click',camera.stop,true);
     form.querySelector('[data-rail-photo-file]')?.addEventListener('change',camera.stop,true);
     form.querySelector('[data-rail-receipt-file]')?.addEventListener('change',camera.stop,true);
     section.querySelector('[data-code-upload]').addEventListener('click', () => photo.click());
   }
-  photo.addEventListener('change', () => { const file = photo.files?.[0]; if (file) { onCameraStart?.(); camera.stop(); read(file); } });
+  photo.addEventListener('change', () => { const file = photo.files?.[0]; if (file) { beginTicketScan(); camera.stop(); read(file); } });
   find('code-use-scan')?.addEventListener('click', () => readReference());
   find('code-remove')?.addEventListener('click', () => {
     if (!removable(draft, field, editingSaved)) return;
@@ -384,5 +390,14 @@ export function bindTicketCodeEditor(form, draft, changed, {
   }
   refreshTicketFieldLocks(form,draft);
   if (autoRead && referenceURL && !draft[field] && !railCodeEntryLocked(draft) && draft.fieldSources?.[field] !== 'manual') readReference('photo');
-  return () => { disposed = true; clearTimeout(updateTimer);form.removeEventListener('input',inputChanged);form.removeEventListener('change',inputChanged);form.removeEventListener('submit',submit,true); camera?.dispose(); reset(); };
+  return () => {
+    disposed = true;
+    clearTimeout(updateTimer);
+    form.removeEventListener('input', inputChanged);
+    form.removeEventListener('change', inputChanged);
+    form.removeEventListener('submit', submit, true);
+    camera?.dispose();
+    baggageScanner?.dispose();
+    reset();
+  };
 }

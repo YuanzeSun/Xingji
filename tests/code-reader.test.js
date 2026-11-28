@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { prepareZXingModule, readBarcodes, writeBarcode } from 'zxing-wasm';
-import { prepareCodeReader, rebuildCodesFromImage, rebuildCodeSymbols } from '../src/code-reader.js';
+import { prepareCodeReader, readBaggageTagsFromImage, rebuildCodesFromImage, rebuildCodeSymbols } from '../src/code-reader.js';
 import { encodeBCBP, readBoardingCode } from '../src/bcbp.js';
 import { readBCBP } from '../src/bcbp-reader.js';
 import { createRecord } from '../src/model.js';
@@ -68,6 +68,17 @@ test('the first camera frame can recover a faded Code128 with only one readable 
   const qr = rasterSource(symbolImage(symbolFromCodeData(DEMO_RAIL_TICKET_CODE)));
   assert.equal((await rebuildCodesFromImage(qr, 'rail', { cameraFrame: 1 })).codes[0]?.data.rawBytes, DEMO_RAIL_TICKET_CODE.rawBytes);
   assert.equal(qr.crops.length, 1, 'a readable QR requires only the full-frame pass');
+});
+
+test('baggage scanning decodes 10-digit linear tags and preserves leading zeros', async () => {
+  const number = '0123456789';
+  for (const format of ['ITF', 'Code128', 'QRCode']) {
+    const { symbol } = await writeBarcode(number, { format });
+    const image = rasterSource(symbolImage(symbol, 'flight'));
+    assert.deepEqual(await readBaggageTagsFromImage(image, { cameraFrame: 1 }), format === 'QRCode' ? [] : [number]);
+  }
+  const { symbol } = await writeBarcode('1234567890123', { format: 'Code128' });
+  assert.deepEqual(await readBaggageTagsFromImage(rasterSource(symbolImage(symbol, 'flight'))), []);
 });
 
 test('a native-resolution crop recovers a small low-contrast PDF417 in either camera orientation', async () => {
