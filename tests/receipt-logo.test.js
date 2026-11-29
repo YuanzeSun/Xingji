@@ -13,6 +13,9 @@ import { journeyNetwork } from '../src/journey-map-model.js';
 import { savedRailwayNetwork } from '../src/railway-network.js';
 import { journeyCities } from '../src/locations.js';
 import { timeline } from '../src/timeline.js';
+import { ticketDetailsMarkup } from '../src/ticket-details.js';
+import { ticketService } from '../src/record-kind.js';
+import { BOARDING_METADATA_LABELS } from '../src/boarding-metadata.js';
 import { airlineLogo } from '../src/airline-logo.js';
 import { AIRLINE_LOGOS } from '../src/data/airline-logos.js';
 import { refineRailReceipt } from '../src/rail-ocr.js';
@@ -71,37 +74,47 @@ test('the local SVG library matches airline names and codes', () => {
   for (const [name, code] of [['中国东方航空','MU'],['南航','CZ'],['海南航空','HU'],['吉祥航空','HO'],['厦航','MF'],['Cathay Pacific','CX'],['Singapore Airlines','SQ'],['ANA','NH']]) assert.equal(airlineLogo(name)?.code, code, name);
   for (const name of ['西藏航空', '西藏航空有限公司', '藏航', 'Tibet Airlines', 'Xizang Airlines', 'TV', 'TBA']) assert.equal(airlineLogo(name)?.code, 'TV', name);
   assert.equal(airlineLogo('不存在的航空'), null); assert.equal(airlineLogo('SL'), null);
-  const record = createRecord({ type:'flight', template:'air-boarding-pass', airline:'国航', origin:'PEK', destination:'HND', service:'CA181', departureTime:'08:40' });
+  const record = createRecord({ type:'flight', template:'air-boarding-pass', origin:'PEK', destination:'HND', service:'CA181', departureTime:'08:40' });
   const before = JSON.stringify(record), svg = ticketSVG(record), doc = new JSDOM(svg, { contentType:'image/svg+xml' }).window.document;
   const header = doc.querySelector('[data-airline-logo="CA"] image').getAttribute('href');
   assert.ok(header.startsWith('data:image/svg+xml;base64,'));
   assert.equal(doc.querySelector('[data-airline-watermark="CA"] image').getAttribute('href'), header);
   assert.deepEqual([...doc.querySelectorAll('path[data-boarding-pen]')].map(path => path.getAttribute('data-boarding-pen')), ['destination', 'departure']);
   assert.equal(doc.querySelectorAll('image[href^="http"]').length, 0);
-  assert.doesNotMatch(ticketSVG({ ...record, airline:'未知航空' }), /data-airline-(?:logo|watermark)=/);
+  assert.doesNotMatch(ticketSVG({ ...record, service:'ZZ456' }), /data-airline-(?:logo|watermark)=/);
   assert.doesNotMatch(ticketSVG({ ...record, departureTime:'', destination:'', destinationCode:'' }), /data-boarding-pen=/);
   assert.equal(JSON.stringify(record), before);
 });
 
-test('boarding artwork and statistics agree on the operating carrier without writing it to the ticket', () => {
+test('boarding artwork and details use the marketing flight, then the marketing carrier, then the operating flight', () => {
   const record = createRecord({ type:'flight', template:'air-boarding-pass', service:'FM1234',
     origin:'SHA', destination:'CAN', departureDate:'2024-06-18' });
   assert.match(ticketSVG(record), /data-airline-logo="FM"/);
   assert.match(ticketSVG(record), /data-airline-watermark="FM"/);
-  assert.equal(record.airline, '');
-  const codeshare = { ...record, airline:'上海航空', boardingCodeOperatingFlight:'MU5678' };
-  assert.match(ticketSVG(codeshare), /data-airline-logo="MU"/);
-  assert.match(ticketSVG(codeshare), /data-airline-watermark="MU"/);
+  assert.equal(Object.hasOwn(record, 'airline'), false);
+  const codeshare = { ...record, service: 'MU5678', marketingFlightNumber: 'FM1234', marketingCarrier: 'CA', boardingCodeSource: 'original' };
+  assert.match(ticketSVG(codeshare), /data-airline-logo="FM"/);
+  assert.match(ticketSVG(codeshare), /data-airline-watermark="FM"/);
+  assert.equal(ticketService(codeshare), 'FM1234');
+  const details = record => new JSDOM(ticketDetailsMarkup(record, BOARDING_METADATA_LABELS, false)).window.document;
+  const numbered = details(codeshare);
+  assert.equal(numbered.querySelector('[data-detail-field="marketingFlightNumber"]').textContent.trim(), '营销航班FM1234');
+  assert.equal(numbered.querySelector('[data-detail-field="marketingCarrier"]'), null);
+  assert.equal(numbered.querySelector('[data-detail-field="service"] dd').textContent, 'MU5678');
+  const onlyCarrier = { ...codeshare, marketingFlightNumber: '' };
+  assert.match(ticketSVG(onlyCarrier), /data-airline-logo="CA"/);
+  assert.equal(ticketService(onlyCarrier), 'MU5678');
+  assert.equal(details(onlyCarrier).querySelector('[data-detail-field="marketingCarrier"] dd').textContent, '中国国际航空');
+  assert.equal(details(record).querySelector('[data-detail-field="marketingCarrier"], [data-detail-field="marketingFlightNumber"]'), null);
   assert.equal(journeyStatistics([codeshare]).airlines[0].name, '中国东方航空');
   assert.equal(journeyStatistics([codeshare], { marketingAirlines:true }).airlines[0].name, '上海航空');
-  assert.doesNotMatch(ticketSVG({ ...record, marketingCarrier:'FM' }), /data-airline-logo=/);
   assert.doesNotMatch(ticketSVG({ ...record, service:'SL123' }), /data-airline-logo=/);
 });
 
 test('the light boarding header places standalone icons directly on the paper and omits wordmarks', () => {
   for (const code of ['NH', 'UA', 'QF', 'VY']) {
     const logo = airlineLogo(code);
-    const record = createRecord({ type:'flight', template:'air-boarding-pass', airline:logo.name, origin:'PEK', destination:'HND', service:code+'181' });
+    const record = createRecord({ type:'flight', template:'air-boarding-pass', origin:'PEK', destination:'HND', service:code+'181' });
     const doc = new JSDOM(ticketSVG(record), { contentType:'image/svg+xml' }).window.document;
     assert.equal(doc.querySelector('[data-boarding-header-paper]').getAttribute('fill'), '#e4f0f7');
     assert.equal(doc.querySelector('[data-boarding-header]').getAttribute('fill'), '#203b49');

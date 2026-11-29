@@ -65,10 +65,10 @@ test('import review catches discrepancies and requires fresh confirmation before
   const boardingCode = createBoardingCode({ passenger: 'ZHANG/SAN', pnr: 'ABC123', origin: 'PEK', destination: 'SHA',
     carrier: 'CA', flightNumber: '1501', date: '2026-11-15', cabin: 'Y', seat: '09A', sequence: '1', status: '1' });
   const [codeshare] = reviewTicketImport([createRecord({ ...existing, passenger: 'ZHANG/SAN' })], flight('codeshare', {
-    service: 'MU1234', passenger: 'ZHANG/SAN', pnr: 'ABC123', seat: '09A', seatClass: 'Y', boardingCode,
-    boardingCodeSource: 'generated', boardingLegIndex: '0', boardingCodeOperatingFlight: 'CA1501',
+    service: 'CA1501', marketingFlightNumber: 'MU1234', passenger: 'ZHANG/SAN', pnr: 'ABC123', seat: '09A', seatClass: 'Y', boardingCode,
+    boardingCodeSource: 'generated', boardingLegIndex: '0',
   }));
-  assert.equal(codeshare.reason, '同日同一承运航班');
+  assert.equal(codeshare.reason, '同日同航班');
 
   const existingRail = rail('record', { price: '300', railInvoice: { electronicTicketNumber: '1'.repeat(25) } });
   const incoming = rail('import', { seat: '08F', railInvoice: existingRail.railInvoice });

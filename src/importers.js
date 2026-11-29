@@ -5,7 +5,7 @@ import { parseRailInvoicePage } from './rail-invoice.js';
 const flightHistoryTextFields = [
   'origin', 'destination', 'originCity', 'destinationCity', 'originCode', 'destinationCode', 'departureZone', 'arrivalZone',
   'departureTime', 'arrivalTime', 'actualDepartureTime', 'actualArrivalTime', 'boardingTime',
-  'flightDistance', 'passenger', 'seat', 'airline', 'marketingCarrier', 'departureTerminal', 'arrivalTerminal', 'gate', 'aircraft', 'aircraftRegistration'
+  'flightDistance', 'passenger', 'seat', 'marketingFlightNumber', 'departureTerminal', 'arrivalTerminal', 'gate', 'aircraft', 'aircraftRegistration'
 ];
 
 export function mapFlightResult(payload) {

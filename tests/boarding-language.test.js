@@ -6,7 +6,7 @@ import { boardingPresentation } from '../src/boarding-language.js';
 import { ticketSVG } from '../src/tickets.js';
 import { DEMO_BOARDING_CODE } from '../src/demo-boarding-code.js';
 
-const flight = extra => createRecord({ type:'flight', template:'air-boarding-pass', origin:'北京首都', destination:'伦敦希思罗', passenger:'ZHANG/SAN', airline:'中国国际航空', departureDate:'2023-05-26', service:'CA937', seatClass:'Y', boardingCode:DEMO_BOARDING_CODE, boardingCodeSource:'original', boardingLegIndex:'0', ...extra });
+const flight = extra => createRecord({ type:'flight', template:'air-boarding-pass', origin:'北京首都', destination:'伦敦希思罗', passenger:'ZHANG/SAN', departureDate:'2023-05-26', service:'CA937', seatClass:'Y', boardingCode:DEMO_BOARDING_CODE, boardingCodeSource:'original', boardingLegIndex:'0', ...extra });
 
 test('departure airport chooses the whole pass language, independently of destination or input language', () => {
   for (const [origin, destination, language, airport] of [
@@ -68,9 +68,9 @@ test('unknown or conflicting airports retain supplied names instead of guessing 
   }
 });
 
-test('airline names use verified bilingual aliases without inferring an operator from a flight prefix', () => {
-  assert.equal(boardingPresentation(flight({ origin:'伦敦希思罗', airline:'中国国际航空  AIR CHINA' })).airline, 'Air China');
-  assert.equal(boardingPresentation(flight({ airline:'Singapore Airlines' })).airline, '新加坡航空');
-  assert.equal(boardingPresentation(flight({ origin:'伦敦希思罗', service:'CA937', airline:'新加坡航空' })).airline, 'Singapore Airlines');
-  assert.equal(boardingPresentation(flight({ origin:'伦敦希思罗', airline:'自填航司' })).airline, '自填航司');
+test('boarding artwork localizes the airline identified by the displayed flight number', () => {
+  assert.equal(boardingPresentation(flight({ origin:'伦敦希思罗' })).airline, 'Air China');
+  assert.equal(boardingPresentation(flight({ service:'SQ321' })).airline, '新加坡航空');
+  assert.equal(boardingPresentation(flight({ origin:'伦敦希思罗', service:'CA937', marketingFlightNumber:'SQ321' })).airline, 'Singapore Airlines');
+  assert.equal(boardingPresentation(flight({ origin:'伦敦希思罗', service:'ZZ456' })).airline, 'ZZ');
 });

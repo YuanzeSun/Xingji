@@ -2,7 +2,7 @@ import {calendarDate} from './journey-date.js';
 import { ticketTemplateChoices } from './rail-template.js';
 import { escape as e, selectOptions } from './html.js';
 import { dateControl } from './date-field.js';
-import { activeSearch, SORTS } from './search.js';
+import { activeSearch, SORTS, ticketAirlineName } from './search.js';
 import { placesInCity, locationWords } from './locations.js';
 
 const selected = (a, b) => a === b ? 'selected' : '';
@@ -48,8 +48,9 @@ export function bindSearchHelp(container) {
 export function searchPanel(records, filters, result, { open = false, cities }) {
   const years = [...new Set(records.map(r => calendarDate(r.departureDate).slice(0, 4)).filter(Boolean))].sort().reverse();
   const rail = records.filter(r => r.type === 'rail').length;
-  const values = keys => [...new Set(records.flatMap(r => keys.map(k => r[k])).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'zh-CN', { numeric: true }));
-  const suggestions = { city: cities, place: values(['origin', 'destination', 'originCode', 'destinationCode']), passenger: values(['passenger']), service: values(['service']), seatClass: values(['seatClass']), airline: values(['airline']) };
+  const sorted = values => [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'zh-CN', { numeric: true }));
+  const values = keys => sorted(records.flatMap(r => keys.map(k => r[k])));
+  const suggestions = { city: cities, place: values(['origin', 'destination', 'originCode', 'destinationCode']), passenger: values(['passenger']), service: values(['service', 'marketingFlightNumber']), seatClass: values(['seatClass']), airline: sorted(records.map(ticketAirlineName)) };
   const placeLabels = new Map();
   for (const r of records) for (const side of ['origin', 'destination']) if (r[side]) placeLabels.set(r[side], locationWords(r, side).join(' · '));
   const input = (key, label, placeholder = '', list = '') => `<label class="field"><span>${label}</span><input id="search-${key}" data-search-field="${key}" value="${e(filters[key])}" placeholder="${e(placeholder)}" ${list ? `list="search-list-${list}"` : ''} maxlength="200" ${['minPrice', 'maxPrice'].includes(key) ? 'inputmode="decimal"' : ''} /></label>`;

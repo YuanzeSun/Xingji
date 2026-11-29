@@ -1,3 +1,4 @@
+import { ticketService } from './record-kind.js';
 import {tripChartMarkup,bindTripChart} from './statistics-chart.js';
 import { bindArrivalDelayChart } from './arrival-delay-chart.js';
 import { escape as e } from './html.js';
@@ -43,7 +44,7 @@ function repeatedVehiclesPanel(title, type, rows) {
     ${rows.length ? `<ol class="statistics-repeated-list" aria-label="${title}">${rows.map(({ name, count, trips }) =>
       `<li><details><summary><code>${e(name)}</code><span>${count} 次</span></summary><ol class="statistics-repeated-trips" aria-label="相关行程">
         ${trips.map(trip => `<li><button type="button" class="statistics-repeated-trip" data-action="view" data-id="${e(trip.id)}">
-          <span class="statistics-repeated-meta"><span>${e(dateLabel(trip.departureDate))}</span>${trip.service ? `<strong>${e(trip.service)}</strong>` : ''}</span>
+          <span class="statistics-repeated-meta"><span>${e(dateLabel(trip.departureDate))}</span>${ticketService(trip) ? `<strong>${e(ticketService(trip))}</strong>` : ''}</span>
           <span>${e(trip.origin || trip.originCode || '—')} → ${e(trip.destination || trip.destinationCode || '—')}</span>
         </button></li>`).join('')}
       </ol></details></li>`).join('')}</ol>` : empty('暂无多次乘坐记录')}</section>`;

@@ -1,6 +1,10 @@
 import { dateLabel } from './journey-date.js';
 import { fieldsForTransport, SCHEMA_VERSION, validateRecord, yearOf } from './model.js';
 import { isFieldSourceEntry, normalizeFieldSources } from './field-sources.js';
+import { hasOriginalBoardingCode } from './boarding-metadata.js';
+import { flightEntryRecord } from './flight-entry.js';
+import { ticketService } from './record-kind.js';
+import { flightCarrierCode } from './flight-carrier.js';
 import { LOOKUP_FIELDS } from './lookup-values.js';
 import { normalizeAircraftRegistration, setAircraftRegistration } from './aircraft.js';
 import { escape as e } from './html.js';
@@ -20,6 +24,9 @@ function prepareRecord(row) {
   if (draft.type === 'flight') {
     const registration = normalizeAircraftRegistration(draft.aircraftRegistration);
     if (registration.startsWith('B-')) setAircraftRegistration(draft, registration);
+    if (!hasOriginalBoardingCode(draft) && flightCarrierCode(draft.boardingCodeOperatingFlight)) {
+      return validateRecord(flightEntryRecord({ ...draft, operatingFlightInput: draft.boardingCodeOperatingFlight }));
+    }
   }
   return validateRecord(draft);
 }
@@ -69,7 +76,7 @@ export function planArchiveFieldMigration(snapshot) {
         if (!fields.length) continue;
         const route = [record.origin, record.destination].filter(Boolean).join(' → ');
         const title = record.deleted ? `删除标记 ${++deletionCount}` :
-          [dateLabel(record.departureDate, '-'), record.service, route].filter(Boolean).join(' · ') || `第 ${count} 张票据`;
+          [dateLabel(record.departureDate, '-'), ticketService(record), route].filter(Boolean).join(' · ') || `第 ${count} 张票据`;
         changes.push({ title, fields, deleted: record.deleted });
         if (path) rewritten.add(path);
       } catch (error) {

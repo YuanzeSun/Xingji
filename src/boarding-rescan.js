@@ -1,4 +1,3 @@
-import { airlineLogo } from './airline-logo.js';
 import { readBoardingCode } from './bcbp.js';
 import { BOARDING_METADATA_LABELS, boardingMetadataValues, hasOriginalBoardingCode } from './boarding-metadata.js';
 import { daysInYear, journeyDate, dateLabel } from './journey-date.js';
@@ -10,7 +9,7 @@ import { ticketFieldLocked } from './barcode-fields.js';
 const labels = {
   ...BOARDING_METADATA_LABELS, service: '航班号', departureDate: '出发日期',
   origin: '出发机场', destination: '到达机场', passenger: '旅客姓名',
-  pnr: '订座编号 PNR', seat: '座位号', seatClass: '舱位代码', airline: '实际承运航司',
+  pnr: '订座编号 PNR', seat: '座位号', seatClass: '舱位代码',
   ticketNumber: '票号', gate: '登机口', boardingTime: '登机时间', identity: '证件号'
 };
 const compact = value => String(value || '').normalize('NFKC').replace(/\s+/gu, '').toUpperCase();
@@ -30,7 +29,7 @@ export function boardingScanReview(record, read, rescan, profile) {
   const incoming = {
     service: read.service, departureDate: date, origin: read.originCode, destination: read.destinationCode,
     passenger: read.passengerChinese || read.passenger,
-    pnr: read.pnr, seat: read.seat, seatClass: read.cabin, airline: read.airline,
+    pnr: read.pnr, seat: read.seat, seatClass: read.cabin,
     ticketNumber: read.ticketNumber, gate: read.gate, boardingTime: read.boardingTime,
     identity: document?.identity, ...boardingMetadataValues(read)
   };
@@ -47,12 +46,7 @@ export function boardingScanReview(record, read, rescan, profile) {
       return [read.passenger, read.passengerChinese].some(value => value && nameKey(value) === name) ||
         (!read.passengerChinese && previous?.passengerChinese && nameKey(previous.passengerChinese) === name && nameKey(previous.passenger) === nameKey(read.passenger));
     }
-    if (compact(old) === compact(value)) return true;
-    if (key === 'airline') {
-      const brand = airlineLogo(old);
-      return !!brand && brand.code === airlineLogo(value)?.code;
-    }
-    return false;
+    return compact(old) === compact(value);
   };
   const describe = (key, value, code) => {
     if (key === 'departureDate') return dateLabel(value, '-');

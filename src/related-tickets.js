@@ -1,3 +1,4 @@
+import { ticketService } from './record-kind.js';
 import { escape as e } from './html.js';
 import { compareRecentDepartures, dateLabel } from './journey-date.js';
 
@@ -12,7 +13,7 @@ export function showRelatedTickets(container, title, records, trigger, { onClose
     <div><h2 id="related-tickets-title">${e(title)}</h2><p>${tickets.length} 张相关票据</p></div>
     <button class="button secondary small" type="button" data-close-related autofocus>关闭</button>
   </div><ul class="related-tickets-list">${tickets.map(record => `<li><button type="button" data-action="${edit ? 'edit' : 'view'}" data-id="${e(record.id)}">
-      <span class="related-ticket-meta"><strong>${e(record.service || (record.type === 'rail' ? '火车票' : '机票'))}</strong>
+      <span class="related-ticket-meta"><strong>${e(ticketService(record) || (record.type === 'rail' ? '火车票' : '机票'))}</strong>
         <span>${e(dateLabel(record.departureDate))}</span></span>
       <span class="related-ticket-route">${e(record.origin || record.originCode || '出发地')} → ${e(record.destination || record.destinationCode || '到达地')}</span>
     </button></li>`).join('')}</ul>`;

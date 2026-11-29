@@ -2,7 +2,6 @@ import { codeBytes, symbolFromCodeData } from './barcode-data.js';
 import { resolvePlace } from './places.js';
 import {readBCBP} from './bcbp-reader.js';
 import {hasChineseName} from './flight-passenger.js';
-import {airlineNameForCode} from './airline-codes.js';
 import {journeyDate} from './journey-date.js';
 import {maskBoardingIdentity} from './identity.js';
 import {flightTicketNumber} from './boarding-metadata.js';
@@ -76,7 +75,7 @@ export function readBoardingCode(code,legIndex=0) {
     const text=String.fromCharCode(...codeBytes(code.rawBytes));
     const read=readBCBP(text);
     if(!read||!read.legs[Number(legIndex)])return null;
-    const legs=read.legs.map(leg=>({...leg,origin:leg.originCode,destination:leg.destinationCode,airline:airlineNameForCode(leg.carrier),format:code.format,legCount:read.legCount}));
+    const legs=read.legs.map(leg=>({...leg,origin:leg.originCode,destination:leg.destinationCode,format:code.format,legCount:read.legCount}));
     return {...legs[Number(legIndex)],legs};
   }catch{return null;}
 }

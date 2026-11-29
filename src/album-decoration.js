@@ -1,3 +1,4 @@
+import { ticketService } from './record-kind.js';
 import {calendarDate} from './journey-date.js';
 // Decorative elements use millimetres and never alter the ticket image itself.
 export async function drawAlbumCover(page,title,records,{pdf,font,mm,rgb,renderText}) {
@@ -22,7 +23,7 @@ export async function drawAlbumCover(page,title,records,{pdf,font,mm,rgb,renderT
 
 export async function drawRailNote(page,item,{pdf,mm,rgb,renderText}) {
   const note=await pdf.embedPng(await renderText([
-    {text:item.record.service || '旅途留念',y:0,size:7,serif:true},
+    {text:ticketService(item.record) || '旅途留念',y:0,size:7,serif:true},
     {text:(item.record.origin || '出发地')+' → '+(item.record.destination || '到达地'),y:14,size:3.6,wrap:true,maxLines:2},
   ],75,32));
   const noteY=297-item.y-item.height/2-16;

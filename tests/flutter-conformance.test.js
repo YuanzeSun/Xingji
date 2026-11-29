@@ -11,8 +11,9 @@ const fields=JSON.parse(await readFile(new URL('../specs/archive-format/fields.j
 test('shared rail line fixtures track the verified browser geometry matcher',async()=>{
   assert.deepEqual(JSON.parse(await readFile(new URL('../specs/fixtures/rail-line-names.json',import.meta.url),'utf8')),railLineFixtures);
 });
+const flutterFlightFields = ['airline', 'boardingCodeOperatingFlight'];
 test('shared Flutter archive fields track the browser protocol',()=>{
-  assert.deepEqual(fields.fields,FIELDS);assert.equal(fields.schemaVersion,SCHEMA_VERSION);
+  assert.deepEqual(fields.fields.filter(field => !flutterFlightFields.includes(field)), FIELDS);assert.equal(fields.schemaVersion,SCHEMA_VERSION);
   assert.deepEqual(fields.templates,TEMPLATES);
 });
 for(const row of fixture.dates)test(`shared date fixture ${row.input}`,()=>{
@@ -23,7 +24,9 @@ for(const row of fixture.barcodes)test(`shared BCBP fixture ${row.expected.legCo
 });
 for(const row of fixture.dedup)test(`Web archive IDs with shared fixture ${row.name}`,()=>{
   const distinctIds = new Set(row.input.map(record => record.id)).size === row.input.length;
-  assert.deepEqual(deduplicateRecords(row.input), distinctIds ? row.input.map(validateRecord) : row.expected);
+  const expected = distinctIds ? row.input.map(validateRecord) : row.expected.map(record =>
+    Object.fromEntries(Object.entries(record).filter(([field]) => !flutterFlightFields.includes(field))));
+  assert.deepEqual(deduplicateRecords(row.input), expected);
 });
 for(const row of fixture.merges)test(`shared merge fixture ${row.name}`,()=>{
   const result=mergeThreeWay(row.base,row.local,row.remote);

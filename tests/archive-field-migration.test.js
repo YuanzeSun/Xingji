@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import * as db from '../src/db.js';
 import { createRecord } from '../src/model.js';
-import { createBoardingCode } from '../src/bcbp.js';
+import { createBoardingCode, readBoardingCode } from '../src/bcbp.js';
 import { flightQuery } from '../src/flight-query.js';
 import { D1Store } from '../src/d1.js';
 import { archiveFieldMigrationMarkup, planArchiveFieldMigration, writeArchiveFieldMigration } from '../src/archive-field-migration.js';
@@ -161,6 +161,28 @@ test('the preview shows different values for the same field on each ticket and s
   assert.doesNotMatch(preview.textContent, /previously-deleted|second-flight/);
   assert.deepEqual(plan.records.at(-1), { id: deleted.id, deleted: true, updatedAt: deleted.updatedAt });
   assert.equal(planArchiveFieldMigration({ records: plan.records }).changes.length, 0);
+});
+
+test('migration moves the old operating flight into service and keeps the booked flight', () => {
+  const legacy = {
+    ...flight, service: 'CA181', boardingCodeOperatingFlight: 'NH181', boardingCodeSource: 'generated',
+    passenger: 'DOE/JANE', pnr: 'TESTAA', seat: '12A', seatClass: 'Y',
+    airline: '全日空航空', marketingCarrier: 'CA',
+    lookupValues: { airline: '全日空航空', marketingCarrier: 'CA' },
+    fieldSources: { service: 'manual', airline: 'variflight', marketingCarrier: 'variflight' }
+  };
+  const { records: [record], errors, changes } = planArchiveFieldMigration({ records: [legacy] });
+  assert.deepEqual(errors, []);
+  assert.equal(record.service, 'NH181');
+  assert.equal(record.marketingFlightNumber, 'CA181');
+  assert.equal(record.marketingCarrier, '');
+  assert.equal(readBoardingCode(record.boardingCode).service, 'NH181');
+  assert.equal(flightQuery(record).fnum, 'CA181');
+  assert.deepEqual(record.lookupValues, {});
+  for (const field of ['airline', 'boardingCodeOperatingFlight']) {
+    assert.equal(Object.hasOwn(record, field), false);
+    assert.ok(changes[0].fields.some(change => change.field === field && !Object.hasOwn(change, 'after')));
+  }
 });
 
 test('registration migration only updates B registrations with a valid suffix', () => {

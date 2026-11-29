@@ -214,7 +214,7 @@ test('boarding QR codes preserve Chinese or binary extensions and autofill field
       for(const [key,value] of Object.entries({passenger:'EXAMPLE/TRAVELER',pnr:'ABC123',service:'BA321',originCode:'JFK',destinationCode:'LHR',seat:'12A'})){
         assert.equal(draft[key],value);assert.equal(form.elements[key].value,value);
       }
-      assert.equal(calendarDate(draft.departureDate),'');assert.equal(draft.seatClass,'Z');assert.equal(draft.airline,'英国航空');assert.equal(draft.boardingCodeSource,'original');
+      assert.equal(calendarDate(draft.departureDate),'');assert.equal(draft.seatClass,'Z');assert.equal(draft.service,'BA321');assert.equal(draft.boardingCodeSource,'original');
       assert.equal(form.querySelector('[data-bcbp="cabin"]'),null);assert.equal(draft.seatClass,'Z');assert.equal(form.querySelector('[data-bcbp="electronic"]'),null);
       assert.equal(form.querySelector('[data-bcbp-fields]').disabled,true);assert.deepEqual(codeBytes(draft.boardingCode.rawBytes),expected);
     }finally{cleanup();dom.window.close();}
@@ -247,7 +247,6 @@ test('the QR fills the single boarding time and preserves city tags and unknown 
     const photo=form.querySelector('#code-photo');Object.defineProperty(photo,'files',{value:[new Blob(['synthetic QR'])]});photo.dispatchEvent(new dom.window.Event('change',{bubbles:true}));await new Promise(resolve=>setTimeout(resolve,0));
     assert.equal(draft.passenger,'张三');assert.equal(form.elements.passenger.value,'张三');assert.equal(draft.ticketNumber,'1230000000001');assert.equal(form.elements.gate.value,'A101');
     assert.equal(draft.seatClass,'Z');assert.equal(form.elements.seatClass.value,'Z');assert.equal(form.elements.seatClass.hidden,false);assert.equal(form.elements.seatClass.readOnly,true);
-    assert.equal(draft.airline,'中国国际航空');assert.equal(form.elements.airline.value,'中国国际航空');
     assert.equal(draft.boardingTime,'18:21');assert.equal(calendarDate(draft.departureDate),'');assert.equal(readBoardingCode(draft.boardingCode).boardingTime,'18:21');
     assert.equal(form.elements.boardingTime.value,'18:21');
     assert.equal(form.querySelector('[data-bcbp="passenger"]').value,'ZHANGSAN');assert.equal(form.querySelector('[data-bcbp="electronic"]'),null);assert.equal(form.querySelector('[data-bcbp-fields]').disabled,true);
@@ -259,7 +258,7 @@ test('the QR fills the single boarding time and preserves city tags and unknown 
     assert.equal(payload.querySelector('code').textContent,new TextDecoder().decode(expected));
     const [displayed] = await readBarcodes(result.codes[0].image, { formats: ['PDF417'] });
     assert.deepEqual(displayed.bytes, expected);
-    for(const key of ['passenger','service','origin','destination','seat','seatClass','airline','ticketNumber','gate','departureDate'])assert.equal(draft.fieldSources[key],'barcode',key);
+    for(const key of ['passenger','service','origin','destination','seat','seatClass','ticketNumber','gate','departureDate'])assert.equal(draft.fieldSources[key],'barcode',key);
     assert.equal(ticketFieldLocked(draft,'seat'),true);
     assert.equal(ticketFieldLocked(draft,'boardingTime'),true);
   }finally{cleanup();dom.window.close();}
@@ -309,7 +308,7 @@ test('a boarding QR fills metadata and uses a saved membership only when its num
       const saved = createRecord(draft);
       for (const key of BOARDING_METADATA_FIELDS) {
         assert.equal(form.elements[key].value, expected[key] ?? '', key);
-        const locked = key in expected && key !== 'baggageTagNumbers' && key !== 'checkedBaggageCount' &&
+        const locked = key === 'marketingCarrier' || key in expected && key !== 'baggageTagNumbers' && key !== 'checkedBaggageCount' &&
           (key !== 'frequentFlyerNumber' || memberSource === 'barcode');
         assert.equal(form.elements[key].readOnly, locked, key);
         assert.equal(saved[key], expected[key] ?? (key === 'marketingFlightNumber' ? undefined : ''), key);

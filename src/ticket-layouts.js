@@ -1,8 +1,9 @@
+import { flightLookupService, ticketService } from './record-kind.js';
 import {calendarDate} from './journey-date.js';
 import { normalizeSeatClass } from './seat-classes.js';
 import { normalizeAircraft } from './aircraft.js';
 import { railwayStop } from './places.js';
-import { boardingPresentation } from './boarding-language.js';
+import { boardingAirline, boardingPresentation } from './boarding-language.js';
 import { boardingBaggage } from './boarding-baggage.js';
 import { maskRailIdentity } from './identity.js';
 import { escape as esc } from './html.js';
@@ -294,12 +295,12 @@ function boardingDate(value) {
   return match[2] + ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'][Number(match[1]) - 1];
 }
 
-function baggageSticker(record, baggage, presentation, mark) {
+function baggageSticker(record, baggage, presentation) {
   const tags = baggage.baggageTagNumbers?.trim() || '';
   const barcodeTag = /\b\d{10}\b/.exec(tags)?.[0];
   const count = baggage.checkedBaggageCount?.trim().replace(/^0+(?=\d)/, '') || '';
   const weight = baggage.checkedBaggageWeight?.trim() || '';
-  const to = baggage.to || { airport: record.destinationCode, service: record.service, departureDate: record.departureDate };
+  const to = baggage.to || { airport: record.destinationCode, service: flightLookupService(record), departureDate: record.departureDate };
   const flightLine = (leg, fallback) => [leg.airport || fallback, leg.service, boardingDate(leg.departureDate)].filter(Boolean).join(' ');
   const toLine = flightLine(to, presentation.destination);
   const via = (baggage.via || []).map(leg => flightLine(leg));
@@ -313,8 +314,10 @@ function baggageSticker(record, baggage, presentation, mark) {
   }, { ...barcode, stretch: true, marker: 'baggage-tag-code' });
   const outline = 'M1 2H268V191L247 191L241 194L202 192L157 195L151 192L103 194L99 191L57 193L49 190L1 192Z';
   const number = barcodeTag || ([...tags].length > 36 ? [...tags].slice(0, 35).join('') + '…' : tags);
-  const { carrierNames, passengerEnglish, originEnglish } = presentation;
-  const carrier = carrierNames?.en?.toUpperCase() || presentation.carrier || 'BAGGAGE CLAIM';
+  const { passengerEnglish, originEnglish } = presentation;
+  const { carrier: codeCarrier, names: carrierNames } = boardingAirline(record);
+  const mark = airlineLogo(codeCarrier)?.icon;
+  const carrier = carrierNames?.en?.toUpperCase() || codeCarrier || 'BAGGAGE CLAIM';
   const headerX = mark ? 55 : 14;
   const print = (x, y, value, width, size = 16, attrs = '') =>
     text(x, y, value, Math.min(size, width / Math.max(1, textUnits(value || ''))), 'TicketMono,TicketHei', attrs);
@@ -387,7 +390,7 @@ function flight(r) {
   <g fill="#1a2022">
     <g data-boarding-section="main">
       ${label(35, 100, words.name)}${printed(35, 135, presentation.passenger, 28, 410)}
-      ${label(35, 181, words.flight)}${printed(35, 215, r.service, 29, 165)}
+      ${label(35, 181, words.flight)}${printed(35, 215, ticketService(r), 29, 165)}
       ${label(233, 181, words.date)}${printed(233, 215, boardingDate(r.departureDate), 25, 212)}
       ${label(35, 260, words.from)}${label(265, 260, words.to)}
       ${originName.markup}${destinationName.markup}
@@ -407,12 +410,12 @@ function flight(r) {
     </g>
     <g data-boarding-section="stub">
       ${label(930, 100, words.name)}${printed(930, 133, presentation.passenger, 22, 270)}
-      ${label(930, 181, words.flight)}${label(1084, 181, words.date)}${printed(930, 215, r.service, 26, 140)}${printed(1084, 215, boardingDate(r.departureDate), 21, 120)}
+      ${label(930, 181, words.flight)}${label(1084, 181, words.date)}${printed(930, 215, ticketService(r), 26, 140)}${printed(1084, 215, boardingDate(r.departureDate), 21, 120)}
       ${label(930, 264, words.route)}${printed(930, 297, [r.originCode, r.destinationCode].filter(Boolean).join(' - ') || [presentation.origin, presentation.destination].filter(Boolean).join(' - '), 27, 270)}
       ${label(930, 351, words.gate)}${label(1084, 351, words.seat)}${printed(930, 398, r.gate, 35, 125)}${printed(1084, 401, r.seat, 43, 120)}
       ${label(930, 444, words.boarding)}${label(1084, 444, words.terminal)}${printed(930, 477, r.boardingTime, 26, 140)}${printed(1084, 477, r.departureTerminal, 25, 120)}
     </g>
-  </g></g>${baggage ? baggageSticker(r, baggage, presentation, mark) : ''}</g>`;
+  </g></g>${baggage ? baggageSticker(r, baggage, presentation) : ''}</g>`;
 }
 
 export function renderTicket(record) {

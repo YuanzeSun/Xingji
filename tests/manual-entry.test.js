@@ -132,7 +132,8 @@ test('manual entry always previews, validates required fields and resolves airpo
   const program = document.querySelector('[name="frequentFlyerCarrier"]');
   assert.equal(program.closest('[data-boarding-fields="loyalty"]').tagName, 'SECTION');
   assert.match(document.getElementById(program.getAttribute('aria-describedby')).textContent, /凤凰知音 CA（国航、深航共用）、厦航白鹭 MF、汉莎 LH/);
-  fill('boardingCodeOperatingFlight', 'nh 964');
+  fill('operatingFlightInput', 'nh 964');
+  await wait(() => document.querySelector('[name="airline"]').value === '全日空航空');
   fill('baggageTagNumbers', '0123456789');
   fill('checkedBaggageCount', '01');
   fill('checkedBaggageWeight', '9');
@@ -150,8 +151,9 @@ test('manual entry always previews, validates required fields and resolves airpo
   submit();await wait(()=>!document.querySelector('dialog'));
   const flight=(await db.get('records',[])).find(r=>r.type==='flight');
   assert.equal(flight.boardingCode, '');
-  assert.equal(flight.boardingCodeOperatingFlight, 'NH964');
-  assert.equal(flight.service, 'CA981');
+  assert.equal(flight.service, 'NH964');
+  assert.equal(flight.marketingFlightNumber, 'CA981');
+  assert.equal(Object.hasOwn(flight, 'airline'), false);
   assert.equal(flight.aircraftRegistration, 'B-0002');
   assert.equal(flight.originCode,'PEK');assert.equal(flight.destinationCode,'HND');
   assert.equal(flight.identity,'P000001');assert.equal(flight.seat,'24K');assert.equal(flight.seatClass,'M1');
@@ -186,6 +188,9 @@ test('manual entry always previews, validates required fields and resolves airpo
   assert.deepEqual(storedShared(), [['0123456789', '2', '12', '950'], ['0123456789', '2', '12', '950']]);
   face(flight.id).click();await wait(()=>document.querySelector('[data-action="edit"]:not(:disabled)'));
   click('[data-action="edit"]');await wait(()=>document.querySelector('#editor-form'));
+  assert.equal(document.querySelector('[name="service"]').value, 'CA981');
+  assert.equal(document.querySelector('[data-bcbp="operatingFlight"]').value, 'NH964');
+  assert.equal(document.querySelector('[name="airline"]').readOnly, true);
   assert.deepEqual(values(), ['0123456789', '2', '12', '950']);
   fill('checkedBaggageWeight','');fill('price','0');
   submit();await wait(()=>!document.querySelector('dialog'));

@@ -18,9 +18,9 @@ test('generated codes follow ticket changes while preserving adopted status, for
   const updated=flight({seat:'20C',service:'CA5678',pnr:'XYZ789',departureDate:'2024-12-31',passenger:'DOE/JOHN',seatClass:'S'}),read=readBoardingCode(updated.boardingCode);
   assert.equal(read.seat,'20C');assert.equal(read.service,'CA5678');assert.equal(read.pnr,'XYZ789');assert.equal(read.dayOfYear,366);assert.equal(read.passenger,'DOEJOHN');
   assert.equal(read.status,'3');assert.equal(read.sequence,'0025');assert.equal(read.cabin,updated.seatClass);assert.equal(refreshGeneratedCode(updated),false);
-  const shared=flight({service:'BA123',boardingCodeOperatingFlight:'AA45A'});
+  const shared=flight({service:'AA45A',marketingFlightNumber:'BA123'});
   assert.equal(readBoardingCode(shared.boardingCode).service,'AA45A');
-  assert.equal(readBoardingCode(createRecord({...shared,service:'BA456',seat:'08C'}).boardingCode).service,'AA45A');
+  assert.equal(readBoardingCode(createRecord({...shared,marketingFlightNumber:'BA456',seat:'08C'}).boardingCode).service,'AA45A');
   for(const format of ['PDF417','Aztec','QRCode','DataMatrix']){
     const record=flight({boardingCode:createBoardingCode(options,format),seat:'5A'});
     assert.equal(record.boardingCode.format,format);assert.equal(atob(record.boardingCode.rawBytes)[22],' ');
@@ -38,12 +38,12 @@ test('original codes retain all bytes, compare only known flight-day data, and n
 });
 
 test('provenance round-trips through backups, validates metadata and disappears on deletion',()=>{
-  const record=flight({boardingCodeOperatingFlight:'AA45A',railModel:'CR400BF-S',lookupValues:{aircraft:'A320-200'},aircraft:'A320-200'});
+  const record=flight({service:'AA45A',marketingFlightNumber:'CA1234',railModel:'CR400BF-S',lookupValues:{aircraft:'A320-200'},aircraft:'A320-200'});
   for(const restored of [readArchive(archive([record]))[0]]){
-    assert.equal(restored.boardingCodeSource,'generated');assert.equal(restored.boardingCodeOperatingFlight,'AA45A');assert.deepEqual(restored.lookupValues,record.lookupValues);assert.deepEqual(restored.boardingCode,record.boardingCode);
+    assert.equal(restored.boardingCodeSource,'generated');assert.equal(restored.service,'AA45A');assert.equal(restored.marketingFlightNumber,'CA1234');assert.deepEqual(restored.lookupValues,record.lookupValues);assert.deepEqual(restored.boardingCode,record.boardingCode);
   }
   const deleted = createRecord({ ...record, deleted: true });
-  for (const field of ['boardingCodeSource', 'boardingCodeOperatingFlight', 'lookupValues']) assert.equal(Object.hasOwn(deleted, field), false);
+  for (const field of ['boardingCodeSource', 'marketingFlightNumber', 'lookupValues']) assert.equal(Object.hasOwn(deleted, field), false);
   assert.throws(()=>flight({lookupValues:{password:'secret'}}),/自动补全/);
   const arrivalDate = { year: 2026, dayOfYear: 321 };
   const stored = archive([flight({ arrivalDate, lookupValues:{ arrivalDate } })]);
@@ -62,11 +62,11 @@ test('independent device edits regenerate one combined code instead of conflicti
 });
 
 test('real barcode conflicts preserve each source and operating-flight metadata through explicit cloud resolution',async()=>{
-  const base=flight(),local=flight({boardingCodeSource:'original',boardingCode:createBoardingCode({...options,sequence:'26'})}),remote=flight({boardingCodeOperatingFlight:'AA45A'});
+  const base=flight(),local=flight({boardingCodeSource:'original',boardingCode:createBoardingCode({...options,sequence:'26'})}),remote=flight({service:'AA45A',marketingFlightNumber:'CA1234'});
   const server=new MemoryGitHub([remote]),store=new GitHubStore({owner:'user',repo:'data',branch:'main',id:77},'test-key',server.fetch);
   const pending=await synchronize(store,[base],[local]);assert.equal(pending.conflicts.length,1);const conflict=pending.conflicts[0];assert.equal(conflict.field,'boardingCode');
   const accepted=await synchronize(store,[base],[local],{'flight:boardingCode':{choice:'remote',local:conflict.local,remote:conflict.remote,context:conflict.context}});
-  assert.deepEqual(accepted.conflicts,[]);assert.equal(accepted.records[0].boardingCodeSource,'generated');assert.equal(accepted.records[0].boardingCodeOperatingFlight,'AA45A');assert.equal(readBoardingCode(server.records()[0].boardingCode).service,'AA45A');
+  assert.deepEqual(accepted.conflicts,[]);assert.equal(accepted.records[0].boardingCodeSource,'generated');assert.equal(accepted.records[0].service,'AA45A');assert.equal(readBoardingCode(server.records()[0].boardingCode).service,'AA45A');
   const chooseOriginal=mergeThreeWay([base],[local],[remote]);resolveRecordConflict(chooseOriginal.records[0],chooseOriginal.conflicts[0],'local');
   assert.equal(chooseOriginal.records[0].boardingCodeSource,'original');assert.deepEqual(createRecord(chooseOriginal.records[0]).boardingCode,local.boardingCode);
 });

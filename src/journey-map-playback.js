@@ -1,3 +1,4 @@
+import { ticketService } from './record-kind.js';
 import { calendarDate } from './journey-date.js';
 import { pathDistanceKm } from './geo-distance.js';
 import { mapPoint } from './journey-map-model.js';
@@ -111,7 +112,7 @@ export function bindMapPlayback(svg, button, status, trips, { scope, requestFram
     const trip = trips[index], record = trip.record;
     reached.add(trip.from);
     current = drawTrip(layer, trip, `${id}-${index}`, station => stations.set(station.id, station));
-    status.textContent = `${index + 1} / ${trips.length} · ${calendarDate(record.departureDate)} · ${[record.service, `${record.origin} → ${record.destination}`].filter(Boolean).join(' ')}`;
+    status.textContent = `${index + 1} / ${trips.length} · ${calendarDate(record.departureDate)} · ${[ticketService(record), `${record.origin} → ${record.destination}`].filter(Boolean).join(' ')}`;
     if (reducedMotion) current.paint(1);
     redraw();
   }

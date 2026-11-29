@@ -90,7 +90,8 @@ test('the editor saves refund fees with matching validation and restricts transp
     assert.equal(document.querySelector('[name="template"]').value,'air-boarding-pass');
     assert.equal(document.querySelector('[data-rail-show-issuer]'), null);
     assert.equal(document.querySelector('[name="seat"]').required,true);
-    fill('airline','国航');
+    fill('service','CA181');
+    assert.equal(document.querySelector('[name="airline"]').readOnly, true);
     assert.ok(document.querySelector('#editor-preview [data-airline-logo="CA"]'));
   } finally { window.dispatchEvent(new window.Event('offline')); dom.window.close(); }
 });

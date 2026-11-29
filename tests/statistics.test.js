@@ -398,15 +398,15 @@ test('the airline ranking merges recognized aliases and switches between operati
   };
   const code = createBoardingCode(boarding);
   const rows = [
-    ...['国航', 'ＣＡ', 'CCA', 'Air China', '中国国际航空股份有限公司'].map(airline => flight({ airline })),
-    flight({ service: 'CA 181' }), flight({ service: 'AA81' }), flight({ airline: '美国航空' }),
-    flight({ service: 'CA121', airline: 'CZ', marketingCarrier: 'CA' }),
-    flight({ service: 'CA122', marketingCarrier: 'CA', boardingCode: code, boardingCodeSource: 'original', boardingLegIndex: '0' }),
-    flight({ ...boarding, seatClass: boarding.cabin, service: 'CA123', airline: '国航', marketingCarrier: 'CA',
-      boardingCode: code, boardingCodeSource: 'generated', boardingLegIndex: '0', boardingCodeOperatingFlight: 'CX1234' }),
-    flight({ service: 'CA124', marketingCarrier: 'CA' }), flight({ service: 'YY12' }),
-    flight({ airline: 'JL', departureDate: '2024-01-01' }), flight({ airline: 'JL', departureDate: '2200-01-01' }),
-    flight({ airline: 'JL', deleted: true })
+    ...['CA181', 'ＣＡ１８１', 'CCA181', 'CA812', 'CA813'].map(service => flight({ service })),
+    flight({ service: 'CA 181' }), flight({ service: 'AA81' }), flight({ service: 'AA82' }),
+    flight({ service: 'CZ121', marketingFlightNumber: 'CA121' }),
+    flight({ service: 'CX1234', marketingCarrier: 'CA', boardingCode: code, boardingCodeSource: 'original', boardingLegIndex: '0', fieldSources: { marketingCarrier: 'barcode' } }),
+    flight({ ...boarding, seatClass: boarding.cabin, service: 'CX1234', marketingFlightNumber: 'CA123',
+      boardingCode: code, boardingCodeSource: 'generated', boardingLegIndex: '0' }),
+    flight({ service: '', marketingFlightNumber: 'CA124' }), flight({ service: 'YY12' }),
+    flight({ service: 'JL1', departureDate: '2024-01-01' }), flight({ service: 'JL1', departureDate: '2200-01-01' }),
+    flight({ service: 'JL1', deleted: true })
   ];
   const options = { ...range, dateFrom: '2024-03-01' }, before = JSON.stringify(rows);
   const result = journeyStatistics(rows, options, '2026-11-25');

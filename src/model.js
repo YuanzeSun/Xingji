@@ -8,7 +8,7 @@ export {resolveRecordConflict} from './record-merge-metadata.js';
 import {LOOKUP_FIELDS,normalizeLookupValues,isLookupValue as isAutomatic} from './lookup-values.js';
 import {normalizeFieldSources,isFieldSourceEntry,normalizeRailFieldDates,markFieldSources,importFieldSource,hasFieldValue,matchedIdentityLocked,railBarcodeFieldLocked,railImportFieldLocked,railInvoiceFieldLocked,sourceFieldValue} from './field-sources.js';
 import {ACTUAL_FLIGHT_FIELDS} from './flight-times.js';
-import {BOARDING_CODE_FIELDS,BOARDING_FIELDS,refreshGeneratedCode,operatingFlight} from './boarding-code-state.js';
+import {BOARDING_FIELDS,refreshGeneratedCode} from './boarding-code-state.js';
 import { normalizeRailRoute, railRouteMatches } from './rail-route-snapshot.js';
 import { normalizeFlightTrack } from './flight-track.js';
 import { normalizeFlightStop } from './flight-stop.js';
@@ -29,7 +29,7 @@ import { DEFAULT_RAIL_TEMPLATE, SUPPLEMENT_FIELDS, TEMPLATES, isRailReceiptTempl
 export { DEFAULT_RAIL_TEMPLATE, TEMPLATES };
 export const SCHEMA_VERSION = 2;
 const OPTIONAL_FIELDS = ['railInvoice', 'flightTrack', 'flightStop', 'railShowIssuer', 'marketingFlightNumber'];
-export const FIELDS = ['type', 'template', 'origin', 'destination', 'originCity', 'destinationCity', 'originCode', 'destinationCode', 'service', 'departureDate', 'departureTime', 'arrivalDate', 'arrivalTime', ...ACTUAL_FLIGHT_FIELDS, 'flightDistance', 'flightTrack', 'flightStop', 'departureZone', 'arrivalZone', 'passenger', 'identity', 'carriage', 'seat', 'seatClass', 'railStanding', 'price', 'orderNumber', 'ticketNumber', 'saleCode', 'issuer', 'railShowIssuer', 'gate', 'departureTerminal', 'arrivalTerminal', 'boardingTime', 'airline', 'aircraft', 'aircraftRegistration', 'railBureau', 'railModel', 'railTrainsets', 'railPowerSupply', 'railMileage', 'railRunner', 'railCarOwner', 'railPlatform', 'railRoute', 'railJourney', 'railInvoice', ...Object.keys(SUPPLEMENT_FIELDS), 'pnr', 'ticketMarks', 'ticketCode', 'boardingCode', 'boardingCodeSource', 'boardingCodeOperatingFlight', 'boardingLegIndex', ...BOARDING_METADATA_FIELDS, 'lookupValues', 'fieldSources', 'provenance', 'deleted'];
+export const FIELDS = ['type', 'template', 'origin', 'destination', 'originCity', 'destinationCity', 'originCode', 'destinationCode', 'service', 'departureDate', 'departureTime', 'arrivalDate', 'arrivalTime', ...ACTUAL_FLIGHT_FIELDS, 'flightDistance', 'flightTrack', 'flightStop', 'departureZone', 'arrivalZone', 'passenger', 'identity', 'carriage', 'seat', 'seatClass', 'railStanding', 'price', 'orderNumber', 'ticketNumber', 'saleCode', 'issuer', 'railShowIssuer', 'gate', 'departureTerminal', 'arrivalTerminal', 'boardingTime', 'aircraft', 'aircraftRegistration', 'railBureau', 'railModel', 'railTrainsets', 'railPowerSupply', 'railMileage', 'railRunner', 'railCarOwner', 'railPlatform', 'railRoute', 'railJourney', 'railInvoice', ...Object.keys(SUPPLEMENT_FIELDS), 'pnr', 'ticketMarks', 'ticketCode', 'boardingCode', 'boardingCodeSource', 'boardingLegIndex', ...BOARDING_METADATA_FIELDS, 'lookupValues', 'fieldSources', 'provenance', 'deleted'];
 const flightFields = FIELDS.filter(field => field !== 'orderNumber');
 export const fieldsForTransport = type => type === 'rail' ? FIELDS : flightFields;
 const validId = id => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(id);
@@ -105,6 +105,7 @@ export function validateRecord(input) {
   out.railPowerSupply=normalizeRailPowerSupply(out.railPowerSupply || railModel.powerSupply);
   for (const [field,label] of [['railMileage','铁路里程'],['flightDistance','航程距离']]) if(out[field] && (!/^(?:0|[1-9]\d{0,5})(?:\.\d{1,3})?$/.test(out[field]) || Number(out[field])>100000))throw new Error(label+'须为 0 至 100000 km，可保留三位小数');
   if (out.type === 'flight') {
+    out.service = flightNumber(out.service);
     out.marketingFlightNumber = flightNumber(out.marketingFlightNumber);
     if (out.marketingFlightNumber && !/^(?:[A-Z]{2,3}|[A-Z]\d|\d[A-Z])\d{1,5}[A-Z]?$/.test(out.marketingFlightNumber)) {
       throw Object.assign(new Error('购票航班号请填完整号码，如 CA7941。'), { fields: ['marketingFlightNumber'] });
@@ -129,14 +130,9 @@ export function validateRecord(input) {
   out.updatedAt = typeof input.updatedAt === 'string' ? input.updatedAt : now();
   out.sources = (Array.isArray(input.sources) ? input.sources : []).slice(0, 200).filter(s => s && typeof s === 'object').map(s => ({ kind: String(s.kind || 'manual').slice(0, 80), label: String(s.label || '').slice(0, 300), at: String(s.at || now()).slice(0, 40) }));
   out.sources.sort((a, b) => wireOrder(JSON.stringify(a), JSON.stringify(b)));
-  out.lockedFields = [...new Set((Array.isArray(input.lockedFields) ? input.lockedFields : []).filter(f => fields.includes(f) && !['originCity','destinationCity','lookupValues','fieldSources','boardingCodeSource','boardingCodeOperatingFlight'].includes(f)))].sort();
-  if (out.type !== 'flight' || out.boardingCodeSource === 'original') out.boardingCodeOperatingFlight = '';
-  else if (out.boardingCodeOperatingFlight) {
-    out.boardingCodeOperatingFlight = flightNumber(out.boardingCodeOperatingFlight);
-    operatingFlight(out.boardingCodeOperatingFlight);
-  }
+  out.lockedFields = [...new Set((Array.isArray(input.lockedFields) ? input.lockedFields : []).filter(f => fields.includes(f) && !['originCity','destinationCity','lookupValues','fieldSources','boardingCodeSource'].includes(f)))].sort();
   if (out.type !== 'flight' || !out.boardingCode) {
-    for (const field of BOARDING_CODE_FIELDS) out[field] = '';
+    for (const field of BOARDING_FIELDS) out[field] = '';
   } else {
     if (!['original', 'generated'].includes(out.boardingCodeSource)) throw new Error('条码来源无效');
     if (!/^[0-3]$/.test(out.boardingLegIndex)) throw new Error('条码航段无效');
@@ -145,6 +141,10 @@ export function validateRecord(input) {
       const index = Number(out.boardingLegIndex);
       if (index >= (boarding?.legCount ?? 1)) throw new Error('条码航段无效');
     } else if (out.boardingLegIndex !== '0') throw new Error('条码航段无效');
+  }
+  if (out.boardingCodeSource !== 'original' || out.fieldSources.marketingCarrier !== 'barcode') {
+    out.marketingCarrier = '';
+    delete out.fieldSources.marketingCarrier;
   }
   normalizePlaces(out);
   for (const side of ['origin','destination']) out[side+'City']=cityLabel(out,side);
@@ -193,7 +193,7 @@ function joinRecords(existing, incoming) {
     if (!fromInvoice && existing.lockedFields.includes(field)) continue;
     if (fromInvoice || incoming.lockedFields.includes(field) || (empty(existing[field]) && !empty(incoming[field]))) takeField(existing,incoming,field);
   }
-  const missingCode = !existing.boardingCode && (!existing.boardingCodeOperatingFlight || incoming.boardingCode);
+  const missingCode = !existing.boardingCode;
   if(!existing.lockedFields.includes('boardingCode') && (incoming.lockedFields.includes('boardingCode') || missingCode))takeBoardingCode(existing,incoming);
   existing.sources = union(existing.sources, incoming.sources);
   existing.lockedFields = union(existing.lockedFields, incoming.lockedFields);

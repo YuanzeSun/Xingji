@@ -1,6 +1,6 @@
 # 共享票库协议
 
-浏览器与 Flutter 共用 `xingji-archive` schema 2；索引使用 `xingji-index` schema 1。字段表见 [fields.json](fields.json)，真实结构示例见 [conformance.json](../fixtures/conformance.json)。
+浏览器与 Flutter 共用 `xingji-archive` schema 2；索引使用 `xingji-index` schema 1。Flutter 的字段表见 [fields.json](fields.json)，结构示例见 [conformance.json](../fixtures/conformance.json)。Web 机票的 `service` 为实际承运航班号，`marketingFlightNumber` 为购票航班号，`marketingCarrier` 为条码读取的营销航司代码。Web 票据省略 `airline` 和 `boardingCodeOperatingFlight`。
 
 ## 日期与来源
 

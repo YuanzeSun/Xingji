@@ -1,6 +1,5 @@
-import {operatingFlight} from './boarding-code-state.js';
 import {escape as e} from './html.js';
-import {boardingCodeDefaults,boardingFlightParts,createBoardingCode,BCBP_FORMATS} from './bcbp.js';
+import {boardingCodeDefaults, createBoardingCode, BCBP_FORMATS} from './bcbp.js';
 import {hasChineseName} from './flight-passenger.js';
 import {fieldSourceBadge} from './field-sources.js';
 import {barcodeRequiredMark} from './ticket-form.js';
@@ -12,13 +11,16 @@ function generatorBadge(key,values,record,profile) {
   return fieldSourceBadge(field,{[field]:values[key],fieldSources:{[field]:kind}});
 }
 const englishPassengerField=(values,record,{profile}={})=>`<label class="field" data-bcbp-passenger-field><span>条码英文姓名${barcodeRequiredMark}${generatorBadge('passenger',values,record,profile)}</span><input data-bcbp="passenger" value="${e(values.passenger || '')}" maxlength="20" placeholder="姓/名，如：ZHANG/SAN" autocomplete="off" spellcheck="false" /></label>`;
+const boardingGeneratorValues = (record, options) => ({
+  ...boardingCodeDefaults(record, options), operatingFlight: record.operatingFlightInput || ''
+});
 export function boardingGeneratorMarkup(record,{profile,settings}={}) {
   if(record.type!=='flight')return '';
   const values={...boardingGeneratorValues(record,{profile}),...settings};
   const scanned=hasOriginalBoardingCode(record);
 
   const select=(key,label,options,required=false)=>`<label class="field"><span>${label}${required?barcodeRequiredMark:''}${generatorBadge(key,values,record,profile)}</span><select data-bcbp="${key}">${options.map(([value,text])=>`<option value="${e(value)}" ${values[key]===value?'selected':''}>${e(text)}</option>`).join('')}</select></label>`;
-  const input=(key,label,max,placeholder,required=false)=>`<label class="field"><span>${label}${required?barcodeRequiredMark:''}${generatorBadge(key,values,record,profile)}</span><input data-bcbp="${key}" value="${e(values[key]||'')}" maxlength="${max}" placeholder="${placeholder}" autocomplete="off" spellcheck="false" ${key==='status'?'inputmode="numeric"':''}${key==='operatingFlight'?' name="boardingCodeOperatingFlight"':''}/></label>`;
+  const input=(key,label,max,placeholder,required=false)=>`<label class="field"><span>${label}${required?barcodeRequiredMark:''}${generatorBadge(key,values,record,profile)}</span><input data-bcbp="${key}" value="${e(values[key]||'')}" maxlength="${max}" placeholder="${placeholder}" autocomplete="off" spellcheck="false" ${key==='status'?'inputmode="numeric"':''} ${key==='operatingFlight'?'name="operatingFlightInput"':''}/></label>`;
   return `<div class="boarding-generator" data-bcbp-generator><h4>登机牌条码信息</h4><fieldset data-bcbp-fields${scanned ? ' disabled' : ''}><div class="form-grid">${hasChineseName(record.passenger)?englishPassengerField(values,record,{profile}):''}${input('sequence','值机序号（SEQ）',5,'如：25',true)}${input('status','打印时旅客状态',1,'如：1（已值机）',true)}${select('format','条码格式',BCBP_FORMATS.map(format=>[format,format==='PDF417'?'PDF417':format==='QRCode'?'QR Code':format]),true)}${input('operatingFlight','实际承运航班（代码共享时填写）',9,'如：CA1234')}</div></fieldset></div>`;
 }
 
@@ -27,7 +29,7 @@ export function readBoardingGenerator(section) {
 }
 
 export function automaticBoardingCode(record,settings,{profile}={}) {
-  const values={...boardingCodeDefaults(record,{useSaved:false,profile}),...settings,...operatingFlight(settings.operatingFlight)};
+  const values={...boardingCodeDefaults(record,{useSaved:false,profile}),...settings};
   return createBoardingCode(values,values.format);
 }
 
@@ -36,15 +38,6 @@ export function editBoardingGeneratorField(input) {
   if(badge)badge.outerHTML=fieldSourceBadge(field,{[field]:input.value,fieldSources:{[field]:'manual'}});
 }
 
-function boardingGeneratorValues(record,{profile}={}) {
-  const values=boardingCodeDefaults(record,{profile});
-  values.operatingFlight=record.boardingCodeOperatingFlight || '';
-  if(hasOriginalBoardingCode(record)) {
-    const current=boardingFlightParts(record.service), encoded=values.carrier+values.flightNumber;
-    if(values.carrier && current && encoded!==current.carrier+current.flightNumber)values.operatingFlight=encoded;
-  }
-  return values;
-}
 export function refreshBoardingPassenger(section,record,{profile,resetName=false}={}) {
   const panel=section.querySelector('[data-bcbp-generator]');if(!panel)return;
   const previous=panel.querySelector('[data-bcbp-passenger-field]');

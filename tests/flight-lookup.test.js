@@ -97,7 +97,7 @@ test('same-number scheduled legs can identify a stop only inside the matched iti
   }
 });
 
-test('a codeshare keeps the booked flight while identifying the marketing and operating airlines', () => {
+test('Variflight fills codeshare schedules without importing marketing metadata', () => {
   const input = { service: 'CA7941', departureDate: '2025-01-06', origin: 'SZX', destination: 'KIX' };
   const codeshare = row({
     FlightNo: 'CA7941', FlightDepcode: 'SZX', FlightArrcode: 'KIX', FlightDeptimePlanDate: '2025-01-06 08:30:00',
@@ -105,35 +105,30 @@ test('a codeshare keeps the booked flight while identifying the marketing and op
   });
   const [candidate] = flightCandidates(payload([codeshare]), input);
   assert.equal(candidate.service, 'CA7941');
-  assert.equal(candidate.airline, '深圳航空');
-  assert.equal(candidate.marketingCarrier, 'CA');
+  assert.equal(Object.hasOwn(candidate, 'airline'), false);
+  assert.equal(candidate.marketingCarrier, '');
   assert.equal(candidate.departureTerminal, 'T3');
   assert.equal(candidate.arrivalTerminal, 'T1');
   const booking = createRecord({ ...input, type:'flight', template:'air-boarding-pass' });
-  assert.equal(flightCompletion(booking, candidate).marketingCarrier, undefined);
-  assert.equal(flightCompletion(booking, candidate).airline, '深圳航空');
-  assert.equal(flightCompletion({ ...booking, boardingCodeOperatingFlight:'ZH661' }, candidate).airline, undefined);
   const scanned = { ...booking, boardingCode: { format: 'PDF417' }, boardingCodeSource: 'original' };
-  assert.equal(flightCompletion(scanned, candidate).marketingCarrier, 'CA');
-  assert.equal(flightCompletion({ ...scanned, marketingCarrier: 'ZH', lockedFields: ['marketingCarrier'] }, candidate).marketingCarrier, undefined);
-  const [aliased] = flightCandidates(payload([{ ...codeshare, shareFlight: '', ShareFlightNo: 'ZH0661' }]), input);
-  assert.equal(aliased.airline, '深圳航空');
-  const [conflict] = flightCandidates(payload([{ ...codeshare, ShareFlightNo: 'NH97' }]), input);
-  assert.equal(conflict.airline, '');
-  assert.equal(conflict.marketingCarrier, 'CA');
+  for (const record of [booking, scanned]) {
+    const completed = flightCompletion(record, candidate);
+    for (const field of ['airline', 'marketingCarrier', 'marketingFlightNumber', 'service']) {
+      assert.equal(Object.hasOwn(completed, field), false, field);
+    }
+    assert.equal(completed.departureTerminal, 'T3');
+  }
 });
 
-test('departure-terminal and airline aliases are reused without introducing another lookup', () => {
+test('departure-terminal and registration aliases are reused without introducing another lookup', () => {
   const [fallback] = flightCandidates(payload([row({
     FlightDepTerminal: '', FlightHTerminal: 'T2', FlightArrTerminal: 'T1', FlightTerminal: 'T1',
     FlightCompany: '', aircraftNumber: '', AircraftNumber: 'B5846'
   })]), input);
   assert.equal(fallback.departureTerminal, 'T2');
-  assert.equal(fallback.airline, '中国国际航空');
   assert.equal(fallback.aircraftRegistration, 'B-5846');
   assert.equal(fallback.marketingCarrier, '');
   assert.deepEqual(flightLookupNeeds(fallback), { schedule: false, terminals: false, registration: false, stopover: true });
-  assert.equal(flightLookupNeeds({ ...fallback, airline:'', boardingCodeOperatingFlight:'CA1234' }).schedule, false);
   const [arrivalOnly] = flightCandidates(payload([row({ FlightDepTerminal: '', FlightArrTerminal: 'T1', FlightTerminal: 'T1' })]), input);
   assert.equal(arrivalOnly.departureTerminal, '');
   assert.equal(arrivalOnly.arrivalTerminal, 'T1');

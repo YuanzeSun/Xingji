@@ -1,7 +1,7 @@
 import {calendarDate, compareRecentDepartures, todayDate} from './journey-date.js';
 import { resolvePlace } from './places.js';
 import { aircraftClassification, normalizeAircraftRegistration } from './aircraft.js';
-import { airlineNameForLabel } from './airline-codes.js';
+import { airlineNameForCode } from './airline-codes.js';
 import { flightCarrier } from './flight-carrier.js';
 import { flightTicketNumber } from './boarding-metadata.js';
 import { dateInterval } from './search.js';
@@ -137,7 +137,7 @@ export function journeyStatistics(records, input = {}, today = todayDate()) {
     }
     const registration = normalizeAircraftRegistration(record.aircraftRegistration);
     if (registration) addVehicleTrip(registrations, registration, record);
-    const airline = airlineNameForLabel(flightCarrier(record, { marketing: options.marketingAirlines }));
+    const airline = airlineNameForCode(flightCarrier(record, { marketing: options.marketingAirlines }));
     if (airline) incrementCount(airlines, airline);
     else unknownAirlines++;
     if (record.flightDistance) flightMileage += Number(record.flightDistance);

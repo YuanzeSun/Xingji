@@ -48,9 +48,9 @@ export function mergeExtraFieldSources(target, base, local, remote, fields) {
 function boardingState(record) {
   if(!record)return undefined;
   const settings=generatedCodeSettings(record);
-  return settings ? {generated:settings} : {original:record.boardingCode || '',legIndex:record.boardingLegIndex || '',operatingFlight:record.boardingCodeOperatingFlight || ''};
+  return settings ? {generated:settings,service:record.service} : {original:record.boardingCode || '',legIndex:record.boardingLegIndex || ''};
 }
-const emptyBoarding = record => !record.boardingCode && !record.boardingCodeOperatingFlight && !record.lockedFields?.includes('boardingCode');
+const emptyBoarding = record => !record.boardingCode && !record.lockedFields?.includes('boardingCode');
 export function mergeBoardingCode(base,local,remote,merged,conflicts) {
   const l=boardingState(local),r=boardingState(remote),b=boardingState(base);
   if(same(l,r) || same(r,b)){takeBoardingCode(merged,local);return;}
@@ -63,8 +63,13 @@ export function resolveRecordConflict(record,conflict,choice) {
   const source=conflict.context?.[choice];
   if(conflict.field==='deleted') {
     if (!source.deleted) Object.assign(record, structuredClone(source), { updatedAt: record.updatedAt });
-  } else if(conflict.field==='boardingCode' && source)takeBoardingCode(record,source);
-  else if(source && (conflict.trackFieldLock || LOOKUP_FIELDS.includes(conflict.field)))takeField(record,source,conflict.field,conflict.trackFieldLock);
+  } else if(conflict.field==='boardingCode' && source){
+    takeBoardingCode(record,source);
+    if (record.service !== source.service) {
+      takeField(record,source,'service',true);
+      takeField(record,source,'marketingFlightNumber',true);
+    }
+  } else if(source && (conflict.trackFieldLock || LOOKUP_FIELDS.includes(conflict.field)))takeField(record,source,conflict.field,conflict.trackFieldLock);
   else {
     record[conflict.field]=structuredClone(conflict[choice]);
     record.fieldSources={...record.fieldSources};

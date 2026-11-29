@@ -46,6 +46,13 @@ for (const [zh, en, ...aliases] of AIRLINES) {
   for (const alias of [zh, en, ...aliases, zh + en, en + zh]) airlineNames.set(airlineKey(alias), { zh, en });
 }
 
+export function boardingAirline(record, options) {
+  const carrier = flightCarrier(record, options);
+  const label = airlineNameForLabel(carrier);
+  const names = airlineNames.get(airlineKey(carrier)) || airlineNames.get(airlineKey(label));
+  return { carrier, label, names };
+}
+
 export function boardingPresentation(record) {
   const origin = resolvePlace(record, 'origin');
   const language = origin.status === 'matched'
@@ -63,13 +70,11 @@ export function boardingPresentation(record) {
   const airport = origin.status !== 'matched' ? record.origin || words.airport
     : language === 'zh' ? origin.chineseFullName || origin.englishName : origin.englishName;
   const code = readBoardingCode(record.boardingCode, record.boardingLegIndex) || {};
-  const carrier = flightCarrier(record, { boarding: code });
-  const carrierLabel = airlineNameForLabel(carrier) || carrier;
-  const carrierNames = airlineNames.get(airlineKey(carrier)) || airlineNames.get(airlineKey(carrierLabel));
-  const airline = carrierNames?.[language] || carrierLabel || words.airline;
+  const { carrier, label, names } = boardingAirline(record, { marketing: true });
+  const airline = names?.[language] || label || words.airline;
   const originEnglish = origin.municipality || origin.englishName ||
     (/^\p{Script=Latin}/u.test(record.origin || '') && !hasChinese(record.origin) ? record.origin : record.originCode);
-  return { language, words, airport, airline, carrier, carrierNames, origin: routeName('origin'), destination: routeName('destination'),
+  return { language, words, airport, airline, carrier, origin: routeName('origin'), destination: routeName('destination'),
     originEnglish: (originEnglish || '').toUpperCase(), passenger: flightPassengerName(record, code),
     passengerEnglish: flightPassengerEnglishName(record, code) };
 }

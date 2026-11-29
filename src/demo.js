@@ -40,7 +40,7 @@ export function demoRecords(today=todayDate()){
   const recent=days=>shiftRailDate(today,-days);
   const domesticFlight = {
     type: 'flight', template: 'air-boarding-pass', origin: '上海虹桥', destination: '成都双流', originCode: 'SHA', destinationCode: 'CTU',
-    airline: '中国东方航空', marketingCarrier: 'MU', departureTime: '09:15', arrivalTime: '12:30', boardingTime: '08:35',
+    departureTime: '09:15', arrivalTime: '12:30', boardingTime: '08:35',
     actualDepartureTime: '09:23', actualArrivalTime: '12:37', flightDistance: '1667',
     seat: '32A', seatClass: 'Y', departureTerminal: 'T2', arrivalTerminal: 'T2', gate: 'D21', price: '860.00',
     frequentFlyerCarrier: 'MU', frequentFlyerNumber: '000012345678'
@@ -57,7 +57,7 @@ export function demoRecords(today=todayDate()){
     frequentFlyerCarrier: 'CA', frequentFlyerNumber: '000087654321', seatClass: 'Y'
   };
   const onward = {
-    ...tokyoConnection, id: 'demo-12', service: 'NH108', airline: '全日空', marketingCarrier: 'NH',
+    ...tokyoConnection, id: 'demo-12', service: 'NH108',
     origin: '东京羽田', destination: '旧金山', originCode: 'HND', destinationCode: 'SFO',
     departureTime: '22:55', arrivalTime: '15:30', actualDepartureTime: '23:07', actualArrivalTime: '15:44',
     departureTerminal: 'T3', arrivalTerminal: 'I', gate: '109', boardingTime: '22:15', seat: '18A',
@@ -71,7 +71,7 @@ export function demoRecords(today=todayDate()){
     {id:'demo-4',type:'rail',template:'rail-red-classic',departureDate:'2014-07-12',origin:'北京',destination:'齐齐哈尔',service:'Z83',carriage:'09',seat:'015号下铺',seatClass:'硬卧',price:'363.0',issuer:'北京',gate:'2',railPlatform:'5',provenance:'reconstruction'},
     {id:'demo-5',type:'rail',template:'rail-receipt',departureDate:recent(2),origin:'广州南',destination:'深圳北',service:'G6203',carriage:'07',seat:'06C',seatClass:'二等座',price:'74.5',issuer:'广州南',gate:'B18',railPlatform:'18'},
     {
-      ...tokyoConnection, id: 'demo-6', service: 'CA181', airline: '中国国际航空', marketingCarrier: 'CA',
+      ...tokyoConnection, id: 'demo-6', service: 'CA181',
       origin: '北京首都', destination: '东京羽田', originCode: 'PEK', destinationCode: 'HND',
       departureTime: '15:40', arrivalTime: '19:50', actualDepartureTime: '15:48', actualArrivalTime: '19:55',
       departureTerminal: 'T3', arrivalTerminal: 'T3', gate: 'E23', boardingTime: '15:00', seat: '24K',
@@ -118,7 +118,7 @@ export function demoRecords(today=todayDate()){
       }
       values.boardingCode=createBoardingCode({ ...boardingCodeDefaults(values), passenger: values.passenger==='示例旅客' ? 'SHILI/LVKE' : values.passenger, sequence: String(42+index) });
       values.boardingCodeSource='generated';values.boardingLegIndex='0';values.fieldSources.boardingCode='generated';
-      if (!syntheticFlight) values.sources.push({kind:'reference',label:`航班参考：${values.airline} ${values.service}，${values.origin}—${values.destination}`,at:verifiedAt});
+      if (!syntheticFlight) values.sources.push({kind:'reference',label:`航班参考：${values.service}，${values.origin}—${values.destination}`,at:verifiedAt});
     }
     const fields = [...FIELDS, ...JOURNEY_DATE_FIELDS.map(key => key + 'Year')];
     markFieldSources(values, fields.filter(key => !values.fieldSources[key]), 'default');

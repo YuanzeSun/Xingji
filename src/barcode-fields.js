@@ -4,7 +4,8 @@ import {splitBerth} from './seat-field.js';
 import {refreshRailQRMarks} from './ticket-form.js';
 import {RAIL_POINTS_FARE} from './ticket-fare.js';
 import {BOARDING_BAGGAGE_FIELDS,hasOriginalBoardingCode} from './boarding-metadata.js';
-export const ticketFieldLocked = (record, key) => matchedIdentityLocked(record,key) || railImportFieldLocked(record,key) || railBarcodeFieldLocked(record,key) ||
+export const ticketFieldLocked = (record, key) => (record.type === 'flight' && key === 'marketingCarrier') ||
+  matchedIdentityLocked(record,key) || railImportFieldLocked(record,key) || railBarcodeFieldLocked(record,key) ||
   (key!=='departureDate' && !BOARDING_BAGGAGE_FIELDS.includes(key) && record.type === 'flight' && hasOriginalBoardingCode(record) && (key === 'type' || record.fieldSources?.[key]==='barcode'));
 
 export function refreshTicketFieldLocks(root, record) {
@@ -23,6 +24,7 @@ export function refreshTicketFieldLocks(root, record) {
       for (const badge of field.querySelectorAll('[data-field-source]')) {
         badge.toggleAttribute('data-source-locked', locked);
         if (locked) badge.title = fixedService ? '票据已保存，班次已锁定'
+          : key === 'marketingCarrier' ? '由登机牌条码读取'
           : matchedIdentityLocked(record,key) ? '已唯一匹配常用证件，字段已锁定'
           : railPointsFieldLocked(record,key) ? '12306 导入，字段已锁定'
           : railInvoiceFieldLocked(record,key) ? 'PDF 导入，字段已锁定' : '条码读取，移除原始条码后可编辑';

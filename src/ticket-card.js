@@ -1,13 +1,13 @@
 import {escape as e} from './html.js';
 import {formatDate} from './model.js';
 import {ticketSVG} from './tickets.js';
-import {isRefundReceipt} from './record-kind.js';
+import {isRefundReceipt, ticketService} from './record-kind.js';
 import {flightCabinLabel} from './seat-classes.js';
 import {fareLabel} from './ticket-fare.js';
 
 const kind = record => isRefundReceipt(record) ? '退票费凭证' : record.type === 'rail' ? '火车票' : '机票';
-const routeLabel = record => `${record.service || '票据'} ${record.origin || '出发地待补充'}至${record.destination || '到达地待补充'}`;
-const serviceLabel = (record, fallback = '班次待补充') => record.service || fallback;
+const routeLabel = record => `${ticketService(record) || '票据'} ${record.origin || '出发地待补充'}至${record.destination || '到达地待补充'}`;
+const serviceLabel = (record, fallback = '班次待补充') => ticketService(record) || fallback;
 export function ticketSelection(record, selected) {
   return `<label class="card-select"><input type="checkbox" data-archive-select="${e(record.id)}" ${selected ? 'checked' : ''} aria-label="选择 ${e(routeLabel(record))} ${e(formatDate(record.departureDate))}票据"/></label>`;
 }

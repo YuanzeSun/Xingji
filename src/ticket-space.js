@@ -1,3 +1,4 @@
+import { ticketService } from './record-kind.js';
 import {escape as e} from './html.js';
 import {ticketSVG,ticketDimensions,exportPNG} from './tickets.js';
 
@@ -79,7 +80,7 @@ export function mountTicketSpace(root,records) {
     const shown=spaceWindow(records,focus);points=shown.map((item,index)=>({...item,...spherePoint(index,shown.length)}));
     world.innerHTML=globeMarkup()+points.map(({record,offset,index,x,y,z})=>{
       const {width,height}=ticketDimensions(record);
-      return `<article class="ticket-card space-ticket" style="width:${cardWidth}px;left:${-cardWidth/2}px;top:${-cardWidth*height/width/2}px;transform:translate3d(${x}px,${y}px,${z}px) rotateY(var(--face-yaw,0deg)) rotateX(var(--face-pitch,0deg)) scale(${cardScale})" data-space-offset="${offset}" data-space-index="${index}"><button type="button" class="space-ticket-face" data-action="view" data-id="${e(record.id)}" tabindex="-1" aria-label="查看 ${e(record.service)} ${e(record.origin)}至${e(record.destination)}票据">${ticketSVG(record)}</button></article>`;
+      return `<article class="ticket-card space-ticket" style="width:${cardWidth}px;left:${-cardWidth/2}px;top:${-cardWidth*height/width/2}px;transform:translate3d(${x}px,${y}px,${z}px) rotateY(var(--face-yaw,0deg)) rotateX(var(--face-pitch,0deg)) scale(${cardScale})" data-space-offset="${offset}" data-space-index="${index}"><button type="button" class="space-ticket-face" data-action="view" data-id="${e(record.id)}" tabindex="-1" aria-label="查看 ${e(ticketService(record))} ${e(record.origin)}至${e(record.destination)}票据">${ticketSVG(record)}</button></article>`;
     }).join('');
     const tickets=world.querySelectorAll('.space-ticket');points.forEach((point,index)=>{point.element=tickets[index];});
     void loadTextures(points,textureGeneration);

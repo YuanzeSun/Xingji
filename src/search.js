@@ -4,6 +4,10 @@ import { TEMPLATES, validDate } from './model.js';
 import { matchesCity, locationWords } from './locations.js';
 import { SUPPLEMENT_FIELDS } from './rail-template.js';
 import { cashFare, fareLabel } from './ticket-fare.js';
+import { flightCarrier } from './flight-carrier.js';
+import { airlineNameForCode } from './airline-codes.js';
+
+export const ticketAirlineName = record => record.type === 'flight' ? airlineNameForCode(flightCarrier(record)) : '';
 
 export const DEFAULT_SEARCH = Object.freeze({ query: '', type: 'all', year: 'all', originCity: '', destinationCity: '', origin: '', destination: '', bothDirections: false, service: '', passenger: '', dateFrom: '', dateTo: '', seatClass: '', airline: '', template: '', minPrice: '', maxPrice: '', code: '', provenance: '', mark: '', sort: 'newest' });
 export const SORTS = Object.freeze({ newest: '出发日期：由近到远', oldest: '出发日期：由远到近', 'price-asc': '票价：从低到高', 'price-desc': '票价：从高到低' });
@@ -21,10 +25,10 @@ function searchTerms(query) {
   return [...text(query).matchAll(/(-?)"([^"]+)"|(-?)([^\s"]+)/g)].map(m => ({ value: m[2] ?? m[4], exclude: !!(m[1] || m[3]), phrase: m[2] !== undefined }));
 }
 function searchable(record) {
-  const fields = ['origin', 'destination', 'originCode', 'destinationCode', 'service', 'marketingFlightNumber', 'departureDate', 'departureTime', 'arrivalDate', 'arrivalTime', 'passenger', 'identity', 'seatClass', 'ticketNumber', 'saleCode', 'issuer', 'gate', 'departureTerminal', 'arrivalTerminal', 'boardingTime', 'airline', 'aircraft', 'pnr', 'railModel', 'railPowerSupply', 'railBureau', 'railRunner', 'railCarOwner', ...Object.keys(SUPPLEMENT_FIELDS)];
+  const fields = ['origin', 'destination', 'originCode', 'destinationCode', 'service', 'marketingFlightNumber', 'departureDate', 'departureTime', 'arrivalDate', 'arrivalTime', 'passenger', 'identity', 'seatClass', 'ticketNumber', 'saleCode', 'issuer', 'gate', 'departureTerminal', 'arrivalTerminal', 'boardingTime', 'aircraft', 'pnr', 'railModel', 'railPowerSupply', 'railBureau', 'railRunner', 'railCarOwner', ...Object.keys(SUPPLEMENT_FIELDS)];
   const aliases = record.type === 'flight' ? '机票 航空 登机牌 飞机 flight' : '火车票 铁路 rail ' + (record.template.startsWith('rail-red') ? '红票 软纸票' : record.template === 'rail-supplement' ? '车补票 补票' : '蓝票') + (record.template === 'rail-receipt' ? ' 报销凭证' : '');
   const trainsets=railTrainsetIds(record);
-  return [...trainsets,...fields.map(k => k.endsWith('Date') ? calendarDate(record[k]) : record[k]), fareLabel(record.price), ...locationWords(record, 'origin'), ...locationWords(record, 'destination'), TEMPLATES[record.template], aliases, record.provenance === 'reconstruction' ? '依据原票重建' : '纪念票面', ...(record.ticketMarks || []).map(m => m.text)].filter(Boolean).map(value => ({ text: text(value), compact: compact(value) }));
+  return [...trainsets,...fields.map(k => k.endsWith('Date') ? calendarDate(record[k]) : record[k]), ticketAirlineName(record), fareLabel(record.price), ...locationWords(record, 'origin'), ...locationWords(record, 'destination'), TEMPLATES[record.template], aliases, record.provenance === 'reconstruction' ? '依据原票重建' : '纪念票面', ...(record.ticketMarks || []).map(m => m.text)].filter(Boolean).map(value => ({ text: text(value), compact: compact(value) }));
 }
 export function dateInterval(value) {
   if(value&&typeof value==='object')value=calendarDate(value);
@@ -69,10 +73,10 @@ export function searchTickets(records, input = {}) {
   const matched = records.filter(r => {
     if (r.deleted || (f.type !== 'all' && r.type !== f.type) || (f.year !== 'all' && (calendarDate(r.departureDate).slice(0, 4) || 'unknown') !== f.year)) return false;
     if (!routeMatches(r) && !(f.bothDirections && routeMatches(r, true))) return false;
-    if (f.service && !contains(r.service, f.service)) return false;
+    if (f.service && ![r.service, r.marketingFlightNumber].some(value => contains(value, f.service))) return false;
     if (f.passenger && !contains(r.passenger, f.passenger)) return false;
     if (f.seatClass && !contains(r.seatClass, f.seatClass)) return false;
-    if (f.airline && (r.type !== 'flight' || !contains(r.airline, f.airline))) return false;
+    if (f.airline && !contains(ticketAirlineName(r), f.airline)) return false;
     if (f.template && r.template !== f.template) return false;
     if (f.provenance && r.provenance !== f.provenance) return false;
     if (f.mark && !(r.ticketMarks || []).some(m => contains(m.text, f.mark))) return false;

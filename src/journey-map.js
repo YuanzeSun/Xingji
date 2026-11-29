@@ -1,3 +1,4 @@
+import { ticketService } from './record-kind.js';
 import {calendarDate,dateLabel} from './journey-date.js';
 import { escape as e } from './html.js';
 import { journeyNetwork, networkGeometry } from './journey-map-model.js';
@@ -138,7 +139,7 @@ export function mountJourneyMap(container, records, { icon, options = {} }) {
       ] : nodes;
       const visibleNodes=candidates.filter(node=>node.point[0]>=left-15*unit&&node.point[0]<=right+15*unit&&node.point[1]>=top-15*unit&&node.point[1]<=bottom+15*unit);
       svg.querySelector('.map-routes').innerHTML = [...visibleRoutes].sort((a, b) => Number(active(a)) - Number(active(b))).map(route => {
-        const description = route.from.name + (route.aggregated ? ' ↔ ' : ' → ') + route.to.name + ' · ' + (route.aggregated ? route.records.length + ' 程' : [route.records[0].service, dateLabel(route.records[0].departureDate)].filter(Boolean).join(' '));
+        const description = route.from.name + (route.aggregated ? ' ↔ ' : ' → ') + route.to.name + ' · ' + (route.aggregated ? route.records.length + ' 程' : [ticketService(route.records[0]), dateLabel(route.records[0].departureDate)].filter(Boolean).join(' '));
         const attrs = `d="${route.path}" transform="translate(${route.offset},0)" data-map-route="${e(route.id)}"`;
         return `<path class="map-route-hit" ${attrs} aria-hidden="true"/><path class="map-route ${route.type} ${active(route) ? 'emphasized' : 'dimmed'} ${route.id === selected?.id ? 'selected' : ''}" ${attrs} tabindex="0" role="button" aria-haspopup="dialog" aria-label="${e(description)}" style="--route-width:${route.aggregated ? Math.min(4, 1.5 + Math.log2(route.records.length + 1) * .45) : 1.7}"><title>${e(description)}</title></path>`;
       }).join('');

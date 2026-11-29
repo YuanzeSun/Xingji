@@ -59,15 +59,22 @@ test('the app saves generated code edits immediately, persists provenance, and k
     assert.match(document.getElementById(purchase.getAttribute('aria-describedby')).textContent, /购票订单.*CA7941/);
     fill('marketingFlightNumber','7941');submit();await wait(()=>/完整号码/.test(document.querySelector('#editor-error').textContent));
     fill('marketingFlightNumber','mu 7941');
+    fill('marketingCarrier','AA');
+    assert.equal(document.querySelector('[name="marketingCarrier"]').value, 'MU');
     fill('seat','30C');submit();await wait(()=>!document.querySelector('dialog'));
     saved=server.records().find(record=>record.id==='original');assert.equal(saved.seat,'12A');assert.deepEqual(saved.boardingCode,original.boardingCode);assert.equal(saved.boardingCodeSource,'original');
     assert.equal(saved.marketingFlightNumber,'MU7941');
     assert.equal(saved.fieldSources.marketingFlightNumber,'manual');
     assert.equal(saved.service,'CA5678');
+    assert.equal(saved.marketingCarrier, 'MU');
+    const card = document.querySelector('[data-action="view"][data-id="original"]');
+    assert.match(card.textContent, /MU7941/);
+    assert.ok(card.querySelector('[data-airline-logo="MU"]'));
     assert.equal(searchTickets(server.records(),{query:'MU7941'}).records[0]?.id,'original');
     await open('original', () => {
       const field = document.querySelector('[data-ticket-detail="aircraft"] [data-detail-field="marketingFlightNumber"]');
-      assert.match(field.textContent,/购票航班号.*MU7941/);
+      assert.match(field.textContent,/营销航班.*MU7941/);
+      assert.equal(document.querySelector('[data-detail-field="marketingCarrier"]'), null);
     });
     assert.equal(document.querySelector('[name="marketingFlightNumber"]').value,'MU7941');
     assert.equal(document.querySelector('[name="type"]').disabled,true);assert.equal(document.querySelector('[name="service"]').readOnly,true);assert.equal(document.querySelector('[name="seatClass"]').readOnly,true);assert.equal(document.querySelector('[name="departureDate"]').readOnly,false);

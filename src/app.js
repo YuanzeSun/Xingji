@@ -1,4 +1,4 @@
-import {BOARDING_METADATA_LABELS,BOARDING_LOYALTY_FIELDS,BOARDING_MARKETING_FIELDS,BOARDING_BAGGAGE_FIELDS,hasOriginalBoardingCode} from './boarding-metadata.js';
+import {BOARDING_METADATA_LABELS,BOARDING_LOYALTY_FIELDS,BOARDING_BAGGAGE_FIELDS,hasOriginalBoardingCode} from './boarding-metadata.js';
 import {boardingBaggageIndex,withBoardingBaggage} from './boarding-baggage.js';
 import {FLIGHT_SHARED_FIELDS,flightTicketKey,prefillFlightTicket,sameTicketFlights} from './flight-ticket-shared.js';
 import {takeField} from './record-merge-metadata.js';
@@ -56,11 +56,12 @@ import { railJourneyMatches, railService } from './rail-journey.js';
 import { openRailCamera } from './rail-camera.js';
 import { parseScanText, railPhotoChanges } from './scan-engine.js';
 import { normalizePlaces, resolvePlace } from './places.js';
-import { bindAirlinePicker } from './reference-suggestions.js';
+import { flightEntryDraft, flightEntryRecord } from './flight-entry.js';
+import { flightCarrierCode } from './flight-carrier.js';
 import { airlineNameForCode } from './airline-codes.js';
 import { bindAirportPicker } from './airport-picker.js';
 import { bindStationPicker } from './station-picker.js';
-import { isRefundReceipt, isJourneyRecord } from './record-kind.js';
+import { isRefundReceipt, isJourneyRecord, flightLookupService, ticketService } from './record-kind.js';
 import { bindUppercaseInputs } from './uppercase-input.js';
 import { applyProfileDefaults, applyTicketIdentity, matchingMembershipProgram, profileMembershipNumber } from './personal-profile.js';
 import { personalProfilePanel, collectPersonalProfile, bindPersonalProfileForm, personalProfileSummary } from './personal-profile-form.js';
@@ -134,7 +135,7 @@ function download(data, name, type = 'application/json;charset=utf-8') {
   const blob = data instanceof Blob ? data : new Blob([data], { type });
   const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
-function fileName(r) { return `${calendarDate(r.departureDate) || '未定日期'}_${r.service || '票据'}_${r.origin}-${r.destination}`.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_'); }
+function fileName(r) { return `${calendarDate(r.departureDate) || '未定日期'}_${ticketService(r) || '票据'}_${r.origin}-${r.destination}`.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_'); }
 const channel = window.BroadcastChannel ? new window.BroadcastChannel('xingji-cloud-state') : null;
 const canWrite = () => !!(!state.showDemo && !state.resetting && !state.archiveResetProgress && hasCloud() &&
   state.syncMeta.verified && cloudToken() && navigator.onLine && !state.connecting &&
@@ -953,7 +954,7 @@ function reviewFlightBoarding(changes) {
     : null);
 }
 function reviewDuplicateTicket(incoming, review) {
-  const ticketLine = record => [record.service, formatDate(record.departureDate), record.departureTime,
+  const ticketLine = record => [ticketService(record), formatDate(record.departureDate), record.departureTime,
     `${record.origin || '出发地'} → ${record.destination || '到达地'}`, record.passenger].filter(Boolean).join(' · ');
   const fieldName = field => ({ railInvoice: '电子客票号', railStanding: '无座' })[field] || labels[field] || '行程资料';
   const fieldValue = (field, record) => {
@@ -1017,7 +1018,7 @@ function viewRecord(id) {
     <summary>数据来源 · ${record.sources.length} 条</summary>
     ${record.sources.map(source => `<p>${e(source.label)}<span>${e(source.at.slice(0, 10))}</span></p>`).join('')}
   </details>` : '';
-  const service = record.service || '班次待补充';
+  const service = ticketService(record) || '班次待补充';
   const heading = `<span class="heading-service">${e(service)}</span><span class="heading-route">${e(record.origin || '出发地')} <span class="muted">→</span> ${e(record.destination || '到达地')}</span>`;
   openModal(modalHead(heading, demo ? '虚构示例' : '') + `
     <div class="detail-preview">${preview}</div>
@@ -1057,13 +1058,13 @@ function field(key, r, options = {}) {
   const noSuggestions = key === 'identity' ? 'autocomplete="off" spellcheck="false"' : '';
   const hintText = options.hint ?? (r.type === 'flight' ? flightTimeZoneLabel(key) : '');
   const description = hintText ? `aria-describedby="${key}-hint"` : '';
-  const control = options.options ? `<select name="${key}" ${requiredAttrs} ${description}>${selectOptions(options.options, r[key])}</select>` : `<input name="${key}" ${requiredAttrs} type="${type}" value="${e(r[key])}" placeholder="${e(placeholders[key] || '')}" ${inputMode} ${noSuggestions} ${description} />`;
-  const content = ['origin','destination','airline'].includes(key) ? `<span class="airport-picker">${control}<span class="airport-suggestions" role="listbox" hidden></span></span>` : control;
+  const control = options.options ? `<select name="${key}" ${requiredAttrs} ${description}>${selectOptions(options.options, r[key])}</select>` : `<input name="${key}" ${requiredAttrs} type="${type}" value="${e(r[key])}" placeholder="${e(placeholders[key] || '')}" ${inputMode} ${noSuggestions} ${description}${options.readOnly ? " readonly" : ""} />`;
+  const content = ['origin','destination'].includes(key) ? `<span class="airport-picker">${control}<span class="airport-suggestions" role="listbox" hidden></span></span>` : control;
   const label = key === 'price' && isRefundReceipt(r) ? '退票费（元）'
     : key === 'issuer' && r.template === 'rail-supplement' ? '出票客运段'
     : ticketFieldLabel(key, r.type, labels[key]);
   const hint = hintText ? `<small class="field-hint" id="${key}-hint">${e(hintText)}</small>` : '';
-  return `<label class="field ${options.full ? 'full-field' : ''}"><span>${e(label)}${ticketRequiredMark(r, key, required)}${fieldSourceBadge(key,r)}</span>${content}${hint}</label>`;
+  return `<label class="field ${options.full ? 'full-field' : ''}"><span>${e(label)}${ticketRequiredMark(r, key, required)}${options.readOnly ? "" : fieldSourceBadge(key,r)}</span>${content}${hint}</label>`;
 }
 function bindPlaceFields(container) {
   for (const input of container.querySelectorAll('[name="origin"], [name="destination"]')) {
@@ -1130,7 +1131,7 @@ function refreshMembershipPicker(form, record) {
 
 function boardingLoyaltyEditor(record) {
   const scanned = hasOriginalBoardingCode(record);
-  const keys = scanned ? [...BOARDING_LOYALTY_FIELDS, ...BOARDING_MARKETING_FIELDS] : BOARDING_LOYALTY_FIELDS;
+  const keys = scanned ? [...BOARDING_LOYALTY_FIELDS, 'marketingCarrier', 'marketingFlightNumber'] : BOARDING_LOYALTY_FIELDS;
   const hints = {
     frequentFlyerCarrier: '按订座记录填计划代码，如凤凰知音 CA（国航、深航共用）、厦航白鹭 MF、汉莎 LH。',
     marketingFlightNumber: '按购票订单填完整航班号，如 CA7941。'
@@ -1159,7 +1160,7 @@ function flightEditorSections(record) {
       <div class="form-grid"><div class="full-field baggage-tag-entry">${fields('baggageTagNumbers')}${baggageTagScannerMarkup()}</div>
         ${fields('checkedBaggageCount', 'checkedBaggageWeight')}</div>
     </section>`,
-    editorSection('航司与票务', fields('airline', 'aircraft', 'aircraftRegistration', 'flightDistance', 'pnr', 'ticketNumber', 'price')),
+    editorSection('航司与票务', field('airline', record, { readOnly: true }) + fields('aircraft', 'aircraftRegistration', 'flightDistance', 'pnr', 'ticketNumber', 'price')),
     editorSection('实际起降', fields(...ACTUAL_FLIGHT_FIELDS)),
     boardingLoyaltyEditor(record)
   ].join('');
@@ -1193,13 +1194,13 @@ function editRecord(record, {
 } = {}) {
   const context = preserve && editor ? editor.context : archiveContext();
   setImportReference(photo);
-  const draft = normalizePlaces(clone(record));
+  const draft = normalizePlaces(preserve ? clone(record) : flightEntryDraft(clone(record)));
   const generatorSettings = preserve && draft.type==='flight' ? readBoardingGenerator(modalRoot) : undefined;
   const flightStopInput = preserve && draft.type === 'flight' ? editor?.flightStopInput : undefined;
   const passengerEdited = preserve ? !!editor?.passengerEdited : !!record.lockedFields?.includes('passenger');
   const editingSaved = state.records.some(record => record.id === draft.id);
   const typeFixed = imported || editingSaved;
-  const serviceFixed = editingSaved && Boolean(original.service);
+  const serviceFixed = editingSaved && Boolean(ticketService(original));
   if (preserve && !typeFixed) Object.assign(draft, applyProfileDefaults(draft, state.settings.profile, { passengerEdited }));
   const flight = draft.type === 'flight';
   const sharedEdits = flight ? (preserve && editor?.sharedEdits || new Set()) : undefined;
@@ -1252,11 +1253,13 @@ function editRecord(record, {
       for (const field of FLIGHT_SHARED_FIELDS) if (!sharedEdits.has(field)) form.elements[field].value = draft[field];
       refreshFieldSources(form, draft);
     }
+    const previewRecord = flightEntryRecord(draft);
+    form.elements.airline.value = airlineNameForCode(flightCarrierCode(previewRecord.service));
     const baggage = Object.fromEntries(BOARDING_BAGGAGE_FIELDS.map(field => [field, draft[field]]));
-    const index = boardingBaggageIndex([draft, ...related.map(record => ({ ...record, ...baggage }))]);
+    const index = boardingBaggageIndex([previewRecord, ...related.map(record => ({ ...record, ...baggage }))]);
     form.querySelector('[data-baggage-later-leg]').hidden = !index.get(draft.id)?.laterLeg;
     form.querySelector('[data-flight-shared]').hidden = !related.length;
-    form.querySelector('#editor-preview').innerHTML = ticketSVG(withBoardingBaggage(draft, index));
+    form.querySelector('#editor-preview').innerHTML = ticketSVG(withBoardingBaggage(previewRecord, index));
   }
   refreshPreview();
   let pendingLookup, waitingForLookup = false;
@@ -1303,7 +1306,6 @@ function editRecord(record, {
   bindSeatFields(form);
   bindDatePickers(form);
   bindPlaceFields(form);
-  if (flight) bindAirlinePicker(form.elements.airline);
   function clearEditorLookupValues() {
     const cleared=clearLookupValues(draft);
     for (const key of Object.keys(cleared)) {
@@ -1488,7 +1490,8 @@ function editRecord(record, {
     let returnToEditor = false;
     try {
       if (!isArchiveContext(context)) throw new Error('票库已变化，请保留输入并重新打开票据。');
-      if (serviceFixed && draft.service !== original.service) {
+      const mainService = flight && !hasOriginalBoardingCode(original) ? draft.marketingFlightNumber || draft.service : draft.service;
+      if (serviceFixed && mainService !== flightLookupService(original)) {
         throw new Error(flight ? '已保存的机票不能更改航班号' : '已保存的火车票不能更改车次');
       }
       for(const key of JOURNEY_DATE_FIELDS)if(form.elements[key+'Year']){
@@ -1496,8 +1499,11 @@ function editRecord(record, {
       }
       validateTicketForm(draft);
       flightStopEditor?.commit();
-      const saveDraft = flight ? restoreUneditedSharedFields({ ...draft }) : draft;
+      const saveDraft = flight ? flightEntryRecord(restoreUneditedSharedFields({ ...draft })) : draft;
       if (flight) {
+        if (draft.operatingFlightInput && !flightCarrierCode(draft.operatingFlightInput)) {
+          throw Object.assign(new Error('请填写完整的实际承运航班，如 CA1234。'), { fields: ['operatingFlightInput'] });
+        }
         const registration = normalizeAircraftRegistration(saveDraft.aircraftRegistration, { requireBHyphen: true });
         if (saveDraft.aircraftRegistration.trim() && !registration) {
           throw Object.assign(new Error('飞机编号格式不正确，如 B-1234。'), { fields: ['aircraftRegistration'] });
@@ -2414,7 +2420,7 @@ function showConflicts(conflicts) {
     return field === 'connections' ? (value ? '访问凭证已隐藏' : '未收录') : field === 'flightMcpKey' ? e(maskedKey(value)) : field === 'profile' ? `<span class="profile-conflict">${e(personalProfileSummary(value))}</span>` : ['ticketCode', 'boardingCode'].includes(field) ? value ? renderCodeData(value, { className: 'conflict-code' }) : '未收录' : e(valueText(value, field));
   };
   const settingLabels = { profile: '个人常用资料', flightMcpKey: '飞常准 MCP Key', connections: '云端账号设置' };
-  openModal(modalHead('两台设备修改了同一处', '选择你要保留的内容。未选择之前，不会覆盖远端票库。') + `<form id="conflict-form"><div class="conflicts">${conflicts.map((c, i) => { const r = c.context ? (c.local ? c.context.remote : c.context.local) : state.records.find(r => r.id === c.id); return `<fieldset class="conflict"><legend>${c.kind === 'settings' ? settingLabels[c.field] : e(r?.service) + ' ' + e(r?.origin) + ' → ' + e(r?.destination) + ' · ' + e(labels[c.field])}</legend><label><input type="radio" name="conflict-${i}" value="local" required /><span><small>本机</small>${conflictValue(c.local, c.field)}</span></label><label><input type="radio" name="conflict-${i}" value="remote" required /><span><small>私有仓库</small>${conflictValue(c.remote, c.field)}</span></label></fieldset>`; }).join('')}</div><div class="modal-footer"><button class="button secondary" type="button" data-action="close-modal">稍后处理</button><div class="spacer"></div><button class="button primary" type="submit">保留所选并同步</button></div></form>`);
+  openModal(modalHead('两台设备修改了同一处', '选择你要保留的内容。未选择之前，不会覆盖远端票库。') + `<form id="conflict-form"><div class="conflicts">${conflicts.map((c, i) => { const r = c.context ? (c.local ? c.context.remote : c.context.local) : state.records.find(r => r.id === c.id); return `<fieldset class="conflict"><legend>${c.kind === 'settings' ? settingLabels[c.field] : e(r && ticketService(r)) + ' ' + e(r?.origin) + ' → ' + e(r?.destination) + ' · ' + e(labels[c.field])}</legend><label><input type="radio" name="conflict-${i}" value="local" required /><span><small>本机</small>${conflictValue(c.local, c.field)}</span></label><label><input type="radio" name="conflict-${i}" value="remote" required /><span><small>私有仓库</small>${conflictValue(c.remote, c.field)}</span></label></fieldset>`; }).join('')}</div><div class="modal-footer"><button class="button secondary" type="button" data-action="close-modal">稍后处理</button><div class="spacer"></div><button class="button primary" type="submit">保留所选并同步</button></div></form>`);
   document.querySelector('#conflict-form').addEventListener('submit', event => {
     event.preventDefault(); const data = new FormData(event.target); const resolutions = {};
     conflicts.forEach((c, i) => { resolutions[`${c.id}:${c.field}`] = { choice: data.get(`conflict-${i}`), local: c.local, remote: c.remote, context: c.context }; });

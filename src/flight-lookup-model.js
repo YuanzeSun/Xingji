@@ -3,29 +3,15 @@ import { createRecord, validDate } from './model.js';
 import { resolvePlace } from './places.js';
 import { AIRPORT_TIMEZONES } from './data/airport-timezones.js';
 import { normalizeAircraftRegistration, reconcileAircraft } from './aircraft.js';
-import { flightNumber, flightQuery, isQueryableFlightNumber } from './flight-query.js';
-import { airlineNameForCode } from './airline-codes.js';
-import { boardingFlightParts } from './bcbp.js';
+import { flightNumber, flightQuery } from './flight-query.js';
+import { flightLookupService } from './record-kind.js';
 import { airportCode, normalizeFlightStop } from './flight-stop.js';
 import { ticketFieldLocked } from './barcode-fields.js';
 import { OPTIONAL_FLIGHT_TIMES } from './flight-times.js';
-import { BOARDING_CHANGE_FIELDS, hasOriginalBoardingCode, isScannedBoardingDetail } from './boarding-metadata.js';
+import { BOARDING_CHANGE_FIELDS, isScannedBoardingDetail } from './boarding-metadata.js';
 
 const clean = value => typeof value === 'string' && !/^(?:-+|null|undefined|n\/?a)$/i.test(value.trim()) ? value.trim().slice(0, 1000) : '';
 const flightIdentity = value => flightNumber(value).replace(/^([A-Z0-9]{2})0+(?=\d)/, '$1');
-
-function flightCarriers(row, marketedFlight) {
-  const marketedCarrier = marketedFlight.slice(0, 2);
-  const operatingCarriers = new Set([row.shareFlight, row.ShareFlightNo].map(flightIdentity)
-    .filter(isQueryableFlightNumber)
-    .map(number => number.slice(0, 2)).filter(carrier => carrier !== marketedCarrier));
-  if (!operatingCarriers.size) return { airline: clean(row.FlightCompany) || airlineNameForCode(marketedCarrier), marketingCarrier: '' };
-  const [operatingCarrier] = operatingCarriers;
-  return {
-    airline: operatingCarriers.size === 1 ? airlineNameForCode(operatingCarrier) || operatingCarrier : '',
-    marketingCarrier: marketedCarrier
-  };
-}
 
 function airportTime(value, zone) {
   const text = clean(value), match = text.match(/^(\d{4}-\d{2}-\d{2})[ T]([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?(?:\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/);
@@ -95,7 +81,7 @@ export function flightCandidates(result, input) {
     const distance = typeof row.distance === 'number' || typeof row.distance === 'string' ? String(row.distance).trim() : '';
     const record = { type: 'flight', template: 'air-boarding-pass', service: query.fnum, departureDate: departure.date, departureTime: departure.time,
       origin: dep, originCode: dep, destination: arr, destinationCode: arr,
-      arrivalDate: arrival?.date || '', arrivalTime: arrival?.time || '', ...flightCarriers(row, query.fnum),
+      arrivalDate: arrival?.date || '', arrivalTime: arrival?.time || '',
       actualDepartureDate: actualDeparture?.date || '', actualDepartureTime: actualDeparture?.time || '', actualArrivalDate: actualArrival?.date || '', actualArrivalTime: actualArrival?.time || '',
       flightDistance: /^(?:0|[1-9]\d{0,5})(?:\.\d{1,3})?$/.test(distance) && Number(distance) > 0 && Number(distance) <= 100000 ? distance : '',
       departureTerminal: clean(row.FlightDepTerminal) || clean(row.FlightHTerminal),
@@ -152,11 +138,10 @@ export function rotationRegistration(result, query) {
 }
 
 // Public schedules cannot supply a passenger, fare, seat, cabin, PNR or barcode.
-const scheduleFields = ['departureTime', 'flightDistance', 'airline', 'aircraft', 'gate', 'boardingTime'];
+const scheduleFields = ['departureTime', 'flightDistance', 'aircraft', 'gate', 'boardingTime'];
 const airportTerminals = [['origin', 'departureTerminal'], ['destination', 'arrivalTerminal']];
 const timePairs = Object.entries(OPTIONAL_FLIGHT_TIMES);
-const canFill = (record, field) => !record[field] && !record.lockedFields?.includes(field) && !ticketFieldLocked(record, field) &&
-  (field !== 'airline' || !boardingFlightParts(record.boardingCodeOperatingFlight));
+const canFill = (record, field) => !record[field] && !record.lockedFields?.includes(field) && !ticketFieldLocked(record, field);
 const canFillFlightStop = record => canFill(record, 'flightStop') && record.fieldSources?.flightStop !== 'manual';
 const canCompletePair = (record, [first, second]) =>
   (canFill(record, first) && (record[second] || canFill(record, second))) ||
@@ -180,7 +165,7 @@ export function flightLookupNeeds(record) {
 }
 
 const sameFlight = (record, candidate) => record.type === 'flight' && candidate.type === 'flight' &&
-  flightIdentity(record.service) === flightIdentity(candidate.service) && sameDate(record.departureDate, candidate.departureDate);
+  flightIdentity(flightLookupService(record)) === flightIdentity(flightLookupService(candidate)) && sameDate(record.departureDate, candidate.departureDate);
 
 export function scannedBoardingChanges(record, candidate) {
   const fields = BOARDING_CHANGE_FIELDS.filter(key => isScannedBoardingDetail(record, key) && candidate[key]);
@@ -211,7 +196,6 @@ export function flightCompletion(record, candidate) {
     if (found.status === 'matched') fill(terminal, candidate[terminal]);
   }
   for (const field of [...scheduleFields, 'aircraftRegistration']) fill(field, candidate[field]);
-  if (hasOriginalBoardingCode(record)) fill('marketingCarrier', candidate.marketingCarrier);
   for (const pair of timePairs) {
     const [date, time] = pair;
     if (!candidate[date] || !candidate[time]) continue;

@@ -1,3 +1,4 @@
+import { flightLookupService } from './record-kind.js';
 import { BOARDING_BAGGAGE_FIELDS } from './boarding-metadata.js';
 import { isFlightJourney } from './record-kind.js';
 import { flightsInDepartureOrder } from './journey-duration.js';
@@ -6,7 +7,7 @@ import { groupFlightTickets } from './flight-ticket-shared.js';
 const hasBags = data => BOARDING_BAGGAGE_FIELDS.some(key => data[key]?.trim());
 const baggageLeg = record => ({
   airport: record.destinationCode || record.destination || '',
-  service: record.service,
+  service: flightLookupService(record),
   departureDate: record.departureDate
 });
 

@@ -8,6 +8,7 @@ import {normalizeCodeData} from '../src/barcode-data.js';
 import {ticketCodeEditor,bindTicketCodeEditor} from '../src/code-editor.js';
 import {boardingGeneratorMarkup} from '../src/boarding-code-generator.js';
 import {BOARDING_SHARED_FIELDS} from '../src/boarding-code-state.js';
+import {flightEntryDraft} from '../src/flight-entry.js';
 import {taggedBoardingPayload} from './helpers/tagged-boarding-code.js';
 
 const values={passenger:'DOE/JANE',pnr:'ABC123',origin:'PEK',destination:'SHA',carrier:'CA',flightNumber:'1234',date:'2026-11-17',cabin:'Y',seat:'12A',sequence:'25',status:'3'};
@@ -38,7 +39,7 @@ test('scanned resident IDs use a unique profile match and protect existing ident
   const code = createBoardingCode({ ...values, identity }, 'QRCode');
   const original = createBoardingCode(values, 'QRCode');
   const open = (documents, starting = {}) => savedEditor(flight({
-    boardingCode: original, boardingCodeSource: 'original', seatClass: 'Y', airline: '中国国际航空', ...starting
+    boardingCode: original, boardingCodeSource: 'original', seatClass: 'Y', ...starting
   }), { profile: { documents } });
 
   for (const documents of [[], [{ ...document, type: 'passport' }], [document, { ...document, number: '210000200001010018' }]]) {
@@ -152,7 +153,7 @@ test('reading an original barcode fills the generator, carrier and supplied cabi
     assert.equal(page.form.querySelector('[data-bcbp="sequence"]').value,'0025');assert.equal(page.form.querySelector('[data-bcbp="status"]').value,'3');assert.equal(page.form.querySelector('[data-bcbp="cabin"]'),null);
     assert.equal(page.form.querySelector('[data-bcbp-fields]').disabled,true);assert.ok([...page.form.querySelectorAll('[data-bcbp]')].every(input=>input.disabled));
     assert.equal(draft.boardingCodeSource,'original');assert.equal(draft.passenger,'DOEJANE');assert.equal(draft.pnr,'ABC123');assert.equal(draft.originCode,'PEK');assert.equal(draft.destinationCode,'SHA');assert.equal(draft.seat,'12A');
-    assert.equal(calendarDate(draft.departureDate),'');assert.equal(draft.seatClass,'Y');assert.equal(draft.airline,'中国国际航空');assert.equal(page.form.elements.departureDate.value,'');
+    assert.equal(calendarDate(draft.departureDate),'');assert.equal(draft.seatClass,'Y');assert.equal(draft.service,'CA1234');assert.equal(page.form.elements.departureDate.value,'');
     page.set('seat','20C');page.submit();assert.equal(page.saves,1);assert.deepEqual(draft.boardingCode,code);
     assert.equal(page.form.elements.seat.value,'12A');assert.equal(page.form.elements.seat.readOnly,true);assert.equal(page.form.querySelector('#code-consistency').hidden,true);
   }finally{page.dispose();}
@@ -210,14 +211,14 @@ test('missing or invalid barcode data allow saving without a stale code, and cor
 });
 
 test('automatic regeneration retains explicit operating flights and a disposed editor cannot change a ticket',async()=>{
-  const draft=flight({boardingCode:createBoardingCode(values),boardingCodeSource:'generated',boardingCodeOperatingFlight:'AA45A'}),page=editor(draft);
+  const draft=flightEntryDraft(flight({service:'AA45A',marketingFlightNumber:'BA123',boardingCode:createBoardingCode(values),boardingCodeSource:'generated'})),page=editor(draft);
   page.set('service','BA123');page.set('seat','20C');page.submit();assert.equal(readBoardingCode(draft.boardingCode).service,'AA45A');
   const before=structuredClone(draft.boardingCode);page.set('seat','30A');page.dispose();await new Promise(resolve=>setTimeout(resolve,180));assert.deepEqual(draft.boardingCode,before);
 });
 
 test('scanning fills and locks decoded facts and enables manual editing and generation after removing the original',async()=>{
   const code = createBoardingCode(values), draft = flight({ passenger: '默认姓名', pnr: 'MYPNR', seat: '20C',
-    seatClass: 'M', airline: '手动航司', lockedFields: ['pnr', 'seatClass', 'airline'] });
+    seatClass: 'M', lockedFields: ['pnr', 'seatClass'] });
   const page = editor(draft, { loadRebuilder: async () => async (_file, type) => {
     assert.equal(type, 'flight');
     return { codes: [{ data: code, format: code.format }], issues: [] };
@@ -225,7 +226,7 @@ test('scanning fills and locks decoded facts and enables manual editing and gene
   try{
     const photo=page.form.querySelector('#code-photo');Object.defineProperty(photo,'files',{value:[new Blob(['fixture'])]});photo.dispatchEvent(new page.dom.window.Event('change',{bubbles:true}));await new Promise(resolve=>setTimeout(resolve,0));
     assert.equal(draft.passenger,'DOEJANE');assert.equal(draft.pnr,'ABC123');assert.equal(page.form.querySelector('[data-bcbp-fields]').disabled,true);
-    assert.equal(draft.seatClass,'Y');assert.equal(draft.airline,'中国国际航空');assert.equal(page.form.elements.passenger.readOnly,true);assert.equal(page.form.elements.pnr.readOnly,true);
+    assert.equal(draft.seatClass,'Y');assert.equal(draft.service,'CA1234');assert.equal(page.form.elements.passenger.readOnly,true);assert.equal(page.form.elements.pnr.readOnly,true);
     assert.equal(draft.seat, '12A');
     assert.equal(page.form.elements.seat.value, '12A');
     assert.equal(page.form.elements.seat.readOnly, true);

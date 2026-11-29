@@ -35,9 +35,8 @@ function importMatch(existing, incoming) {
   const endpoints = ['origin', 'destination'].map(side => [placeIdentity(existing, side), placeIdentity(incoming, side)]);
   const sameRoute = endpoints.every(([a, b]) => sameKnown(a, b));
   const equivalentService = sameKnown(serviceNumber(existing.service), serviceNumber(incoming.service));
-  const sameOperatingFlight = !rail && [
-    existing.boardingCodeOperatingFlight, existing.service
-  ].some(service => [incoming.boardingCodeOperatingFlight, incoming.service].some(other => sameKnown(serviceNumber(service), serviceNumber(other))));
+  const sameFlightNumber = !rail && [existing.service, existing.marketingFlightNumber].some(service =>
+    [incoming.service, incoming.marketingFlightNumber].some(other => sameKnown(serviceNumber(service), serviceNumber(other))));
   const matchingCode = sameKnown(originalCode(existing), originalCode(incoming)) && (rail || sameDay);
   const numberMatch = rail ? railNumberMatch(existing, incoming) :
     sameDay && sameRoute && sameKnown(airTicketNumber(existing), airTicketNumber(incoming)) ? '客票号及航段相同' : '';
@@ -46,7 +45,7 @@ function importMatch(existing, incoming) {
   let reason = matchingCode ? '原票码相同' : numberMatch;
   if (!reason && sameDay) {
     if (equivalentService) reason = rail ? '同日同车次' : '同日同航班';
-    else if (sameRoute && sameOperatingFlight && !namedConflict) reason = '同日同一承运航班';
+    else if (sameRoute && sameFlightNumber && !namedConflict) reason = '同日同航班';
   }
   if (!reason) return null;
 
@@ -61,7 +60,7 @@ function importMatch(existing, incoming) {
   for (const [index, side] of ['origin', 'destination'].entries()) {
     if (differentKnown(...endpoints[index])) conflicts.push(side);
   }
-  if (differentKnown(serviceNumber(existing.service), serviceNumber(incoming.service)) && !sameOperatingFlight) conflicts.push('service');
+  if (differentKnown(serviceNumber(existing.service), serviceNumber(incoming.service))) conflicts.push('service');
   if (rail && differentKnown(electronicNumber(existing), electronicNumber(incoming))) conflicts.push('railInvoice');
   if (!strong && differentKnown(existing.departureTime, incoming.departureTime)) conflicts.push('departureTime');
   if (!strong && differentKnown(normalized(existing.seatClass), normalized(incoming.seatClass))) conflicts.push('seatClass');

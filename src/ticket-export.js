@@ -1,3 +1,4 @@
+import { ticketService } from './record-kind.js';
 import {calendarDate,dateLabel} from './journey-date.js';
 import { exportPNG } from './tickets.js';
 import { albumPages, A4 } from './album-layout.js';
@@ -5,7 +6,7 @@ import { drawAlbumCover, drawRailNote } from './album-decoration.js';
 import { boardingBaggage } from './boarding-baggage.js';
 
 export function ticketFileName(record) {
-  return `${calendarDate(record.departureDate) || '未定日期'}_${record.service || '票据'}_${record.origin}-${record.destination}`
+  return `${calendarDate(record.departureDate) || '未定日期'}_${ticketService(record) || '票据'}_${record.origin}-${record.destination}`
     .replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').slice(0, 160).replace(/[. ]+$/, '');
 }
 
