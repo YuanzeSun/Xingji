@@ -6,7 +6,7 @@ import {boardingJourneyMarkup} from './boarding-details.js';
 import {calendarDate,JOURNEY_DATE_FIELDS} from './journey-date.js';
 import {ticketFieldLocked,refreshTicketFieldLocks} from './barcode-fields.js';
 import {flightTimeWarnings, flightTimeZoneLabel} from './flight-times.js';
-import {ACTUAL_FLIGHT_FIELDS, FLIGHT_DAY_FIELDS, FLIGHT_DAY_OFFSETS, requireStoredFlightDays} from './flight-days.js';
+import {FLIGHT_DAY_FIELDS, FLIGHT_DAY_OFFSETS, OPTIONAL_FLIGHT_TIMES} from './flight-days.js';
 import {boardingGeneratorMarkup,refreshBoardingPassenger} from './boarding-code-generator.js';
 import {fieldSourceBadge,hasFieldValue,isRailPointsRecord,markFieldSources,railImportFieldLocked,refreshFieldSources} from './field-sources.js';
 import { bindIdentityInput, maskIdentity, printedIdentityHint } from './identity.js';
@@ -683,7 +683,7 @@ function archiveSyncPanel() {
 }
 function archiveMigrationPanel() {
   return `<section class="panel archive-migration-panel" aria-labelledby="archive-migration-title">
-    <div class="panel-heading"><span class="panel-icon">${icon('database')}</span><div><h2 id="archive-migration-title">数据迁移</h2><p id="archive-migration-description">预览字段转换并清理废弃字段。</p></div></div>
+    <div class="panel-heading"><span class="panel-icon">${icon('database')}</span><div><h2 id="archive-migration-title">数据迁移</h2><p id="archive-migration-description">预览并删除票据中的废弃字段。</p></div></div>
     <button class="button secondary" type="button" data-action="migrate-fields" aria-describedby="archive-migration-description" ${canMigrateFields() ? '' : 'disabled'}>迁移数据</button>
   </section>`;
 }
@@ -1048,6 +1048,7 @@ function viewRecord(id) {
   if (track) flightTrackCleanup = loadFlightTrackMap(track, record);
 }
 const flightDayOptions = [['', '未选择'], ...FLIGHT_DAY_OFFSETS.map(day => [day, `+${day} 天`])];
+const flightDepartureHint = date => date.length === 10 ? `（注：计划起飞日期 ${date}）` : '相对计划起飞日期';
 function field(key, r, options = {}) {
   if (key === 'seatClass') return seatClassField(r);
   if (key === 'seat' && r.type === 'rail') return seatField(r);
@@ -1059,14 +1060,17 @@ function field(key, r, options = {}) {
   const decimal = ['price', 'railMileage', 'flightDistance', 'railSupplementFee', 'railSupplementSurcharge', 'checkedBaggageWeight'].includes(key);
   const inputMode = decimal ? 'inputmode="decimal"' : key === 'checkedBaggageCount' ? 'inputmode="numeric"' : '';
   const noSuggestions = key === 'identity' ? 'autocomplete="off" spellcheck="false"' : '';
-  const hintText = options.hint ?? (r.type === 'flight' ? flightTimeZoneLabel(key) : '');
+  const dayOffset = FLIGHT_DAY_FIELDS.includes(key);
+  const choices = dayOffset ? flightDayOptions : options.options;
+  const hintText = dayOffset ? flightDepartureHint(calendarDate(r.departureDate))
+    : options.hint ?? (r.type === 'flight' ? flightTimeZoneLabel(key) : '');
   const description = hintText ? `aria-describedby="${key}-hint"` : '';
-  const control = options.options ? `<select name="${key}" ${requiredAttrs} ${description}>${selectOptions(options.options, r[key])}</select>` : `<input name="${key}" ${requiredAttrs} type="${type}" value="${e(r[key])}" placeholder="${e(placeholders[key] || '')}" ${inputMode} ${noSuggestions} ${description} />`;
+  const control = choices ? `<select name="${key}" ${requiredAttrs} ${description}>${selectOptions(choices, r[key])}</select>` : `<input name="${key}" ${requiredAttrs} type="${type}" value="${e(r[key])}" placeholder="${e(placeholders[key] || '')}" ${inputMode} ${noSuggestions} ${description} />`;
   const content = ['origin','destination'].includes(key) ? `<span class="airport-picker">${control}<span class="airport-suggestions" role="listbox" hidden></span></span>` : control;
   const label = key === 'price' && isRefundReceipt(r) ? '退票费（元）'
     : key === 'issuer' && r.template === 'rail-supplement' ? '出票客运段'
     : ticketFieldLabel(key, r.type, labels[key]);
-  const hint = hintText ? `<small class="field-hint" id="${key}-hint">${e(hintText)}</small>` : '';
+  const hint = hintText ? `<small class="field-hint" id="${key}-hint"${dayOffset ? ' data-flight-departure-reference' : ''}>${e(hintText)}</small>` : '';
   return `<label class="field ${options.full ? 'full-field' : ''}"><span>${e(label)}${ticketRequiredMark(r, key, required)}${options.showSource === false ? '' : fieldSourceBadge(key, r)}</span>${content}${hint}</label>`;
 }
 function bindPlaceFields(container) {
@@ -1155,14 +1159,14 @@ function flightNumberField(record) {
 }
 
 function flightEditorSections(record) {
-  const fields = (...keys) => keys.map(key => field(key, record, FLIGHT_DAY_FIELDS.includes(key)
-    ? { options: flightDayOptions, hint: '相对计划起飞日期' } : {})).join('');
+  const fields = (...keys) => keys.map(key => field(key, record)).join('');
+  const timePair = day => `<div class="flight-time-pair">${fields(day, OPTIONAL_FLIGHT_TIMES[day])}</div>`;
   return [
     `<div data-boarding-journey>${boardingJourneyMarkup(record)}</div>`,
     editorSection('航班行程', fields('origin', 'departureTerminal', 'destination', 'arrivalTerminal', 'service') +
       `<div data-flight-number-field>${flightNumberField(record)}</div>` + flightStopField() +
       fields('departureDate') + flightLookupMarkup() + flightTrackEditorMarkup()),
-    editorSection('计划起降', fields('departureTime', 'arrivalDayOffset', 'arrivalTime')),
+    editorSection('计划起降', fields('departureTime') + timePair('arrivalDayOffset')),
     editorSection('旅客与登机', fields('passenger', 'identity', 'seat', 'seatClass', 'gate', 'boardingTime')),
     `<section class="editor-extra editor-section" data-boarding-fields="baggage">
       <h3>行李</h3><p class="flight-local-time" data-baggage-later-leg hidden>行李牌随首段登机牌展示。</p><p class="flight-local-time" data-flight-shared hidden>保存后，同票号航段的行李和票价会一起更新。</p>
@@ -1170,7 +1174,7 @@ function flightEditorSections(record) {
         ${fields('checkedBaggageCount', 'checkedBaggageWeight')}</div>
     </section>`,
     editorSection('飞机与票务', fields('aircraft', 'aircraftRegistration', 'flightDistance', 'pnr', 'ticketNumber', 'price')),
-    editorSection('实际起降', fields(...ACTUAL_FLIGHT_FIELDS)),
+    editorSection('实际起降', timePair('actualDepartureDayOffset') + timePair('actualArrivalDayOffset')),
     boardingLoyaltyEditor(record)
   ].join('');
 }
@@ -1246,13 +1250,19 @@ function editRecord(record, {
   // openModal replaces the DOM, but keeps the editor state deliberately.
   const form = document.querySelector('#editor-form');
   form.closest('dialog').classList.add('ticket-editor-modal');
-  let displayedTicket;
+  const departureReferences = form.querySelectorAll('[data-flight-departure-reference]');
+  let displayedTicket, departureHint = departureReferences[0]?.textContent;
   function restoreUneditedSharedFields(record) {
     for (const key of FLIGHT_SHARED_FIELDS) if (!sharedEdits.has(key)) takeField(record, original, key, true);
     return record;
   }
   function refreshPreview() {
     if (!flight) { form.querySelector('#editor-preview').innerHTML = ticketSVG(draft); return; }
+    const hint = flightDepartureHint(form.elements.departureDate.value);
+    if (hint !== departureHint) {
+      departureHint = hint;
+      for (const reference of departureReferences) reference.textContent = hint;
+    }
     const key = flightTicketKey(draft);
     const related = sameTicketFlights(draft, state.records).filter(record => record.id !== draft.id);
     if (displayedTicket !== key) {
@@ -2037,7 +2047,6 @@ async function doSync(resolutions = {}, { retryRejected = false } = {}) {
         await store.verify();
         if (!needsMerge && await store.head() === meta.head) {
           if (await restoreLinkedD1(captured, store, cached)) return true;
-          cached.records.forEach(requireStoredFlightDays);
           result = { ...cached, conflicts: [] };
         }
       }
@@ -2197,7 +2206,7 @@ async function showFieldMigration() {
           announce();
         }
         closeModal(true);
-        toast('数据迁移已完成');
+        toast('废弃字段已清理');
         if (!accepted) void doSync();
       } catch (error) {
         errorOutput.textContent = error.message;

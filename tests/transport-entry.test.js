@@ -71,13 +71,21 @@ test('archive entries preselect each transport and share a switchable editor',as
     fill('flightStopAirport','法兰克福机场');
     fillAll({origin:'PEK',destination:'LHR',service:'CA937',departureDateYear:'2026',departureDateMonth:'x０６a',departureDateDay:'30',seat:'20C',seatClass:'Y'});
     assert.equal(form().elements.departureDateMonth.value,'06');
-    for (const key of ['arrivalDayOffset', 'actualDepartureDayOffset', 'actualArrivalDayOffset']) {
-      const control = form().elements[key];
+    const departureHints = () => [...form().querySelectorAll('[data-flight-departure-reference]')].map(hint => hint.textContent);
+    for (const [day, time] of [
+      ['arrivalDayOffset', 'arrivalTime'],
+      ['actualDepartureDayOffset', 'actualDepartureTime'],
+      ['actualArrivalDayOffset', 'actualArrivalTime']
+    ]) {
+      const control = form().elements[day];
       assert.equal(control.value, '');
+      assert.ok(control.closest('.flight-time-pair').contains(form().elements[time]));
+      assert.equal(control.getAttribute('aria-describedby'), day + '-hint');
       assert.deepEqual([...control.options].map(option => [option.value, option.textContent]), [
         ['', '未选择'], ['0', '+0 天'], ['1', '+1 天'], ['2', '+2 天']
       ]);
     }
+    assert.deepEqual(departureHints(), Array(3).fill('（注：计划起飞日期 2026-06-30）'));
     const expectIncomplete = key => {
       form().dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));
       assert.equal(form().querySelector('#editor-error').textContent, '完整填写或清空全部');
@@ -88,6 +96,7 @@ test('archive entries preselect each transport and share a switchable editor',as
     fill('actualDepartureTime','');
     fill('arrivalDayOffset','1','change');
     fill('departureDateMonth','05');
+    assert.deepEqual(departureHints(), Array(3).fill('（注：计划起飞日期 2026-05-30）'));
     assert.equal(form().elements.arrivalDayOffset.value,'1');
     assert.equal(form().elements.actualArrivalDayOffset.value,'');
     fill('departureDateMonth','06');
@@ -115,6 +124,7 @@ test('archive entries preselect each transport and share a switchable editor',as
       if (ticket.type === 'flight') {
         assert.equal(form().elements.arrivalDayOffset.value,'1');
         assert.equal(form().elements.actualArrivalDayOffset.value,'');
+        assert.deepEqual(departureHints(), Array(3).fill('（注：计划起飞日期 2026-06-30）'));
         const expectSaveError = (field, message) => {
           form().dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));
           assert.match(form().querySelector('#editor-error').textContent, message);

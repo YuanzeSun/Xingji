@@ -1,5 +1,4 @@
 import { validateRecords, validateRecord } from './model.js';
-import { requireStoredFlightDays } from './flight-days.js';
 import { sameSettings, sharedSettings } from './shared-settings.js';
 import { workerURL } from './cloud-connections.js';
 export { workerURL };
@@ -49,10 +48,7 @@ export class D1Store {
     for (let attempt = 0; ; attempt++) {
       try {
         const snapshot = await this.#readSnapshot(preserveFields ? '' : this.cached?.head);
-        if (!snapshot) {
-          this.cached.records.forEach(requireStoredFlightDays);
-          return this.cached;
-        }
+        if (!snapshot) return this.cached;
         if (!preserveFields) snapshot.records = validateRecords(snapshot.records);
         return snapshot;
       }

@@ -9,12 +9,6 @@ export const ACTUAL_FLIGHT_FIELDS = Object.entries(actualFlightTimes).flat();
 export const OPTIONAL_FLIGHT_TIMES = { arrivalDayOffset: 'arrivalTime', ...actualFlightTimes };
 export const FLIGHT_DAY_FIELDS = Object.keys(OPTIONAL_FLIGHT_TIMES);
 
-export function requireStoredFlightDays(record) {
-  if (record?.type === 'flight' && !record.deleted && FLIGHT_DAY_FIELDS.some(field => !Object.hasOwn(record, field))) {
-    throw new Error('机票起降日期格式已更新，请在「数据与同步」运行「迁移数据」。');
-  }
-}
-
 export function flightCalendarDate(record, field) {
   if (field === 'departureDate') return calendarDate(record.departureDate);
   const offset = record[field];

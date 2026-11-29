@@ -7,7 +7,7 @@ import {readBoardingCode} from './bcbp.js';
 export {resolveRecordConflict} from './record-merge-metadata.js';
 import {LOOKUP_FIELDS,normalizeLookupValues,isLookupValue as isAutomatic} from './lookup-values.js';
 import {normalizeFieldSources,isFieldSourceEntry,normalizeRailFieldDates,markFieldSources,importFieldSource,hasFieldValue,matchedIdentityLocked,railBarcodeFieldLocked,railImportFieldLocked,railInvoiceFieldLocked,sourceFieldValue} from './field-sources.js';
-import {ACTUAL_FLIGHT_FIELDS, FLIGHT_DAY_FIELDS, isFlightDayOffset, requireStoredFlightDays} from './flight-days.js';
+import {ACTUAL_FLIGHT_FIELDS, FLIGHT_DAY_FIELDS, isFlightDayOffset} from './flight-days.js';
 import {BOARDING_FIELDS,refreshGeneratedCode} from './boarding-code-state.js';
 import { normalizeRailRoute, railRouteMatches } from './rail-route-snapshot.js';
 import { normalizeFlightTrack } from './flight-track.js';
@@ -187,7 +187,7 @@ export function readArchive(input, { preserveFields = false } = {}) {
 export function validateRecords(input) {
   if (!Array.isArray(input)) throw new Error('档案格式无效');
   const records = input.map((record, index) => {
-    try { requireStoredFlightDays(record); return validateRecord(record); }
+    try { return validateRecord(record); }
     catch (error) { throw new Error(`第 ${index + 1} 条票据：${error.message}`, { cause: error }); }
   });
   if (new Set(records.map(r => r.id)).size !== records.length) throw new Error('备份包含重复ID');

@@ -779,6 +779,14 @@ select:not([multiple]){-webkit-appearance:none;appearance:none;min-width:0;max-w
 .field .field-source,.editor-extra h3 .field-source{margin-left:auto;font-size:11px;font-weight:400;line-height:1.5;white-space:nowrap;color:#687b70;background:#edf2ec;border:1px solid #dce5db;border-radius:4px;padding:1px 6px}.editor-extra h3 .field-source{margin-left:8px;vertical-align:middle}.field .field-source[data-source-kind="manual"]{color:#6c715d;background:#f1f0e7}
 /* Keep two columns when both fields fit, with extra content growing down from each control. */
 .editor-fields .form-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,max(11rem,40%)),1fr))}
+.flight-time-pair{display:contents}
+@media(max-width:680px){
+  .flight-time-pair{display:grid;grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:13px;align-items:start}
+  @supports(grid-template-rows:subgrid){
+    .flight-time-pair{row-gap:7px}
+    .flight-time-pair>.field{display:grid;grid-row:span 3;grid-template-rows:subgrid}
+  }
+}
 .editor-fields .field>span{column-gap:4px}
 .editor-fields .field>span>.required-mark{line-height:1}
 .editor-section{margin-bottom:13px}.editor-section h3{font-size:15px;font-weight:600;color:var(--ink)}
