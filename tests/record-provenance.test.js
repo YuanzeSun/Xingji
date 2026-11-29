@@ -45,11 +45,11 @@ test('provenance round-trips through backups, validates metadata and disappears 
   const deleted = createRecord({ ...record, deleted: true });
   for (const field of ['boardingCodeSource', 'marketingFlightNumber', 'lookupValues']) assert.equal(Object.hasOwn(deleted, field), false);
   assert.throws(()=>flight({lookupValues:{password:'secret'}}),/自动补全/);
-  const arrivalDate = { year: 2026, dayOfYear: 321 };
-  const stored = archive([flight({ arrivalDate, lookupValues:{ arrivalDate } })]);
-  assert.deepEqual(readArchive(stored)[0].lookupValues.arrivalDate, arrivalDate);
-  stored.records[0].lookupValues.arrivalDate = '2026-11-17';
-  assert.throws(()=>readArchive(stored),/年份/);
+  const arrivalDayOffset = 0;
+  const stored = archive([flight({ arrivalDayOffset, lookupValues:{ arrivalDayOffset } })]);
+  assert.equal(readArchive(stored)[0].lookupValues.arrivalDayOffset, arrivalDayOffset);
+  stored.records[0].lookupValues.arrivalDayOffset = '0';
+  assert.throws(()=>readArchive(stored),/自动补全/);
   assert.throws(()=>flight({boardingCodeSource:'unexpected'}),/来源/);
 });
 

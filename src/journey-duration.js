@@ -1,4 +1,5 @@
 import { calendarDate, journeyDate } from './journey-date.js';
+import { flightCalendarDate } from './flight-days.js';
 
 const DAY = 86_400_000;
 const MINUTE = 60_000;
@@ -56,9 +57,9 @@ const durationMinutes = (departure, arrival) => arrival > departure ? Math.round
 export function flightTiming(record) {
   const { departureZone, arrivalZone } = record;
   const plannedDeparture = localInstant(record.departureDate, record.departureTime, departureZone);
-  const plannedArrival = localInstant(record.arrivalDate, record.arrivalTime, arrivalZone);
-  const actualDeparture = localInstant(record.actualDepartureDate, record.actualDepartureTime, departureZone);
-  const actualArrival = localInstant(record.actualArrivalDate, record.actualArrivalTime, arrivalZone);
+  const plannedArrival = localInstant(flightCalendarDate(record, 'arrivalDayOffset'), record.arrivalTime, arrivalZone);
+  const actualDeparture = localInstant(flightCalendarDate(record, 'actualDepartureDayOffset'), record.actualDepartureTime, departureZone);
+  const actualArrival = localInstant(flightCalendarDate(record, 'actualArrivalDayOffset'), record.actualArrivalTime, arrivalZone);
   return {
     plannedDeparture, plannedArrival, actualDeparture, actualArrival,
     plannedMinutes: durationMinutes(plannedDeparture, plannedArrival),

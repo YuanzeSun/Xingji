@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {flightCalendarDate} from '../src/flight-days.js';
 import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
 import {journeyDate,calendarDate,dateFromMonthDay,dateLabel} from '../src/journey-date.js';
@@ -23,13 +24,17 @@ test('the barcode day survives without a guessed year and is decoded only after 
   const flight=createRecord({type:'flight',template:'air-boarding-pass',service:'CA1234',departureDate:date});assert.throws(()=>flightQuery(flight));
 });
 
-test('all planned and actual dates and cached railway stop dates remain ordinal in archive round trips',()=>{
-  const record=createRecord({type:'flight',template:'air-boarding-pass',departureDate:'2024-12-31',arrivalDate:'2025-01-01',actualDepartureDate:'2025-01-01',actualArrivalDate:'2025-01-02'});
+test('flight offsets and railway ordinal dates retain their format in archive round trips',()=>{
+  const record=createRecord({type:'flight',template:'air-boarding-pass',departureDate:'2024-12-31',arrivalDayOffset:1,actualDepartureDayOffset:1,actualArrivalDayOffset:2});
   const saved=JSON.parse(JSON.stringify(archive([record]))).records[0];
-  assert.deepEqual(saved.departureDate,{year:2024,dayOfYear:366});assert.deepEqual(saved.arrivalDate,{year:2025,dayOfYear:1});
-  assert.deepEqual(saved.actualDepartureDate,{year:2025,dayOfYear:1});assert.deepEqual(saved.actualArrivalDate,{year:2025,dayOfYear:2});
+  assert.deepEqual(saved.departureDate,{year:2024,dayOfYear:366});
+  assert.deepEqual([saved.arrivalDayOffset,saved.actualDepartureDayOffset,saved.actualArrivalDayOffset],[1,1,2]);
+  assert.equal(flightCalendarDate(saved,'actualArrivalDayOffset'),'2025-01-02');
+  const leap = { ...saved, departureDate: '2028-02-28' };
+  assert.equal(flightCalendarDate(leap,'arrivalDayOffset'),'2028-02-29');
+  for (const key of ['arrivalDate','actualDepartureDate','actualArrivalDate']) assert.equal(Object.hasOwn(saved,key),false);
   const restored = readArchive(archive([record]))[0];
-  for(const key of ['departureDate','arrivalDate','actualDepartureDate','actualArrivalDate'])assert.deepEqual(restored[key],record[key]);
+  for(const key of ['departureDate','arrivalDayOffset','actualDepartureDayOffset','actualArrivalDayOffset'])assert.deepEqual(restored[key],record[key]);
   const imported = createRecord({ type:'flight', template:'air-boarding-pass', departureDate: record.departureDate, sources:[{ kind:'flight-lookup' }] });
   assert.equal(imported.fieldSources.departureDateYear, 'variflight');
   const [storedWithoutYearSource] = readArchive(archive([{ ...imported, fieldSources: { departureDate: 'manual' } }]));

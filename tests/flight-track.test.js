@@ -12,8 +12,8 @@ import { AIRPORT_POINTS } from '../src/data/map-reference.js';
 const flight = createRecord({
   id: 'test-flight', type: 'flight', template: 'air-boarding-pass', service: 'JL62',
   origin: 'NRT', destination: 'LAX', departureDate: '2026-11-23', passenger: 'TEST/PASSENGER', identity: 'P000001', seat: '12A', seatClass: 'Y',
-  departureTime: '18:00', arrivalDate: '2026-11-23', arrivalTime: '11:00',
-  actualDepartureDate: '2026-11-23', actualDepartureTime: '18:10', actualArrivalDate: '2026-11-23', actualArrivalTime: '11:20',
+  departureTime: '18:00', arrivalDayOffset: 0, arrivalTime: '11:00',
+  actualDepartureDayOffset: 0, actualDepartureTime: '18:10', actualArrivalDayOffset: 0, actualArrivalTime: '11:20',
   flightDistance: '8800', airline: '日本航空', aircraft: '787-9', aircraftRegistration: 'JA123A',
   departureTerminal: 'T1', arrivalTerminal: 'TBIT', gate: '31', boardingTime: '17:20',
   flightStop: { fnum: 'JL62', date: '2026-11-23', dep: 'NRT', arr: 'LAX', airport: 'ANC' }

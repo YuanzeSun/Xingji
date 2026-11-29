@@ -27,11 +27,8 @@ test('flight time review preserves the editor and only saves after confirmation'
       origin: 'PEK', destination: 'SHA', service: 'CA1234', passenger: 'TEST/USER', seat: '12A', seatClass: 'Y',
       departureTime: '10:00', arrivalTime: '11:00', actualDepartureTime: '10:00', actualArrivalTime: '12:00'
     })) fill(field, value);
-    for (const field of ['departureDate', 'arrivalDate', 'actualDepartureDate', 'actualArrivalDate']) {
-      fill(field + 'Year', '2026');
-      fill(field + 'Month', '11');
-      fill(field + 'Day', '18');
-    }
+    fill('departureDate', '2026-11-18');
+    for (const field of ['arrivalDayOffset', 'actualDepartureDayOffset', 'actualArrivalDayOffset']) fill(field, '0');
 
     const originalForm = form();
     submit();

@@ -1,4 +1,4 @@
-export const JOURNEY_DATE_FIELDS=['departureDate','arrivalDate','actualDepartureDate','actualArrivalDate'];
+export const JOURNEY_DATE_FIELDS=['departureDate','arrivalDate'];
 const yearValid=year=>Number.isInteger(year)&&year>=1800&&year<=2200;
 const leapYear=year=>year%4===0&&(year%100!==0||year%400===0);
 export const daysInYear=year=>leapYear(year)?366:365;

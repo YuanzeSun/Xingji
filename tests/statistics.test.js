@@ -94,15 +94,15 @@ test('rail and flight mileage count recorded values within the date range indepe
 
 test('rail and flight travel times are totaled independently across dates, time zones and clock changes', () => {
   const overnight = rail({ departureTime: '23:30', arrivalDate: '2024-03-01', arrivalTime: '01:10' });
-  const actual = flight({ origin: 'JFK', destination: 'LHR', departureTime: '20:00', arrivalDate: '2024-03-02', arrivalTime: '09:00',
-    actualDepartureDate: '2024-03-01', actualDepartureTime: '19:00', actualArrivalDate: '2024-03-02', actualArrivalTime: '07:15' });
-  const planned = flight({ origin: 'HND', destination: 'PEK', departureDate: '2024-04-15', departureTime: '10:00', arrivalDate: '2024-04-15', arrivalTime: '13:00',
-    actualDepartureDate: '2024-04-15', actualDepartureTime: '11:00' });
-  const dateLine = flight({ origin: 'NRT', destination: 'LAX', departureDate: '2024-06-08', departureTime: '17:00', arrivalDate: '2024-06-08', arrivalTime: '10:00' });
-  const clockChange = flight({ origin: 'JFK', destination: 'BOS', departureDate: '2024-03-10', departureTime: '01:30', arrivalDate: '2024-03-10', arrivalTime: '03:30' });
+  const actual = flight({ origin: 'JFK', destination: 'LHR', departureTime: '20:00', arrivalDayOffset: 1, arrivalTime: '09:00',
+    actualDepartureDayOffset: 0, actualDepartureTime: '19:00', actualArrivalDayOffset: 1, actualArrivalTime: '07:15' });
+  const planned = flight({ origin: 'HND', destination: 'PEK', departureDate: '2024-04-15', departureTime: '10:00', arrivalDayOffset: 0, arrivalTime: '13:00',
+    actualDepartureDayOffset: 0, actualDepartureTime: '11:00' });
+  const dateLine = flight({ origin: 'NRT', destination: 'LAX', departureDate: '2024-06-08', departureTime: '17:00', arrivalDayOffset: 0, arrivalTime: '10:00' });
+  const clockChange = flight({ origin: 'JFK', destination: 'BOS', departureDate: '2024-03-10', departureTime: '01:30', arrivalDayOffset: 0, arrivalTime: '03:30' });
   const rows = [overnight, actual, planned, dateLine, clockChange,
     createRecord({ ...clockChange, departureTime: '02:30' }),
-    createRecord({ ...clockChange, departureDate: '2024-11-03', arrivalDate: '2024-11-03' }),
+    createRecord({ ...clockChange, departureDate: '2024-11-03' }),
     createRecord({ ...overnight, arrivalDate: '', arrivalTime: '01:10' }),
     createRecord({ ...overnight, arrivalDate: '2024-02-29' }),
     createRecord({ ...overnight, template: 'rail-refund-receipt' }),
@@ -234,8 +234,8 @@ test('railway footprints count each named line once per ridden section within th
 
 test('a flight time comparison shares one axis across an overnight trip and two airport time zones', () => {
   const record = flight({
-    departureDate: '2026-11-26', departureTime: '23:45', arrivalDate: '2026-11-27', arrivalTime: '04:10',
-    actualDepartureDate: '2026-11-27', actualDepartureTime: '00:20', actualArrivalDate: '2026-11-27', actualArrivalTime: '04:22'
+    departureDate: '2026-11-26', departureTime: '23:45', arrivalDayOffset: 1, arrivalTime: '04:10',
+    actualDepartureDayOffset: 1, actualDepartureTime: '00:20', actualArrivalDayOffset: 1, actualArrivalTime: '04:22'
   });
   const dom = new JSDOM(flightTimeComparison(record));
   try {
@@ -248,13 +248,13 @@ test('a flight time comparison shares one axis across an overnight trip and two 
     assert.deepEqual([...document.querySelectorAll('dd')].map(element => element.textContent),
       ['晚 35 分钟', '晚 12 分钟', '少用 23 分钟']);
     assert.equal(document.querySelector('.actual time').dateTime, '2026-11-27T00:20');
-    const overnight = { ...record, departureDate: '2026-11-27', departureTime: '00:05', boardingTime: '23:35' };
+    const overnight = { ...record, departureDate: '2026-11-27', departureTime: '00:05', arrivalDayOffset: 0, actualDepartureDayOffset: 0, actualArrivalDayOffset: 0, boardingTime: '23:35' };
     document.body.innerHTML = flightTimeComparison(overnight);
     assert.equal(document.querySelector('.planned .flight-timing-boarding'), null);
     assert.equal(document.querySelector('.actual .flight-timing-boarding').dateTime, '2026-11-26T23:35');
     assert.equal(document.querySelector('.actual .flight-timing-axis').style.getPropertyValue('--boarding'), '0.000%');
     assert.ok(parseFloat(document.querySelector('.planned .flight-timing-axis').style.getPropertyValue('--from')) > 0);
-    assert.equal(flightTimeComparison({ ...record, actualArrivalDate: '' }), '');
+    assert.equal(flightTimeComparison({ ...record, actualArrivalDayOffset: '' }), '');
   } finally { dom.window.close(); }
 });
 
@@ -267,17 +267,17 @@ test('arrival delay smoothing bridges a single empty minute and leaves long gaps
 
 test('the arrival delay chart preserves exact counts across midnight and clock changes', () => {
   const trip = (actualArrivalTime, extra) => flight({
-    arrivalDate: '2024-03-01', arrivalTime: '12:00', actualArrivalDate: '2024-03-01', actualArrivalTime, ...extra
+    arrivalDayOffset: 0, arrivalTime: '12:00', actualArrivalDayOffset: 0, actualArrivalTime, ...extra
   });
   const rows = ['11:59', '12:00', '12:01', '12:14', '12:15', '12:29', '12:30', '12:59', '13:00'].map(time => trip(time));
   rows.push(
-    trip('00:05', { arrivalTime: '23:50', actualArrivalDate: '2024-03-02' }),
+    trip('00:05', { arrivalTime: '23:50', actualArrivalDayOffset: 1 }),
     trip('03:05', { origin: 'SFO', destination: 'JFK', departureDate: '2024-03-10',
-      arrivalDate: '2024-03-10', arrivalTime: '01:55', actualArrivalDate: '2024-03-10' }),
+      arrivalDayOffset: 0, arrivalTime: '01:55', actualArrivalDayOffset: 0 }),
     trip('02:00', { origin: 'SFO', destination: 'JFK', departureDate: '2024-11-03',
-      arrivalDate: '2024-11-03', arrivalTime: '01:30', actualArrivalDate: '2024-11-03' }),
-    trip('12:45', { actualArrivalDate: '' }),
-    trip('12:45', { arrivalDate: '' }),
+      arrivalDayOffset: 0, arrivalTime: '01:30', actualArrivalDayOffset: 0 }),
+    trip('12:45', { actualArrivalDayOffset: '' }),
+    trip('12:45', { arrivalDayOffset: '' }),
     trip('12:45', { destination: '未识别机场' }),
     trip('15:00', { deleted: true })
   );

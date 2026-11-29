@@ -1,4 +1,5 @@
 import {calendarDate} from '../src/journey-date.js';
+import {flightCalendarDate} from '../src/flight-days.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
@@ -51,8 +52,11 @@ test('provider mapping is verified by number, date and specific airports and use
 test('offset-bearing timestamps convert to airport-local dates, including international date changes and midnight', () => {
   const candidates = flightCandidates(payload([row({ FlightDepcode: 'SFO', FlightArrcode: 'HND', FlightDeptimePlanDate: '2026-07-19T00:00:00Z', FlightArrtimePlanDate: '2026-07-19T07:00:00Z' })]), input);
   assert.equal(candidates.length, 1); assert.equal(candidates[0].departureTime, '17:00'); assert.equal(calendarDate(candidates[0].departureDate), '2026-07-18');
-  assert.equal(candidates[0].arrivalTime, '16:00'); assert.equal(calendarDate(candidates[0].arrivalDate), '2026-07-19');
+  assert.equal(candidates[0].arrivalTime, '16:00'); assert.equal(flightCalendarDate(candidates[0], 'arrivalDayOffset'), '2026-07-19');
   assert.equal(flightCandidates(payload([row({ FlightDeptimePlanDate: '2026-07-18 00:00:00' })]), input)[0].departureTime, '00:00');
+  const [outOfRange] = flightCandidates(payload([row({ FlightArrtimePlanDate: '2026-07-17 23:30:00' })]), input);
+  assert.equal(outOfRange.arrivalDayOffset, '');
+  assert.equal(outOfRange.arrivalTime, '');
 });
 
 test('stopovers stay tied to the dated airport pair and are recorded only when the airport is confirmed', () => {

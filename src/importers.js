@@ -1,5 +1,5 @@
 import { createRecord, now } from './model.js';
-import { JOURNEY_DATE_FIELDS } from './journey-date.js';
+import { FLIGHT_DAY_FIELDS } from './flight-days.js';
 import { parseRailInvoicePage } from './rail-invoice.js';
 
 const flightHistoryTextFields = [
@@ -16,7 +16,8 @@ export function mapFlightResult(payload) {
   return items.map(item => createRecord({
     type: 'flight', template: 'air-boarding-pass', service: String(item.flightNumber || ''),
     ...Object.fromEntries(flightHistoryTextFields.map(field => [field, String(item[field] || '')])),
-    ...Object.fromEntries(JOURNEY_DATE_FIELDS.map(field => [field, item[field] || ''])),
+    departureDate: item.departureDate || '',
+    ...Object.fromEntries(FLIGHT_DAY_FIELDS.map(field => [field, item[field] ?? ''])),
     sources: [{ kind: 'flight-lookup', label: '飞常准历史行程', at: now() }]
   }));
 }

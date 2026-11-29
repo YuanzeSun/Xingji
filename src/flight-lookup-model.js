@@ -7,7 +7,8 @@ import { flightNumberKey } from './flight-number.js';
 import { flightLookupService } from './record-kind.js';
 import { normalizeFlightStop } from './flight-stop.js';
 import { ticketFieldLocked } from './barcode-fields.js';
-import { OPTIONAL_FLIGHT_TIMES } from './flight-times.js';
+import { OPTIONAL_FLIGHT_TIMES, flightDayOffset, isFlightDayOffset } from './flight-days.js';
+import { hasFieldValue } from './field-sources.js';
 import { BOARDING_CHANGE_FIELDS, isScannedBoardingDetail } from './boarding-metadata.js';
 
 const clean = value => typeof value === 'string' && !/^(?:-+|null|undefined|n\/?a)$/i.test(value.trim()) ? value.trim().slice(0, 1000) : '';
@@ -20,6 +21,11 @@ function airportTime(value, zone) {
   if (!zone || !Number.isFinite(instant.getTime())) return null;
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(instant).map(part => [part.type, part.value]));
   return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
+}
+
+function optionalFlightTime(departure, event, dayField) {
+  const day = event ? flightDayOffset(departure.date, event.date) : '';
+  return isFlightDayOffset(day) ? { [dayField]: day, [OPTIONAL_FLIGHT_TIMES[dayField]]: event.time } : {};
 }
 
 function scheduleRow(row, fnum) {
@@ -80,8 +86,9 @@ export function flightCandidates(result, input) {
     const distance = typeof row.distance === 'number' || typeof row.distance === 'string' ? String(row.distance).trim() : '';
     const record = { type: 'flight', template: 'air-boarding-pass', service: query.fnum, departureDate: departure.date, departureTime: departure.time,
       origin: dep, originCode: dep, destination: arr, destinationCode: arr,
-      arrivalDate: arrival?.date || '', arrivalTime: arrival?.time || '',
-      actualDepartureDate: actualDeparture?.date || '', actualDepartureTime: actualDeparture?.time || '', actualArrivalDate: actualArrival?.date || '', actualArrivalTime: actualArrival?.time || '',
+      ...optionalFlightTime(departure, arrival, 'arrivalDayOffset'),
+      ...optionalFlightTime(departure, actualDeparture, 'actualDepartureDayOffset'),
+      ...optionalFlightTime(departure, actualArrival, 'actualArrivalDayOffset'),
       flightDistance: /^(?:0|[1-9]\d{0,5})(?:\.\d{1,3})?$/.test(distance) && Number(distance) > 0 && Number(distance) <= 100000 ? distance : '',
       departureTerminal: clean(row.FlightDepTerminal) || clean(row.FlightHTerminal),
       arrivalTerminal: clean(row.FlightArrTerminal) || clean(row.FlightTerminal), gate: clean(row.BoardGate),
@@ -141,11 +148,11 @@ export function rotationRegistration(result, query) {
 const scheduleFields = ['departureTime', 'flightDistance', 'aircraft', 'gate', 'boardingTime'];
 const airportTerminals = [['origin', 'departureTerminal'], ['destination', 'arrivalTerminal']];
 const timePairs = Object.entries(OPTIONAL_FLIGHT_TIMES);
-const canFill = (record, field) => !record[field] && !record.lockedFields?.includes(field) && !ticketFieldLocked(record, field);
+const canFill = (record, field) => !hasFieldValue(record[field]) && !record.lockedFields?.includes(field) && !ticketFieldLocked(record, field);
 const canFillFlightStop = record => canFill(record, 'flightStop') && record.fieldSources?.flightStop !== 'manual';
 const canCompletePair = (record, [first, second]) =>
-  (canFill(record, first) && (record[second] || canFill(record, second))) ||
-  (canFill(record, second) && record[first]);
+  (canFill(record, first) && (hasFieldValue(record[second]) || canFill(record, second))) ||
+  (canFill(record, second) && hasFieldValue(record[first]));
 
 export function flightLookupNeeds(record) {
   let airports = false, terminals = false;
@@ -185,7 +192,7 @@ export function scannedBoardingChanges(record, candidate) {
 export function flightCompletion(record, candidate) {
   if (!sameFlight(record, candidate)) return {};
   const changes = {};
-  const fill = (field, value) => { if (canFill(record, field) && value) changes[field] = value; };
+  const fill = (field, value) => { if (canFill(record, field) && hasFieldValue(value)) changes[field] = value; };
   for (const [side, terminal] of airportTerminals) {
     const code = side + 'Code', existing = flightAirportCode(record, side), found = flightAirportCode(candidate, side);
     if (existing === undefined || !found || (existing && existing !== found)) return {};
@@ -194,11 +201,11 @@ export function flightCompletion(record, candidate) {
   }
   for (const field of [...scheduleFields, 'aircraftRegistration']) fill(field, candidate[field]);
   for (const pair of timePairs) {
-    const [date, time] = pair;
-    if (!candidate[date] || !candidate[time]) continue;
-    if ((record[date] && !sameDate(record[date], candidate[date])) || (record[time] && record[time] !== candidate[time])) continue;
+    const [day, time] = pair;
+    if (!isFlightDayOffset(candidate[day]) || !candidate[time]) continue;
+    if ((isFlightDayOffset(record[day]) && record[day] !== candidate[day]) || (record[time] && record[time] !== candidate[time])) continue;
     if (!canCompletePair(record, pair)) continue;
-    fill(date, candidate[date]);
+    fill(day, candidate[day]);
     fill(time, candidate[time]);
   }
   if (canFillFlightStop(record)) {

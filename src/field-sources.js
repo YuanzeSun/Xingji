@@ -2,7 +2,6 @@ import {escape as e} from './html.js';
 import {calendarDate,JOURNEY_DATE_FIELDS,journeyDate} from './journey-date.js';
 import {hasRailQRCode} from './ticket-code.js';
 import {RAIL_TIMETABLE_REFERENCES} from './rail-journey.js';
-import { FLIGHT_DATE_DEFAULT_ATTR } from './flight-times.js';
 export const sourceFieldValue=(record,key)=>key.endsWith('DateYear') ? journeyDate(record[key.slice(0,-4)])?.year : record[key];
 export const railBarcodeFieldLocked=(record,key)=>hasRailQRCode(record) &&
   key!=='ticketCode' && record.fieldSources?.[key]==='barcode' && !!record.lockedFields?.includes(key);
@@ -45,7 +44,7 @@ export function normalizeRailFieldDates(record, dates) {
 const knownSource = kind => typeof kind === 'string' && Object.hasOwn(FIELD_SOURCES, kind);
 export function isSourceField(key, fields) {
   return !metadata.has(key) &&
-    (fields.includes(key) || (key.endsWith('DateYear') && JOURNEY_DATE_FIELDS.includes(key.slice(0, -4))));
+    (fields.includes(key) || (key.endsWith('DateYear') && JOURNEY_DATE_FIELDS.includes(key.slice(0, -4)) && fields.includes(key.slice(0, -4))));
 }
 export function isFieldSourceEntry(key, kind, fields) {
   return knownSource(kind) && isSourceField(key, fields);
@@ -98,8 +97,7 @@ export function fieldSourceBadge(key,record) {
 export function refreshFieldSources(root,record) {
   for(const badge of root.querySelectorAll('[data-field-source]')){
     const key=badge.dataset.fieldSource;if(key.startsWith('bcbp:'))continue;
-    const defaultYear = key.endsWith('DateYear') && badge.closest('label')?.querySelector(`[${FLIGHT_DATE_DEFAULT_ATTR}]`)?.value;
-    const label=defaultYear ? FIELD_SOURCES.default : fieldSourceLabel(record,key);
-    badge.textContent=label;badge.title='信息来源：'+label;badge.dataset.sourceKind=defaultYear ? 'default' : fieldSourceKind(record,key);
+    const label=fieldSourceLabel(record,key);
+    badge.textContent=label;badge.title='信息来源：'+label;badge.dataset.sourceKind=fieldSourceKind(record,key);
   }
 }

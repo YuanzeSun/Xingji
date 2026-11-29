@@ -30,9 +30,9 @@ test('the editor fills a flight through the provider, preserves private input an
     fill('type', 'flight'); assert.ok(document.querySelector('.flight-lookup'));
     assert.match(document.querySelector('.flight-lookup-note').textContent, /可能有误.*航旅纵横/);
     fill('service', 'CA181'); fill('departureDate', '2026-07-31'); fill('passenger', 'LI/MING'); fill('identity', 'P000001'); fill('seat', '24K'); fill('seatClass', 'Y'); fill('price', '580'); fill('pnr', 'ABC123'); fill('aircraftRegistration', 'B-0001');
-    const flightDates = ['arrivalDate', 'actualDepartureDate', 'actualArrivalDate'];
-    const dateParts = key => ['', 'Month', 'Day'].map(part => document.querySelector(`[name="${key + part}"]`).value);
-    for (const key of flightDates) assert.deepEqual(dateParts(key), ['', '07', '']);
+    const flightDates = ['arrivalDayOffset', 'actualDepartureDayOffset', 'actualArrivalDayOffset'];
+    const dateOffset = key => document.querySelector(`[name="${key}"]`).value;
+    for (const key of flightDates) assert.equal(dateOffset(key), '');
     fill('actualDepartureTime', '00:15');
     assert.equal(providerCalls.length, 0);
     document.querySelector('[data-flight-lookup]').click(); await wait(() => document.querySelector('[data-flight-status]').textContent.includes('已带入飞行航迹'));
@@ -43,7 +43,7 @@ test('the editor fills a flight through the provider, preserves private input an
     await wait(() => apis().includes('getFlightTrackLine'));
     assert.equal(apis(), '本次调用接口：航班动态（getFlightStatus）、飞行航迹（getFlightTrackLine）');
     assert.equal(document.querySelector('[name=originCode]').value, 'PEK'); assert.equal(document.querySelector('[name=destinationCode]').value, 'HND');
-    for (const key of flightDates) assert.deepEqual(dateParts(key), ['2026-08-01', '08', '01']);
+    for (const key of flightDates) assert.equal(dateOffset(key), '1');
     assert.equal(document.querySelector('[name=departureTime]').value, '23:45'); assert.equal(document.querySelector('[name=arrivalTime]').value, '03:50');
     assert.equal(document.querySelector('[name=boardingTime]').value, '23:05');
     assert.equal(document.querySelector('[name=departureTerminal]').value, 'T3');
@@ -51,7 +51,7 @@ test('the editor fills a flight through the provider, preserves private input an
     assert.equal(document.querySelector('[name=flightStopAirport]').value, '关西国际机场');
     assert.equal(document.querySelector('[data-flight-stop-source]').textContent, '飞常准');
     assert.equal(document.querySelector('[name=actualDepartureTime]').value,'00:15');assert.equal(document.querySelector('[name=actualArrivalTime]').value,'04:15');assert.equal(document.querySelector('[name=flightDistance]').value,'2100');
-    assert.match(document.querySelector('[name=departureTime]').closest('.field').textContent,/计划起飞时间/);assert.equal(document.querySelector('[name=actualDepartureTime]').required,false);assert.equal(document.querySelector('[name=actualDepartureDateYear]').type,'number');
+    assert.match(document.querySelector('[name=departureTime]').closest('.field').textContent,/计划起飞时间/);assert.equal(document.querySelector('[name=actualDepartureTime]').required,false);assert.equal(document.querySelector('[name=actualDepartureDayOffset]').tagName,'SELECT');
     for (const [key, side] of [['departureTime','出发地'],['boardingTime','出发地'],['arrivalTime','到达地'],
       ['actualDepartureTime','出发地'],['actualArrivalTime','到达地']]) {
       const input = document.querySelector(`[name="${key}"]`);
@@ -76,7 +76,10 @@ test('the editor fills a flight through the provider, preserves private input an
     assert.equal(saved.departureZone,'Asia/Shanghai');assert.equal(saved.arrivalZone,'Asia/Tokyo');
     assert.equal(saved.departureTime, '23:45'); assert.equal(saved.arrivalTime, '03:50'); assert.equal(saved.seat, '24K'); assert.equal(saved.pnr, 'ABC123');
     assert.equal(saved.actualDepartureTime,'00:15');assert.equal(saved.actualArrivalTime,'04:15');assert.equal(saved.flightDistance,'2100');assert.equal(saved.fieldSources.actualDepartureTime,'manual');
-    for (const key of flightDates) assert.equal(saved.fieldSources[key], 'variflight');
+    for (const key of flightDates) {
+      assert.equal(saved[key], 1);
+      assert.equal(saved.fieldSources[key], 'variflight');
+    }
     assert.equal(saved.fieldSources.departureTime,'variflight');assert.equal(saved.fieldSources.passenger,'manual');
     assert.equal(saved.fieldSources.boardingTime,'variflight');
     assert.equal(saved.flightStop.airport, 'KIX');

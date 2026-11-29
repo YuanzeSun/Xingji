@@ -1,4 +1,5 @@
 import {calendarDate} from '../src/journey-date.js';
+import {flightCalendarDate} from '../src/flight-days.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {demoRecords} from '../src/demo.js';
@@ -17,7 +18,7 @@ test('recent sample journeys follow the date across month and year boundaries wh
     const rows=demoRecords(today),recent=rows.filter(record=>Date.parse(today)-Date.parse(calendarDate(record.departureDate))>0 && Date.parse(today)-Date.parse(calendarDate(record.departureDate))<=3*86400000);
     assert.equal(rows.length,12);assert.equal(recent.length,5);assert.equal(recent.filter(record=>record.type==='rail').length,2);assert.equal(recent.filter(record=>record.type==='flight').length,3);
     assert.equal(calendarDate(rows.find(record=>record.template==='rail-blue').departureDate),'2018-10-01');assert.equal(calendarDate(rows.find(record=>record.template==='rail-red-classic').departureDate),'2014-07-12');assert.equal(calendarDate(rows.find(record=>record.template==='rail-red').departureDate),'2017-09-10');
-    for(const record of rows){assert.doesNotThrow(()=>validateTicketForm(record));assert.ok(calendarDate(record.departureDate)<=calendarDate(record.arrivalDate));for(const key of ['passenger','identity','origin','destination','departureTime','arrivalTime','price','gate','ticketNumber','departureZone','arrivalZone'])assert.ok(record[key],record.id+' '+key);assert.equal(Object.hasOwn(record, 'orderNumber'),record.type==='rail');}
+    for(const record of rows){assert.doesNotThrow(()=>validateTicketForm(record));assert.ok(calendarDate(record.departureDate)<=(record.type==='flight' ? flightCalendarDate(record, 'arrivalDayOffset') : calendarDate(record.arrivalDate)));for(const key of ['passenger','identity','origin','destination','departureTime','arrivalTime','price','gate','ticketNumber','departureZone','arrivalZone'])assert.ok(record[key],record.id+' '+key);assert.equal(Object.hasOwn(record, 'orderNumber'),record.type==='rail');}
     const statistics=journeyStatistics(rows,{dateTo:today},today);
     assert.equal(statistics.flight,6);assert.equal(statistics.rail,6);
     assert.equal(statistics.fares.flight.cents, 612000);
@@ -55,7 +56,8 @@ test('demo flights have independent boarding codes and cover the aircraft groupi
   const baggage = boardingBaggageIndex(rows);
   for(const record of rows){
     const code=readBoardingCode(record.boardingCode);assert.equal(record.boardingCodeSource,'generated');assert.equal(code.service,record.service);assert.equal(code.originCode,record.originCode);assert.equal(code.destinationCode,record.destinationCode);assert.equal(code.seat,record.seat);assert.equal(code.cabin,record.seatClass);assert.equal(code.pnr,record.pnr);assert.equal(atob(record.boardingCode.rawBytes)[22],' ');
-    for(const key of ['aircraft','aircraftRegistration','departureTerminal','arrivalTerminal','boardingTime','pnr','flightDistance','actualDepartureDate','actualDepartureTime','actualArrivalDate','actualArrivalTime','frequentFlyerCarrier','frequentFlyerNumber'])assert.ok(record[key],record.service+' '+key);
+    for(const key of ['aircraft','aircraftRegistration','departureTerminal','arrivalTerminal','boardingTime','pnr','flightDistance','actualDepartureTime','actualArrivalTime','frequentFlyerCarrier','frequentFlyerNumber'])assert.ok(record[key],record.service+' '+key);
+    assert.deepEqual([record.arrivalDayOffset, record.actualDepartureDayOffset, record.actualArrivalDayOffset], [0, 0, 0]);
   }
   assert.deepEqual(rows.filter(record => baggage.get(record.id)?.sticker).map(record => record.service), ['CA181', 'MU9901']);
   const first = rows.find(record => record.service === 'CA181'), onward = rows.find(record => record.service === 'NH108');

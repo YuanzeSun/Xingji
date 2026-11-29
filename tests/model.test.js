@@ -1,5 +1,5 @@
 import { parseScanText } from '../src/scan-engine.js';
-import {calendarDate} from '../src/journey-date.js';
+import {flightCalendarDate} from '../src/flight-days.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRecord, archive, readArchive, mergeThreeWay, mergeBackupRecords, validDate, partition } from '../src/model.js';
@@ -10,8 +10,8 @@ const sample = (values = {}) => createRecord({ id: 'test-1', origin: '北京南'
 test('dates preserve partial history, leap days and local calendar dates', () => {
   for (const date of ['', '2014', '2014-02', '2024-02-29', '2026-11-15']) assert.equal(validDate(date), true);
   for (const date of ['2025-02-29', '2026-13-01', '2026-04-31', '11/15/2026', '2026-00']) assert.equal(validDate(date), false);
-  const flight = sample({ type: 'flight', template: 'air-boarding-pass', departureDate: '2026-11-15', arrivalDate: '2026-11-14', departureZone: 'Asia/Tokyo', arrivalZone: 'America/Los_Angeles' });
-  assert.equal(calendarDate(readArchive(archive([flight]))[0].arrivalDate), '2026-11-14');
+  const flight = sample({ type: 'flight', template: 'air-boarding-pass', departureDate: '2026-11-15', arrivalDayOffset: 0, departureZone: 'Asia/Tokyo', arrivalZone: 'America/Los_Angeles' });
+  assert.equal(flightCalendarDate(readArchive(archive([flight]))[0], 'arrivalDayOffset'), '2026-11-15');
 });
 test('backup roundtrip preserves template, manual locks and unicode', () => {
   const r = sample({ template: 'rail-red', issuer: '北京南站\n第二行', lockedFields: ['seat'], seat: '017号下铺' });
@@ -48,7 +48,7 @@ test('explicit JSON restore reimports live copies with new IDs and ignores delet
 test('restoring a deleted flight matches the flight number and scheduled date after edits', () => {
   const flight = sample({ id: 'flight-original', type: 'flight', template: 'air-boarding-pass', service: 'CA0181' });
   const marker = createRecord({ ...flight, deleted: true });
-  const restored = createRecord({ ...flight, id: 'flight-restored', service: 'CA181', seat: '15A', actualDepartureDate: '2026-11-16' });
+  const restored = createRecord({ ...flight, id: 'flight-restored', service: 'CA181', seat: '15A', actualDepartureDayOffset: 1 });
   assert.deepEqual(mergeBackupRecords([marker, restored], [flight]), [marker, restored]);
   const tomorrow = createRecord({ ...flight, departureDate: '2026-11-16' });
   assert.equal(mergeBackupRecords([marker, restored], [tomorrow]).length, 3);

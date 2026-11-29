@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {calendarDate,dateLabel} from '../src/journey-date.js';
+import {FLIGHT_DAY_FIELDS} from '../src/flight-days.js';
 import {deduplicateRecords,mergeThreeWay,validateRecord,FIELDS,SCHEMA_VERSION,TEMPLATES} from '../src/model.js';
 import {readBCBP} from '../src/bcbp-reader.js';
 import {railLineFixtures} from './helpers/rail-line-fixtures.js';
@@ -11,9 +12,11 @@ const fields=JSON.parse(await readFile(new URL('../specs/archive-format/fields.j
 test('shared rail line fixtures track the verified browser geometry matcher',async()=>{
   assert.deepEqual(JSON.parse(await readFile(new URL('../specs/fixtures/rail-line-names.json',import.meta.url),'utf8')),railLineFixtures);
 });
-const flutterFlightFields = ['airline', 'boardingCodeOperatingFlight'];
-test('shared Flutter archive fields track the browser protocol',()=>{
-  assert.deepEqual(fields.fields.filter(field => !flutterFlightFields.includes(field)), FIELDS);assert.equal(fields.schemaVersion,SCHEMA_VERSION);
+const flutterFlightFields = ['airline', 'boardingCodeOperatingFlight', 'actualDepartureDate', 'actualArrivalDate'];
+test('shared Flutter and Web archive fields match outside Web flight date offsets',()=>{
+  assert.deepEqual(fields.fields.filter(field => !flutterFlightFields.includes(field)),
+    FIELDS.filter(field => !FLIGHT_DAY_FIELDS.includes(field)));
+  assert.equal(fields.schemaVersion,SCHEMA_VERSION);
   assert.deepEqual(fields.templates,TEMPLATES);
 });
 for(const row of fixture.dates)test(`shared date fixture ${row.input}`,()=>{

@@ -3,7 +3,6 @@ import {journeyDate,calendarDate,monthDay,dateFromMonthDay} from './journey-date
 import {fieldSourceBadge,railBarcodeFieldLocked,railImportFieldLocked} from './field-sources.js';
 import {ticketRequiredMark} from './ticket-form.js';
 import { RAIL_QR_YEAR_PERIOD } from './rail-qr-codec.js';
-import { FLIGHT_DATE_DEFAULT_ATTR, OPTIONAL_FLIGHT_TIMES } from './flight-times.js';
 import { hasOriginalBoardingCode } from './boarding-metadata.js';
 
 export const barcodeDateDay=(record,key)=>key==='departureDate'&&record.type==='flight'&&hasOriginalBoardingCode(record) &&
@@ -11,48 +10,30 @@ export const barcodeDateDay=(record,key)=>key==='departureDate'&&record.type==='
 const dateFromBarcodeYear = (value, dayOfYear) => journeyDate({ year: value ? Number(value) : null, dayOfYear });
 const options=(count,current,unit)=>'<option value="">'+unit+'</option>'+Array.from({length:count},(_,i)=>`<option value="${String(i+1).padStart(2,'0')}" ${Number(current)===i+1?'selected':''}>${i+1}${unit}</option>`).join('');
 const daysInMonth = (year, month) => month ? new Date(Date.UTC(Number(year) || 2000, Number(month), 0)).getUTCDate() : 31;
-const flightTimeForDate = (record, key) => record.type === 'flight' && OPTIONAL_FLIGHT_TIMES[key];
 const monthDayControls = wrapper => wrapper.querySelectorAll('[name$="Month"], [name$="Day"]');
 function writeMonthDay(year, month, day, value) {
   month.value = value.slice(0, 2);
   if (day.tagName === 'SELECT') day.innerHTML = options(daysInMonth(year, month.value), value.slice(3), '日');
   else day.value = value.slice(3);
 }
-function refreshFlightDateDefaults(form) {
-  const departureYear = form?.elements.departureDateYear;
-  if (!departureYear) return;
-  const year = departureYear.validity.valid ? departureYear.value : '', month = form.elements.departureDateMonth.value;
-  const departure = form.elements.departureDate.value;
-  for (const wrapper of form.querySelectorAll('[data-optional-flight-date]')) {
-    const hint = wrapper.querySelector('[data-flight-departure-reference]');
-    hint.hidden = departure.length !== 10;
-    hint.textContent = hint.hidden ? '' : `（注：计划起飞日期 ${departure}）`;
-    const [monthInput, dayInput] = monthDayControls(wrapper), yearInput = wrapper.querySelector('input[type="number"]');
-    if (dayInput.value) continue;
-    if (yearInput.hasAttribute(FLIGHT_DATE_DEFAULT_ATTR)) yearInput.value = year;
-    if (monthInput.hasAttribute(FLIGHT_DATE_DEFAULT_ATTR)) monthInput.value = month;
-  }
-}
 const railQRYear = (record, key) => key === 'departureDate' && railBarcodeFieldLocked(record, key) ? journeyDate(record[key])?.year : null;
 const yearMinimum = qrYear => qrYear ? 1800 + (qrYear - 1800) % RAIL_QR_YEAR_PERIOD : 1800;
 export function ticketDateField(key,record,{label,required=false}={}) {
   const date=journeyDate(record[key]),md=monthDay(date),ordinal=barcodeDateDay(record,key),locked=!!ordinal||railBarcodeFieldLocked(record,key)||railImportFieldLocked(record,key);
   const qrYear = railQRYear(record, key);
-  const optionalFlight = flightTimeForDate(record, key);
-  const useDefault = optionalFlight && !date ? ` ${FLIGHT_DATE_DEFAULT_ATTR}` : '';
-  const control = (part, unit, description, value, count, defaultAttr = '') => {
-    const attrs = `name="${key + part}" aria-label="${e(label)}${description}"${locked ? ' disabled' : ''}${defaultAttr}`;
+  const control = (part, unit, description, value, count) => {
+    const attrs = `name="${key + part}" aria-label="${e(label)}${description}"${locked ? ' disabled' : ''}`;
     return record.type === 'flight'
       ? `<input ${attrs} type="text" inputmode="numeric" pattern="[0-9]{1,2}" maxlength="2" placeholder="${unit}" value="${e(value)}"/>`
       : `<select ${attrs}>${options(count, value, unit)}</select>`;
   };
-  return `<fieldset class="field journey-date-field" data-journey-date="${key}"${optionalFlight ? ' data-optional-flight-date' : ''}>
-    <legend>${e(label)}${ticketRequiredMark(record, key, required)}${optionalFlight ? '<small class="ticket-date-reference" data-flight-departure-reference hidden></small>' : ''}</legend>
+  return `<fieldset class="field journey-date-field" data-journey-date="${key}">
+    <legend>${e(label)}${ticketRequiredMark(record, key, required)}</legend>
     <input type="hidden" name="${key}" ${required?'required':''} value="${e(calendarDate(date))}"/>
     <div class="ticket-date-parts">
-      <label><span>年份${fieldSourceBadge(key+'Year',record)}</span><input name="${key}Year" type="number" inputmode="numeric" min="${yearMinimum(qrYear)}" max="2200" step="${qrYear ? RAIL_QR_YEAR_PERIOD : 1}" placeholder="年份" value="${date?.year??''}" aria-label="${e(label)}年份"${useDefault}/></label>
+      <label><span>年份${fieldSourceBadge(key+'Year',record)}</span><input name="${key}Year" type="number" inputmode="numeric" min="${yearMinimum(qrYear)}" max="2200" step="${qrYear ? RAIL_QR_YEAR_PERIOD : 1}" placeholder="年份" value="${date?.year??''}" aria-label="${e(label)}年份"/></label>
       <div class="month-day-part"><span>月日${fieldSourceBadge(key,record)}</span><div class="month-day-controls">
-        ${control('Month', '月', '月份', md.slice(0, 2), 12, useDefault)}
+        ${control('Month', '月', '月份', md.slice(0, 2), 12)}
         ${control('Day', '日', '日', md.slice(3), daysInMonth(date?.year, md.slice(0, 2)))}
       </div></div>
     </div>
@@ -72,19 +53,8 @@ export function readTicketDate(form,key,record,{strict=false}={}) {
       return date;
     }
     if (ordinal) return dateFromBarcodeYear(year.value, ordinal);
-    const timeKey = flightTimeForDate(record, key), hasMonthDay = month.value && day.value;
-    if (timeKey) {
-      const time = form.elements[timeKey];
-      const entered = time?.value || time?.validity.badInput || day.value || [year, month].some(part => part.value && !part.hasAttribute(FLIGHT_DATE_DEFAULT_ATTR));
-      if (!entered) return '';
-      if (strict) {
-        const fields = [];
-        if (!year.value || !hasMonthDay) fields.push(key);
-        if (!time?.value) fields.push(timeKey);
-        if (fields.length) throw Object.assign(new Error('完整填写或清空全部'), { fields });
-      }
-      if (!hasMonthDay) return '';
-    } else if (strict && !hasMonthDay && (month.value || day.value)) throw new Error('请填写完整月日');
+    const hasMonthDay = month.value && day.value;
+    if (strict && !hasMonthDay && (month.value || day.value)) throw new Error('请填写完整月日');
     return dateFromMonthDay(year.value, hasMonthDay ? `${month.value.padStart(2, '0')}-${day.value.padStart(2, '0')}` : '');
   } catch (error) {
     if (strict) throw error;
@@ -101,9 +71,6 @@ export function writeTicketDate(root,key,value) {
   const [month, day] = monthDayControls(wrapper);
   writeMonthDay(year.value, month, day, md);
   wrapper.querySelector(`[name="${key}"]`).value=calendarDate(date);
-  const optionalFlight = wrapper.hasAttribute('data-optional-flight-date');
-  if (optionalFlight) for (const part of [year, month]) part.toggleAttribute(FLIGHT_DATE_DEFAULT_ATTR, !date);
-  if (key === 'departureDate' || (optionalFlight && !date)) refreshFlightDateDefaults(wrapper.closest('form'));
 }
 export function refreshTicketDateLocks(root,record) {
   for(const wrapper of root.querySelectorAll('[data-journey-date]')){
@@ -130,7 +97,6 @@ export function refreshTicketDateLocks(root,record) {
   }
 }
 export function bindTicketDates(form,getRecord) {
-  refreshFlightDateDefaults(form);
   form.addEventListener('input',event=>{
     const wrapper=event.target.closest('[data-journey-date]');if(!wrapper)return;
     const key=wrapper.dataset.journeyDate,record=getRecord(),year=form.elements[key+'Year'],month=form.elements[key+'Month'],day=form.elements[key+'Day'],ordinal=barcodeDateDay(record,key);
@@ -149,12 +115,10 @@ export function bindTicketDates(form,getRecord) {
         if (target.value !== digits) target.value = digits;
       }
       if (target === month || target === year) {
-        target.removeAttribute(FLIGHT_DATE_DEFAULT_ATTR);
         if (day.tagName === 'SELECT') day.innerHTML = options(daysInMonth(year.value, month.value), day.value, '日');
       }
     }
     const date=readTicketDate(form,key,record);form.elements[key].value=calendarDate(date);
-    if (key === 'departureDate') refreshFlightDateDefaults(form);
   },true);
 }
 

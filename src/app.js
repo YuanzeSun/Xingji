@@ -5,7 +5,8 @@ import {takeField} from './record-merge-metadata.js';
 import {boardingJourneyMarkup} from './boarding-details.js';
 import {calendarDate,JOURNEY_DATE_FIELDS} from './journey-date.js';
 import {ticketFieldLocked,refreshTicketFieldLocks} from './barcode-fields.js';
-import {ACTUAL_FLIGHT_FIELDS, FLIGHT_DATE_DEFAULT_ATTR, flightTimeWarnings, flightTimeZoneLabel} from './flight-times.js';
+import {flightTimeWarnings, flightTimeZoneLabel} from './flight-times.js';
+import {ACTUAL_FLIGHT_FIELDS, FLIGHT_DAY_FIELDS, FLIGHT_DAY_OFFSETS, requireStoredFlightDays} from './flight-days.js';
 import {boardingGeneratorMarkup,refreshBoardingPassenger} from './boarding-code-generator.js';
 import {fieldSourceBadge,hasFieldValue,isRailPointsRecord,markFieldSources,railImportFieldLocked,refreshFieldSources} from './field-sources.js';
 import { bindIdentityInput, maskIdentity, printedIdentityHint } from './identity.js';
@@ -682,7 +683,7 @@ function archiveSyncPanel() {
 }
 function archiveMigrationPanel() {
   return `<section class="panel archive-migration-panel" aria-labelledby="archive-migration-title">
-    <div class="panel-heading"><span class="panel-icon">${icon('database')}</span><div><h2 id="archive-migration-title">数据迁移</h2><p id="archive-migration-description">预览并删除票据中的废弃字段。</p></div></div>
+    <div class="panel-heading"><span class="panel-icon">${icon('database')}</span><div><h2 id="archive-migration-title">数据迁移</h2><p id="archive-migration-description">预览字段转换并清理废弃字段。</p></div></div>
     <button class="button secondary" type="button" data-action="migrate-fields" aria-describedby="archive-migration-description" ${canMigrateFields() ? '' : 'disabled'}>迁移数据</button>
   </section>`;
 }
@@ -1046,6 +1047,7 @@ function viewRecord(id) {
   const track = dialog.querySelector('[data-flight-track]');
   if (track) flightTrackCleanup = loadFlightTrackMap(track, record);
 }
+const flightDayOptions = [['', '未选择'], ...FLIGHT_DAY_OFFSETS.map(day => [day, `+${day} 天`])];
 function field(key, r, options = {}) {
   if (key === 'seatClass') return seatClassField(r);
   if (key === 'seat' && r.type === 'rail') return seatField(r);
@@ -1153,13 +1155,14 @@ function flightNumberField(record) {
 }
 
 function flightEditorSections(record) {
-  const fields = (...keys) => keys.map(key => field(key, record)).join('');
+  const fields = (...keys) => keys.map(key => field(key, record, FLIGHT_DAY_FIELDS.includes(key)
+    ? { options: flightDayOptions, hint: '相对计划起飞日期' } : {})).join('');
   return [
     `<div data-boarding-journey>${boardingJourneyMarkup(record)}</div>`,
     editorSection('航班行程', fields('origin', 'departureTerminal', 'destination', 'arrivalTerminal', 'service') +
       `<div data-flight-number-field>${flightNumberField(record)}</div>` + flightStopField() +
       fields('departureDate') + flightLookupMarkup() + flightTrackEditorMarkup()),
-    editorSection('计划起降', fields('departureTime', 'arrivalDate', 'arrivalTime')),
+    editorSection('计划起降', fields('departureTime', 'arrivalDayOffset', 'arrivalTime')),
     editorSection('旅客与登机', fields('passenger', 'identity', 'seat', 'seatClass', 'gate', 'boardingTime')),
     `<section class="editor-extra editor-section" data-boarding-fields="baggage">
       <h3>行李</h3><p class="flight-local-time" data-baggage-later-leg hidden>行李牌随首段登机牌展示。</p><p class="flight-local-time" data-flight-shared hidden>保存后，同票号航段的行李和票价会一起更新。</p>
@@ -1335,7 +1338,7 @@ function editRecord(record, {
     }
     if(input.matches('[data-bcbp]') && !input.disabled)editor.dirty=true;
     if(input.matches('[data-refund-receipt]'))input.dispatchEvent(new window.Event('input',{bubbles:true}));
-    if(input.tagName==='SELECT'&&FIELDS.includes(input.name)&&draft[input.name]!==input.value)input.dispatchEvent(new window.Event('input',{bubbles:true}));
+    if(input.tagName==='SELECT'&&FIELDS.includes(input.name)&&String(draft[input.name] ?? '')!==input.value)input.dispatchEvent(new window.Event('input',{bubbles:true}));
   });
   codeCleanup = bindTicketCodeEditor(form, draft, ({previousRecord={...draft},automatic=false,codeStatus='',railFields,rescan,scannedFields}={}) => {
     if(automatic){
@@ -1416,7 +1419,7 @@ function editRecord(record, {
     const data = new FormData(form);
     for (const [key, value] of data) {
       if ((serviceFixed && key === 'service') || !FIELDS.includes(key) || JOURNEY_DATE_FIELDS.includes(key) || ticketFieldLocked(draft, key)) continue;
-      draft[key] = value;
+      draft[key] = FLIGHT_DAY_FIELDS.includes(key) && value !== '' ? Number(value) : value;
     }
     for(const key of JOURNEY_DATE_FIELDS)if(form.elements[key+'Year'])draft[key]=readTicketDate(form,key,draft);
     if (!flight) {
@@ -1437,7 +1440,7 @@ function editRecord(record, {
       if (dateKey) {
         if (!barcodeDateDay(previousRecord, dateKey)) markManualFields(draft, [dateKey]);
         const year = form.elements[dateKey + 'Year'];
-        markFieldSources(draft, [year.name], year.hasAttribute(FLIGHT_DATE_DEFAULT_ATTR) ? 'default' : 'manual');
+        markFieldSources(draft, [year.name], 'manual');
       }
       else if(FIELDS.includes(key))markManualFields(draft,[key,...(['origin','destination'].includes(key) ? [key+'Code'] : [])]);
       if (flight && [...BOARDING_LOYALTY_FIELDS, 'service', 'operatingFlightInput', 'marketingFlightNumber'].includes(key)) {
@@ -2035,6 +2038,7 @@ async function doSync(resolutions = {}, { retryRejected = false } = {}) {
         await store.verify();
         if (!needsMerge && await store.head() === meta.head) {
           if (await restoreLinkedD1(captured, store, cached)) return true;
+          cached.records.forEach(requireStoredFlightDays);
           result = { ...cached, conflicts: [] };
         }
       }
@@ -2052,7 +2056,9 @@ async function doSync(resolutions = {}, { retryRejected = false } = {}) {
               break;
             }
           }
-          result = await synchronize(store, captured.base, captured.records, resolutions, {
+          const base = needsMerge ? captured.base : remoteSnapshot.records;
+          const local = needsMerge ? captured.records : remoteSnapshot.records;
+          result = await synchronize(store, base, local, resolutions, {
             baseHead: meta.head, baseGeneration: meta.generation || '', baseSettings: captured.settingsBase,
             localSettings: captured.settings, remoteSnapshot
           });
@@ -2063,7 +2069,9 @@ async function doSync(resolutions = {}, { retryRejected = false } = {}) {
       }
       if (result.conflicts.length) { state.pendingConflicts = result.conflicts; state.connectionStatus = 'conflict'; return false; }
       if (epoch !== authEpoch) return false;
-      const accepted = await acknowledgeSync(captured, result); useSnapshot(accepted);
+      const refreshed = !needsMerge && result.head !== captured.meta.head && await adoptVerifiedArchive(captured, result);
+      const accepted = refreshed ? { ...refreshed, changed: true } : await acknowledgeSync(captured, result);
+      useSnapshot(accepted);
       needsRetry = !!accepted.retry; state.connectionStatus = accepted.retry ? 'checking' : navigator.onLine ? 'online' : 'offline'; state.pendingConflicts = []; state.resetRequest = null; state.d1Replacement = null; syncFailures = 0; if (accepted.changed) announce();
       return !accepted.retry;
     } catch (error) {
@@ -2192,7 +2200,7 @@ async function showFieldMigration() {
           announce();
         }
         closeModal(true);
-        toast('废弃字段已清理');
+        toast('数据迁移已完成');
         if (!accepted) void doSync();
       } catch (error) {
         errorOutput.textContent = error.message;
@@ -2418,12 +2426,13 @@ function showConflicts(conflicts) {
   state.pendingConflicts = conflicts;
   const valueText = (value, field) => field === 'railJourney' ? value ? `${value.query?.startDate || ''} 始发 · ${value.stops?.length || 0} 个全程站点 · ${(value.trainsets || []).map(stock=>stock.id).join(' / ') || '具体车组未收录'}` : '未收录' : field === 'ticketMarks' ? describeMarks(value) : field === 'deleted' ? value ? '删除票据' : '保留票据' : String(value || '（空白）');
   const conflictValue = (value, field) => {
+    if (FLIGHT_DAY_FIELDS.includes(field)) return FLIGHT_DAY_OFFSETS.includes(value) ? `+${value} 天` : '未收录';
     if (field === 'flightStop') return e(flightStopText(value) || '未收录');
     if (field === 'price') return e(fareLabel(value) || '未收录');
     return field === 'connections' ? (value ? '访问凭证已隐藏' : '未收录') : field === 'flightMcpKey' ? e(maskedKey(value)) : field === 'profile' ? `<span class="profile-conflict">${e(personalProfileSummary(value))}</span>` : ['ticketCode', 'boardingCode'].includes(field) ? value ? renderCodeData(value, { className: 'conflict-code' }) : '未收录' : e(valueText(value, field));
   };
   const settingLabels = { profile: '个人常用资料', flightMcpKey: '飞常准 MCP Key', connections: '云端账号设置' };
-  openModal(modalHead('两台设备修改了同一处', '选择你要保留的内容。未选择之前，不会覆盖远端票库。') + `<form id="conflict-form"><div class="conflicts">${conflicts.map((c, i) => { const r = c.context ? (c.local ? c.context.remote : c.context.local) : state.records.find(r => r.id === c.id); return `<fieldset class="conflict"><legend>${c.kind === 'settings' ? settingLabels[c.field] : e(r && ticketService(r)) + ' ' + e(r?.origin) + ' → ' + e(r?.destination) + ' · ' + e(labels[c.field])}</legend><label><input type="radio" name="conflict-${i}" value="local" required /><span><small>本机</small>${conflictValue(c.local, c.field)}</span></label><label><input type="radio" name="conflict-${i}" value="remote" required /><span><small>私有仓库</small>${conflictValue(c.remote, c.field)}</span></label></fieldset>`; }).join('')}</div><div class="modal-footer"><button class="button secondary" type="button" data-action="close-modal">稍后处理</button><div class="spacer"></div><button class="button primary" type="submit">保留所选并同步</button></div></form>`);
+  openModal(modalHead('两台设备修改了同一处', '选择你要保留的内容。未选择之前，不会覆盖远端票库。') + `<form id="conflict-form"><div class="conflicts">${conflicts.map((c, i) => { const r = c.context ? (c.local ? c.context.remote : c.context.local) : state.records.find(r => r.id === c.id); return `<fieldset class="conflict"><legend>${c.kind === 'settings' ? settingLabels[c.field] : e(r && ticketService(r)) + ' ' + e(r?.origin) + ' → ' + e(r?.destination) + ' · ' + e(ticketFieldLabel(c.field, r?.type, labels[c.field]))}</legend><label><input type="radio" name="conflict-${i}" value="local" required /><span><small>本机</small>${conflictValue(c.local, c.field)}</span></label><label><input type="radio" name="conflict-${i}" value="remote" required /><span><small>私有仓库</small>${conflictValue(c.remote, c.field)}</span></label></fieldset>`; }).join('')}</div><div class="modal-footer"><button class="button secondary" type="button" data-action="close-modal">稍后处理</button><div class="spacer"></div><button class="button primary" type="submit">保留所选并同步</button></div></form>`);
   document.querySelector('#conflict-form').addEventListener('submit', event => {
     event.preventDefault(); const data = new FormData(event.target); const resolutions = {};
     conflicts.forEach((c, i) => { resolutions[`${c.id}:${c.field}`] = { choice: data.get(`conflict-${i}`), local: c.local, remote: c.remote, context: c.context }; });

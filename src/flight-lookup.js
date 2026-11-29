@@ -7,6 +7,7 @@ import { flightTrackRequest, readFlightTrack } from './flight-track.js';
 import { reconcileAircraft } from './aircraft.js';
 import { ticketFieldLabel } from './ticket-form.js';
 import { BOARDING_METADATA_LABELS, isScannedBoardingDetail } from './boarding-metadata.js';
+import { flightCalendarDate } from './flight-days.js';
 
 const lookupLabels = {
   ...BOARDING_METADATA_LABELS, originCode: '出发机场', destinationCode: '到达机场',
@@ -185,7 +186,7 @@ export function bindFlightLookup(form, { getRecord, getKey, canQuery, desktop, a
     candidates = rows; choiceStamp = original;
     if (rows.length === 1) { await accept(0, connector); return; }
     status.textContent = `找到 ${rows.length} 个航段，请选择要补全的这一程。`;
-    list.innerHTML = rows.map((row, index) => `<button type="button" class="flight-candidate" data-flight-candidate="${index}"><strong>${e(row.origin)} <code>${e(row.originCode)}</code> → ${e(row.destination)} <code>${e(row.destinationCode)}</code></strong><span>计划 ${e(calendarDate(row.departureDate))} ${e(row.departureTime)} → ${e(calendarDate(row.arrivalDate) || '日期待补充')} ${e(row.arrivalTime)}</span>${row.actualDepartureTime || row.actualArrivalTime ? `<span>实际 ${e(calendarDate(row.actualDepartureDate) || '日期待补充')} ${e(row.actualDepartureTime || '待补充')} → ${e(calendarDate(row.actualArrivalDate) || '日期待补充')} ${e(row.actualArrivalTime || '待补充')}</span>` : ''}<small>${e([row.aircraft, row.flightDistance && '航程 ' + row.flightDistance + ' km'].filter(Boolean).join(' · '))} · 选择并补全</small></button>`).join('');
+    list.innerHTML = rows.map((row, index) => `<button type="button" class="flight-candidate" data-flight-candidate="${index}"><strong>${e(row.origin)} <code>${e(row.originCode)}</code> → ${e(row.destination)} <code>${e(row.destinationCode)}</code></strong><span>计划 ${e(calendarDate(row.departureDate))} ${e(row.departureTime)} → ${e(flightCalendarDate(row, 'arrivalDayOffset') || '日期待补充')} ${e(row.arrivalTime)}</span>${row.actualDepartureTime || row.actualArrivalTime ? `<span>实际 ${e(flightCalendarDate(row, 'actualDepartureDayOffset') || '日期待补充')} ${e(row.actualDepartureTime || '待补充')} → ${e(flightCalendarDate(row, 'actualArrivalDayOffset') || '日期待补充')} ${e(row.actualArrivalTime || '待补充')}</span>` : ''}<small>${e([row.aircraft, row.flightDistance && '航程 ' + row.flightDistance + ' km'].filter(Boolean).join(' · '))} · 选择并补全</small></button>`).join('');
   }
   function run(action) {
     if (activeRequest || disposed || !canQuery()) return;

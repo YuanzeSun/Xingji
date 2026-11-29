@@ -1,5 +1,6 @@
 import { escape as e } from './html.js';
 import { calendarDate, fullDate } from './journey-date.js';
+import { flightCalendarDate } from './flight-days.js';
 import { flightsInDepartureOrder, flightTiming, localInstant } from './journey-duration.js';
 import { sameTicketFlights } from './flight-ticket-shared.js';
 
@@ -47,8 +48,8 @@ export function flightTimeComparison(record, boarding = boardingOnTimeline(recor
 
   return `<div class="flight-time-comparison" data-flight-time-comparison>
     <div class="flight-timing-row flight-timing-head" aria-hidden="true"><span></span><span>起飞</span><span>当地时间</span><span>落地</span></div>
-    ${row('planned', '计划', plannedDeparture, plannedArrival, clock(record.departureTime, record.departureDate, '起飞'), clock(record.arrivalTime, record.arrivalDate, '落地'))}
-    ${row('actual', '实际', actualDeparture, actualArrival, clock(record.actualDepartureTime, record.actualDepartureDate, '起飞'), clock(record.actualArrivalTime, record.actualArrivalDate, '落地'), boarding)}
+    ${row('planned', '计划', plannedDeparture, plannedArrival, clock(record.departureTime, record.departureDate, '起飞'), clock(record.arrivalTime, flightCalendarDate(record, 'arrivalDayOffset'), '落地'))}
+    ${row('actual', '实际', actualDeparture, actualArrival, clock(record.actualDepartureTime, flightCalendarDate(record, 'actualDepartureDayOffset'), '起飞'), clock(record.actualArrivalTime, flightCalendarDate(record, 'actualArrivalDayOffset'), '落地'), boarding)}
     <dl class="flight-timing-differences">
       <div><dt>起飞较计划</dt><dd>${difference(departureDifference, '提前', '晚', '准点')}</dd></div>
       <div><dt>落地较计划</dt><dd>${difference(arrivalDifference, '提前', '晚', '准点')}</dd></div>
@@ -69,8 +70,8 @@ function transferDuration(gap) {
 
 function connectionDayBreaks(first, last, position) {
   const zone = first.leg.departureZone;
-  const firstDay = Date.parse(calendarDate(first.leg.actualDepartureDate));
-  const lastDay = Date.parse(calendarDate(last.leg.actualArrivalDate));
+  const firstDay = Date.parse(flightCalendarDate(first.leg, 'actualDepartureDayOffset'));
+  const lastDay = Date.parse(flightCalendarDate(last.leg, 'actualArrivalDayOffset'));
   const marks = [];
   for (let day = firstDay + dayMilliseconds; day <= lastDay; day += dayMilliseconds) {
     const date = new Date(day).toISOString().slice(0, 10);
@@ -109,9 +110,9 @@ export function flightConnectionTimeline(record, records) {
     </div>` : ''}
     <ol class="flight-connection-legs" role="list">${legs.map(({ leg }, index) => `<li>
       <strong>${e(leg.service)}</strong>
-      ${connectionEndpoint(leg.originCode || leg.origin, leg.actualDepartureTime, leg.actualDepartureDate, '实际起飞')}
+      ${connectionEndpoint(leg.originCode || leg.origin, leg.actualDepartureTime, flightCalendarDate(leg, 'actualDepartureDayOffset'), '实际起飞')}
       <span aria-hidden="true">→</span>
-      ${connectionEndpoint(leg.destinationCode || leg.destination, leg.actualArrivalTime, leg.actualArrivalDate, '实际落地')}
+      ${connectionEndpoint(leg.destinationCode || leg.destination, leg.actualArrivalTime, flightCalendarDate(leg, 'actualArrivalDayOffset'), '实际落地')}
     </li>${!hasAxis && knownTransfer(transfers[index]) ? `<li class="flight-connection-transfer-fallback">${transferDuration(transfers[index])}</li>` : ''}`).join('')}</ol>
   </section>`;
 }
