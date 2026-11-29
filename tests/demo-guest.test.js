@@ -49,7 +49,8 @@ test('a fresh visitor can browse examples without GitHub, then return to the con
       const connection = times.querySelector('[data-flight-connection-timing]');
       assert.deepEqual([...connection.querySelectorAll('li > strong')].map(leg => leg.textContent), ['CA181', 'NH108']);
       assert.equal(connection.querySelectorAll('.flight-timing-range').length, 2);
-      assert.equal(connection.querySelector('dd').textContent, '3 小时 12 分');
+      assert.equal(connection.querySelector('.flight-timing-axis .flight-connection-transfer').textContent, '3h12m');
+      assert.equal(connection.querySelector('.flight-connection-day-break, dl'), null);
       assert.equal(document.querySelector('#modal-root [data-action="edit"],#modal-root [data-action="delete"]'), null);
       click('[data-action="close-modal"]');
     }

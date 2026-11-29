@@ -214,14 +214,15 @@ p:empty{display:none}
 .flight-timing-differences dd{margin:2px 0 0;font-size:14px;font-weight:600;color:var(--green)}
 .flight-connection-timing{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
 .flight-connection-timing h4{margin:0 0 6px;font-size:15px;font-weight:650}
+.flight-connection-axis{--transfer-row-height:20px;height:calc(18px + var(--transfers) * var(--transfer-row-height))}
+.flight-connection-day-break{position:absolute;inset:0 auto auto var(--at);height:19px;border-inline-start:2px dashed var(--muted);transform:translateX(-50%);z-index:1}
+.flight-connection-transfer{position:absolute;top:calc(18px + var(--row) * var(--transfer-row-height));left:clamp(2rem,var(--at),calc(100% - 2rem));transform:translateX(-50%);white-space:nowrap}
+.flight-connection-transfer,.flight-connection-transfer-fallback{color:var(--green);font-size:13px;font-weight:650;font-variant-numeric:tabular-nums}
 .flight-connection-legs{display:grid;gap:9px;margin:9px 0 0;padding:0;list-style:none}
-.flight-connection-legs li{display:grid;grid-template-columns:minmax(3.4rem,.65fr) minmax(0,1fr) auto minmax(0,1fr);align-items:start;gap:7px 12px}
+.flight-connection-legs li:not(.flight-connection-transfer-fallback){display:grid;grid-template-columns:minmax(3.4rem,.65fr) minmax(0,1fr) auto minmax(0,1fr);align-items:start;gap:7px 12px}
 .flight-connection-legs li>strong{overflow-wrap:anywhere;color:var(--green)}
 .flight-connection-endpoint{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 8px;overflow-wrap:anywhere}
 .flight-connection-endpoint>span,.flight-connection-legs li>span{color:var(--muted)}
-.flight-connection-summary{margin:12px 0 0;padding-top:10px;border-top:1px solid var(--line)}
-.flight-connection-summary div{display:flex;align-items:baseline;gap:10px}
-.flight-connection-summary dd{margin:0;color:var(--green)}
 @media(max-width:600px){.ticket-detail-group{padding:13px}.ticket-detail-group .detail-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px 14px}}
 @media(max-width:460px){
   .flight-timing-row{grid-template-columns:2.35rem minmax(0,1fr) auto minmax(0,1fr);gap:4px 7px}

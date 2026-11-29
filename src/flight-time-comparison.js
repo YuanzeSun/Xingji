@@ -63,6 +63,26 @@ function connectionEndpoint(airport, time, date, label) {
     ? clock(time, date, label) : '—'}</div>`;
 }
 
+function transferDuration(gap) {
+  const minutes = Math.round((gap.end - gap.start) / 60_000);
+  return `${Math.floor(minutes / 60)}h${minutes % 60}m`;
+}
+
+function connectionDayBreaks(first, last, position) {
+  const zone = first.leg.departureZone;
+  const firstDay = Date.parse(calendarDate(first.leg.actualDepartureDate));
+  const lastDay = Date.parse(calendarDate(last.leg.actualArrivalDate));
+  const marks = [];
+  for (let day = firstDay + dayMilliseconds; day <= lastDay; day += dayMilliseconds) {
+    const date = new Date(day).toISOString().slice(0, 10);
+    const midnight = localInstant(date, '00:00', zone);
+    if (midnight > first.actualDeparture && midnight <= last.actualArrival) {
+      marks.push(`<span class="flight-connection-day-break" style="--at:${position(midnight)}" title="${date} 00:00" role="img" aria-label="${date} 00:00"></span>`);
+    }
+  }
+  return marks.join('');
+}
+
 export function flightConnectionTimeline(record, records) {
   const related = sameTicketFlights(record, records);
   if (related.length < 2) return '';
@@ -70,26 +90,29 @@ export function flightConnectionTimeline(record, records) {
     const { actualDeparture, actualArrival } = flightTiming(leg);
     return { leg, actualDeparture, actualArrival };
   });
-  const transfers = legs.slice(1).map(({ actualDeparture }, index) => actualDeparture - legs[index].actualArrival);
-  const hasTransferTimes = transfers.every(gap => Number.isFinite(gap) && gap >= 0);
-  const minutes = hasTransferTimes ? Math.round(transfers.reduce((sum, gap) => sum + gap, 0) / 60_000) : 0;
-  const hours = Math.floor(minutes / 60);
-  const transferLabel = hours ? `${hours} 小时 ${minutes % 60} 分` : `${minutes} 分`;
-
-  const start = legs[0].actualDeparture;
-  const span = legs.at(-1).actualArrival - start;
-  const hasAxis = hasTransferTimes && legs.every(({ actualDeparture, actualArrival }) => actualArrival > actualDeparture);
+  const transfers = legs.slice(1).map(({ actualDeparture }, index) => ({ start: legs[index].actualArrival, end: actualDeparture }));
+  const knownTransfer = gap => gap && gap.end >= gap.start;
+  const hasAxis = transfers.every(knownTransfer) && legs.every(({ actualDeparture, actualArrival }) => actualArrival > actualDeparture);
+  const first = legs[0], last = legs.at(-1);
+  const start = first.actualDeparture;
+  const span = last.actualArrival - start;
+  const zone = first.leg.departureZone;
+  const sameZone = legs.every(({ leg }) => leg.departureZone === zone && leg.arrivalZone === zone);
   const position = instant => ((instant - start) / span * 100).toFixed(3) + '%';
   return `<section class="flight-connection-timing" data-flight-connection-timing aria-labelledby="flight-connection-title">
     <h4 id="flight-connection-title">联程时间轴</h4>
-    ${hasAxis ? `<div class="flight-timing-axis" aria-hidden="true">${legs.map(({ actualDeparture, actualArrival }) =>
-      `<span class="flight-timing-range" style="--from:${position(actualDeparture)};--to:${position(actualArrival)}"></span>`).join('')}</div>` : ''}
-    <ol class="flight-connection-legs" role="list">${legs.map(({ leg }) => `<li>
+    ${hasAxis ? `<div class="flight-timing-axis flight-connection-axis" style="--transfers:${transfers.length}">
+      ${legs.map(({ actualDeparture, actualArrival }) =>
+        `<span class="flight-timing-range" style="--from:${position(actualDeparture)};--to:${position(actualArrival)}" aria-hidden="true"></span>`).join('')}
+      ${sameZone ? connectionDayBreaks(first, last, position) : ''}
+      ${transfers.map((gap, index) =>
+        `<span class="flight-connection-transfer" style="--at:${position((gap.start + gap.end) / 2)};--row:${index}">${transferDuration(gap)}</span>`).join('')}
+    </div>` : ''}
+    <ol class="flight-connection-legs" role="list">${legs.map(({ leg }, index) => `<li>
       <strong>${e(leg.service)}</strong>
       ${connectionEndpoint(leg.originCode || leg.origin, leg.actualDepartureTime, leg.actualDepartureDate, '实际起飞')}
       <span aria-hidden="true">→</span>
       ${connectionEndpoint(leg.destinationCode || leg.destination, leg.actualArrivalTime, leg.actualArrivalDate, '实际落地')}
-    </li>`).join('')}</ol>
-    <dl class="flight-connection-summary"><div><dt>中转时长</dt><dd>${hasTransferTimes ? transferLabel : '—'}</dd></div></dl>
+    </li>${!hasAxis && knownTransfer(transfers[index]) ? `<li class="flight-connection-transfer-fallback">${transferDuration(transfers[index])}</li>` : ''}`).join('')}</ol>
   </section>`;
 }
