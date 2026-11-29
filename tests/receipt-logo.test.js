@@ -66,7 +66,7 @@ test('refund fee survives OCR and JSON without merging into the original journey
   assert.equal(network.records.length, 0);
 });
 
-test('the unified local SVG library matches explicit airline names and codes, without flight-prefix guesses', () => {
+test('the local SVG library matches airline names and codes', () => {
   for (const name of ['国航', '中国国际航空', 'Air China', 'ca', 'CCA', '中国国际航空股份有限公司']) assert.equal(airlineLogo(name)?.code, 'CA');
   for (const [name, code] of [['中国东方航空','MU'],['南航','CZ'],['海南航空','HU'],['吉祥航空','HO'],['厦航','MF'],['Cathay Pacific','CX'],['Singapore Airlines','SQ'],['ANA','NH']]) assert.equal(airlineLogo(name)?.code, code, name);
   for (const name of ['西藏航空', '西藏航空有限公司', '藏航', 'Tibet Airlines', 'Xizang Airlines', 'TV', 'TBA']) assert.equal(airlineLogo(name)?.code, 'TV', name);
@@ -78,10 +78,24 @@ test('the unified local SVG library matches explicit airline names and codes, wi
   assert.equal(doc.querySelector('[data-airline-watermark="CA"] image').getAttribute('href'), header);
   assert.deepEqual([...doc.querySelectorAll('path[data-boarding-pen]')].map(path => path.getAttribute('data-boarding-pen')), ['destination', 'departure']);
   assert.equal(doc.querySelectorAll('image[href^="http"]').length, 0);
-  assert.doesNotMatch(ticketSVG({ ...record, airline:'' }), /data-airline-logo=/);
   assert.doesNotMatch(ticketSVG({ ...record, airline:'未知航空' }), /data-airline-(?:logo|watermark)=/);
   assert.doesNotMatch(ticketSVG({ ...record, departureTime:'', destination:'', destinationCode:'' }), /data-boarding-pen=/);
   assert.equal(JSON.stringify(record), before);
+});
+
+test('boarding artwork and statistics agree on the operating carrier without writing it to the ticket', () => {
+  const record = createRecord({ type:'flight', template:'air-boarding-pass', service:'FM1234',
+    origin:'SHA', destination:'CAN', departureDate:'2024-06-18' });
+  assert.match(ticketSVG(record), /data-airline-logo="FM"/);
+  assert.match(ticketSVG(record), /data-airline-watermark="FM"/);
+  assert.equal(record.airline, '');
+  const codeshare = { ...record, airline:'上海航空', boardingCodeOperatingFlight:'MU5678' };
+  assert.match(ticketSVG(codeshare), /data-airline-logo="MU"/);
+  assert.match(ticketSVG(codeshare), /data-airline-watermark="MU"/);
+  assert.equal(journeyStatistics([codeshare]).airlines[0].name, '中国东方航空');
+  assert.equal(journeyStatistics([codeshare], { marketingAirlines:true }).airlines[0].name, '上海航空');
+  assert.doesNotMatch(ticketSVG({ ...record, marketingCarrier:'FM' }), /data-airline-logo=/);
+  assert.doesNotMatch(ticketSVG({ ...record, service:'SL123' }), /data-airline-logo=/);
 });
 
 test('the light boarding header places standalone icons directly on the paper and omits wordmarks', () => {

@@ -5,6 +5,7 @@ import { AIRPORT_TIMEZONES } from './data/airport-timezones.js';
 import { normalizeAircraftRegistration, reconcileAircraft } from './aircraft.js';
 import { flightNumber, flightQuery, isQueryableFlightNumber } from './flight-query.js';
 import { airlineNameForCode } from './airline-codes.js';
+import { boardingFlightParts } from './bcbp.js';
 import { airportCode, normalizeFlightStop } from './flight-stop.js';
 import { ticketFieldLocked } from './barcode-fields.js';
 import { OPTIONAL_FLIGHT_TIMES } from './flight-times.js';
@@ -154,7 +155,8 @@ export function rotationRegistration(result, query) {
 const scheduleFields = ['departureTime', 'flightDistance', 'airline', 'aircraft', 'gate', 'boardingTime'];
 const airportTerminals = [['origin', 'departureTerminal'], ['destination', 'arrivalTerminal']];
 const timePairs = Object.entries(OPTIONAL_FLIGHT_TIMES);
-const canFill = (record, field) => !record[field] && !record.lockedFields?.includes(field) && !ticketFieldLocked(record, field);
+const canFill = (record, field) => !record[field] && !record.lockedFields?.includes(field) && !ticketFieldLocked(record, field) &&
+  (field !== 'airline' || !boardingFlightParts(record.boardingCodeOperatingFlight));
 const canFillFlightStop = record => canFill(record, 'flightStop') && record.fieldSources?.flightStop !== 'manual';
 const canCompletePair = (record, [first, second]) =>
   (canFill(record, first) && (record[second] || canFill(record, second))) ||

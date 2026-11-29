@@ -314,7 +314,7 @@ function baggageSticker(record, baggage, presentation, mark) {
   const outline = 'M1 2H268V191L247 191L241 194L202 192L157 195L151 192L103 194L99 191L57 193L49 190L1 192Z';
   const number = barcodeTag || ([...tags].length > 36 ? [...tags].slice(0, 35).join('') + '…' : tags);
   const { carrierNames, passengerEnglish, originEnglish } = presentation;
-  const carrier = carrierNames?.en?.toUpperCase() || record.airline || 'BAGGAGE CLAIM';
+  const carrier = carrierNames?.en?.toUpperCase() || presentation.carrier || 'BAGGAGE CLAIM';
   const headerX = mark ? 55 : 14;
   const print = (x, y, value, width, size = 16, attrs = '') =>
     text(x, y, value, Math.min(size, width / Math.max(1, textUnits(value || ''))), 'TicketMono,TicketHei', attrs);
@@ -347,7 +347,7 @@ function flight(r) {
     return text(x, y, string, Math.min(size, width / Math.max(1, units)), family + ',TicketArabic', attrs);
   };
   const departureAirport = presentation.airport;
-  const logo = airlineLogo(r.airline), mark = logo?.icon;
+  const logo = airlineLogo(presentation.carrier), mark = logo?.icon;
   const headingX = mark ? 92 : 34;
   const mainHeading = airportHeading(departureAirport, headingX, 460, 25, 2);
   const headerAirline = printed(headingX, mainHeading.multiline ? 61 : 52, presentation.airline, mainHeading.multiline ? 9 : 12, 460, 'TicketHei,TicketLatin', 'fill="#415e6f"');

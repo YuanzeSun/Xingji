@@ -112,6 +112,7 @@ test('a codeshare keeps the booked flight while identifying the marketing and op
   const booking = createRecord({ ...input, type:'flight', template:'air-boarding-pass' });
   assert.equal(flightCompletion(booking, candidate).marketingCarrier, undefined);
   assert.equal(flightCompletion(booking, candidate).airline, '深圳航空');
+  assert.equal(flightCompletion({ ...booking, boardingCodeOperatingFlight:'ZH661' }, candidate).airline, undefined);
   const scanned = { ...booking, boardingCode: { format: 'PDF417' }, boardingCodeSource: 'original' };
   assert.equal(flightCompletion(scanned, candidate).marketingCarrier, 'CA');
   assert.equal(flightCompletion({ ...scanned, marketingCarrier: 'ZH', lockedFields: ['marketingCarrier'] }, candidate).marketingCarrier, undefined);
@@ -132,6 +133,7 @@ test('departure-terminal and airline aliases are reused without introducing anot
   assert.equal(fallback.aircraftRegistration, 'B-5846');
   assert.equal(fallback.marketingCarrier, '');
   assert.deepEqual(flightLookupNeeds(fallback), { schedule: false, terminals: false, registration: false, stopover: true });
+  assert.equal(flightLookupNeeds({ ...fallback, airline:'', boardingCodeOperatingFlight:'CA1234' }).schedule, false);
   const [arrivalOnly] = flightCandidates(payload([row({ FlightDepTerminal: '', FlightArrTerminal: 'T1', FlightTerminal: 'T1' })]), input);
   assert.equal(arrivalOnly.departureTerminal, '');
   assert.equal(arrivalOnly.arrivalTerminal, 'T1');

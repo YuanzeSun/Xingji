@@ -2,6 +2,8 @@ import { resolvePlace, normalizePlaceKey } from './places.js';
 import { AIRLINES as AIRLINE_DATABASE } from './data/airline-reference.js';
 import {readBoardingCode} from './bcbp.js';
 import {flightPassengerEnglishName,flightPassengerName} from './flight-passenger.js';
+import { airlineNameForLabel } from './airline-codes.js';
+import { flightCarrier } from './flight-carrier.js';
 
 const CHINESE_REGIONS = new Set(['CN', 'HK', 'MO', 'TW']);
 const hasChinese = value => /\p{Script=Han}/u.test(value || '');
@@ -60,12 +62,14 @@ export function boardingPresentation(record) {
   };
   const airport = origin.status !== 'matched' ? record.origin || words.airport
     : language === 'zh' ? origin.chineseFullName || origin.englishName : origin.englishName;
-  const carrierNames = airlineNames.get(airlineKey(record.airline));
-  const airline = carrierNames?.[language] || record.airline || words.airline;
   const code = readBoardingCode(record.boardingCode, record.boardingLegIndex) || {};
+  const carrier = flightCarrier(record, { boarding: code });
+  const carrierLabel = airlineNameForLabel(carrier) || carrier;
+  const carrierNames = airlineNames.get(airlineKey(carrier)) || airlineNames.get(airlineKey(carrierLabel));
+  const airline = carrierNames?.[language] || carrierLabel || words.airline;
   const originEnglish = origin.municipality || origin.englishName ||
     (/^\p{Script=Latin}/u.test(record.origin || '') && !hasChinese(record.origin) ? record.origin : record.originCode);
-  return { language, words, airport, airline, carrierNames, origin: routeName('origin'), destination: routeName('destination'),
+  return { language, words, airport, airline, carrier, carrierNames, origin: routeName('origin'), destination: routeName('destination'),
     originEnglish: (originEnglish || '').toUpperCase(), passenger: flightPassengerName(record, code),
     passengerEnglish: flightPassengerEnglishName(record, code) };
 }

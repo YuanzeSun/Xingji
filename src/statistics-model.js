@@ -1,11 +1,9 @@
 import {calendarDate, compareRecentDepartures, todayDate} from './journey-date.js';
 import { resolvePlace } from './places.js';
 import { aircraftClassification, normalizeAircraftRegistration } from './aircraft.js';
-import { airlineNameForCode, airlineNameForLabel } from './airline-codes.js';
-import { readBoardingCode } from './bcbp.js';
-import { operatingFlight } from './boarding-code-state.js';
+import { airlineNameForLabel } from './airline-codes.js';
+import { flightCarrier } from './flight-carrier.js';
 import { flightTicketNumber } from './boarding-metadata.js';
-import { flightNumber } from './flight-query.js';
 import { dateInterval } from './search.js';
 import { CONTINENT_AIRPORT_CODES } from './data/airport-geography.js';
 import { isJourneyRecord } from './record-kind.js';
@@ -63,18 +61,6 @@ function placeGeography(record, side) {
   if (place.status !== 'matched') return null;
   if (record.type === 'rail') return { ...place, country: laoStations.has(place.code) ? 'LA' : 'CN', continent: 'AS' };
   return { ...place, country: ['HK', 'MO', 'TW'].includes(place.country) ? 'CN' : place.country, continent: airportContinents.get(place.code) || '' };
-}
-
-function flightAirline(record, byMarketing) {
-  const operated = operatingFlight(record.boardingCodeOperatingFlight)?.carrier;
-  const saved = airlineNameForLabel(operated || record.airline);
-  if (!byMarketing && saved) return saved;
-  const original = record.boardingCodeSource === 'original' && readBoardingCode(record.boardingCode, record.boardingLegIndex);
-  const fromBoardingCode = airlineNameForLabel(original?.carrier);
-  const marketed = airlineNameForLabel(record.marketingCarrier) || airlineNameForLabel(original?.marketingCarrier);
-  const carrier = /^([A-Z]{2,3}|[A-Z]\d|\d[A-Z])\d{1,5}[A-Z]?$/.exec(flightNumber(record.service))?.[1];
-  const byFlightNumber = airlineNameForCode(carrier);
-  return byMarketing ? marketed || byFlightNumber || saved || fromBoardingCode : fromBoardingCode || (marketed ? '' : byFlightNumber);
 }
 
 export function journeyStatistics(records, input = {}, today = todayDate()) {
@@ -151,7 +137,7 @@ export function journeyStatistics(records, input = {}, today = todayDate()) {
     }
     const registration = normalizeAircraftRegistration(record.aircraftRegistration);
     if (registration) addVehicleTrip(registrations, registration, record);
-    const airline = flightAirline(record, options.marketingAirlines);
+    const airline = airlineNameForLabel(flightCarrier(record, { marketing: options.marketingAirlines }));
     if (airline) incrementCount(airlines, airline);
     else unknownAirlines++;
     if (record.flightDistance) flightMileage += Number(record.flightDistance);

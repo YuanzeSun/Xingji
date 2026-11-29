@@ -10,7 +10,7 @@ import { BOARDING_METADATA_LABELS, isScannedBoardingDetail } from './boarding-me
 
 const lookupLabels = {
   ...BOARDING_METADATA_LABELS, originCode: '出发机场', destinationCode: '到达机场',
-  airline: '航空公司', aircraft: '机型', aircraftRegistration: '飞机编号',
+  aircraft: '机型', aircraftRegistration: '飞机编号',
   departureTerminal: '出发航站楼', arrivalTerminal: '到达航站楼',
   flightDistance: '航程距离', flightStop: '经停机场'
 };

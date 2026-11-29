@@ -18,6 +18,8 @@ import { ticketFieldLabel } from './ticket-form.js';
 import { fieldSourceBadge, isRailLookupSource } from './field-sources.js';
 import { flightStopText } from './flight-stop.js';
 import { flightTimeComparison } from './flight-time-comparison.js';
+import { airlineNameForLabel } from './airline-codes.js';
+import { flightCarrier } from './flight-carrier.js';
 
 const values = (record, ...keys) => keys.map(key => [key, record[key]]);
 
@@ -29,12 +31,13 @@ function flightAirport(record, side, terminal) {
   return [airport || '待补充', terminal].filter(Boolean).join(' · ');
 }
 
-function flightSections(record) {
+function flightSections(record, boarding) {
   const metadata = boardingMetadataDetails(record);
   const codeshare = key => key === 'marketingCarrier' || key === 'marketingFlightNumber';
   return [
     ['aircraft', '航司与飞机', [
-      ...values(record, 'airline', 'boardingCodeOperatingFlight'),
+      ['airline', airlineNameForLabel(flightCarrier(record, { boarding }))],
+      ...values(record, 'boardingCodeOperatingFlight'),
       ...metadata.filter(([key]) => codeshare(key)),
       ...values(record, 'aircraft', 'aircraftRegistration')
     ]],
@@ -75,9 +78,8 @@ function detailLabel(record, key, labels) {
 export function ticketDetailsMarkup(record, labels, hasRenderedCode) {
   const flight = record.type === 'flight';
   const comparison = flight && flightTimeComparison(record);
-  const passenger = flight
-    ? flightPassengerName(record, readBoardingCode(record.boardingCode, record.boardingLegIndex) || {})
-    : record.passenger;
+  const boarding = flight && (readBoardingCode(record.boardingCode, record.boardingLegIndex) || {});
+  const passenger = flight ? flightPassengerName(record, boarding) : record.passenger;
   const seat = [
     !flight && record.carriage && record.carriage + '车',
     record.railStanding ? '无座' : record.seat,
@@ -109,7 +111,7 @@ export function ticketDetailsMarkup(record, labels, hasRenderedCode) {
       ['boardingTime', flight && record.boardingTime],
       ['seat', seat]
     ]],
-    ...(flight ? flightSections(record) : railSections(record, hasRenderedCode))
+    ...(flight ? flightSections(record, boarding) : railSections(record, hasRenderedCode))
   ];
   return `<div class="ticket-detail-groups">${sections.map(([name, title, rows, comparison]) => {
     const fields = rows.filter(([, value]) => value);

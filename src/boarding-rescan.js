@@ -10,7 +10,7 @@ import { ticketFieldLocked } from './barcode-fields.js';
 const labels = {
   ...BOARDING_METADATA_LABELS, service: '航班号', departureDate: '出发日期',
   origin: '出发机场', destination: '到达机场', passenger: '旅客姓名',
-  pnr: '订座编号 PNR', seat: '座位号', seatClass: '舱位代码', airline: '航空公司',
+  pnr: '订座编号 PNR', seat: '座位号', seatClass: '舱位代码', airline: '实际承运航司',
   ticketNumber: '票号', gate: '登机口', boardingTime: '登机时间', identity: '证件号'
 };
 const compact = value => String(value || '').normalize('NFKC').replace(/\s+/gu, '').toUpperCase();
