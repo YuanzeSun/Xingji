@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import * as db from '../src/db.js';
 import { D1Store } from '../src/d1.js';
 import { createRecord } from '../src/model.js';
-import { planArchiveFieldMigration, writeArchiveFieldMigration } from '../src/archive-field-migration.js';
+import { createBoardingCode } from '../src/bcbp.js';
+import { archiveFieldMigrationMarkup, planArchiveFieldMigration, writeArchiveFieldMigration } from '../src/archive-field-migration.js';
 import { prepareCloud } from './helpers/cloud.js';
 import { browser, until } from './helpers/d1-app.js';
 import { endpoint, memoryD1, token } from './helpers/d1.js';
@@ -24,6 +25,32 @@ delete oldFlight.boardingDayOffset;
 const cleanFlight = { ...flight, boardingDayOffset: 0, lockedFields: ['service'] };
 const train = createRecord({ id: 'train-test', service: 'G21', departureDate: '2026-01-01', orderNumber: 'E123456',
   ticketMarks: [{ text: '网', shape: 'circle', offsetX: 6, offsetY: -4 }] });
+
+test('migration only upgrades original Latin names backed by a unique matching identity', () => {
+  const identity = '200000200001010018';
+  const document = { type: 'national-id', number: identity };
+  const profile = { chineseName: '张三', documents: [document] };
+  const boardingCode = createBoardingCode({ passenger: 'ZHANG/SAN', origin: 'PEK', destination: 'LXA', carrier: 'TV',
+    flightNumber: '9816', date: '2025-11-15', pnr: 'ABC123', seat: '23A', cabin: 'B', sequence: '28', status: '1', identity });
+  const original = createRecord({ ...flight, id: 'passenger-migration', service: 'TV9816', destinationCode: 'LXA',
+    passenger: 'ZHANGSAN', identity, fieldSources: { passenger: 'barcode' }, boardingCode, boardingCodeSource: 'original', boardingLegIndex: '0' });
+  const records = [original, { ...original, id: 'manual', fieldSources: { passenger: 'manual' } },
+    { ...original, id: 'different-document', identity: 'P00000000' }];
+  const plan = planArchiveFieldMigration({ records, settings: { profile } });
+  assert.equal(plan.errors.length, 0);
+  assert.equal(plan.changes.length, 1);
+  assert.deepEqual(plan.changes[0].updated.passenger, ['ZHANGSAN', '张三']);
+  assert.match(archiveFieldMigrationMarkup(plan, 'test'), /<code>passenger<\/code> ZHANGSAN → 张三/);
+  assert.deepEqual(plan.validated[0].boardingCode, boardingCode);
+  assert.equal(plan.validated[0].passenger, '张三');
+  assert.equal(plan.validated[0].fieldSources.passenger, 'profile-match');
+  assert.ok(plan.validated[0].lockedFields.includes('passenger'));
+  assert.equal(plan.validated[1].passenger, 'ZHANGSAN');
+  assert.equal(plan.validated[2].passenger, 'ZHANGSAN');
+  const ambiguous = { ...profile, documents: [document, { ...document, number: '210000200001010018' }] };
+  assert.deepEqual(planArchiveFieldMigration({ records, settings: { profile: ambiguous } }).changes, []);
+  assert.deepEqual(planArchiveFieldMigration({ records: plan.records, settings: { profile } }).changes, []);
+});
 
 test('GitHub migration lists removed fields and rewrites only the affected shard on confirmation', async () => {
   const window = browser();

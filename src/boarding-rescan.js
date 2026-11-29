@@ -2,7 +2,7 @@ import { readBoardingCode } from './bcbp.js';
 import { BOARDING_METADATA_LABELS, boardingMetadataValues, hasOriginalBoardingCode } from './boarding-metadata.js';
 import { daysInYear, journeyDate, dateLabel } from './journey-date.js';
 import { identityPattern, maskIdentity } from './identity.js';
-import { resolveTicketIdentity } from './personal-profile.js';
+import { boardingMatchedPassenger, resolveTicketIdentity } from './personal-profile.js';
 import { ticketFieldLocked } from './barcode-fields.js';
 import { flightCarrierCode, flightNumberKey } from './flight-number.js';
 import { flightAirportCode } from './flight-query.js';
@@ -23,9 +23,11 @@ export function boardingScanReview(record, read, rescan, profile) {
   const year = rescan || read.legCount === 1 || sameService ? currentDate?.year : null;
   const date = { year: year && read.dayOfYear <= daysInYear(year) ? year : null, dayOfYear: read.dayOfYear };
   const document = resolveTicketIdentity(read.identityHint, profile, 'national-id');
+  const canMatchPassenger = !rescan || !record.identity || identityPattern(record.identity) === identityPattern(document?.identity);
+  const matchedPassenger = canMatchPassenger ? boardingMatchedPassenger(read, profile, document) : '';
   const incoming = {
     service: read.service, departureDate: date, origin: read.originCode, destination: read.destinationCode,
-    passenger: read.passengerChinese || read.passenger,
+    passenger: read.passengerChinese || matchedPassenger || read.passenger,
     pnr: read.pnr, seat: read.seat, seatClass: read.cabin,
     ticketNumber: read.ticketNumber, gate: read.gate, boardingTime: read.boardingTime,
     identity: document?.identity, ...boardingMetadataValues(read)
@@ -47,8 +49,9 @@ export function boardingScanReview(record, read, rescan, profile) {
     if (key === 'identity') return identityPattern(old) === identityPattern(value);
     if (key === 'passenger') {
       const name = nameKey(old);
-      return [read.passenger, read.passengerChinese].some(value => value && nameKey(value) === name) ||
-        (!read.passengerChinese && previous?.passengerChinese && nameKey(previous.passengerChinese) === name && nameKey(previous.passenger) === nameKey(read.passenger));
+      const previousChinese = previous?.passengerChinese || (record.fieldSources?.passenger === 'profile-match' && old);
+      return [read.passenger, value].some(candidate => candidate && nameKey(candidate) === name) ||
+        (!read.passengerChinese && previous && previousChinese && nameKey(previousChinese) === name && nameKey(previous.passenger) === nameKey(read.passenger));
     }
     return compact(old) === compact(value);
   };
@@ -71,6 +74,8 @@ export function boardingScanReview(record, read, rescan, profile) {
     if (!rescan || !present) {
       Object.assign(values, update);
       if (!present) added++;
+    } else if (key === 'passenger' && matchedPassenger && record.fieldSources?.passenger === 'barcode' && nameKey(old) === nameKey(read.passenger)) {
+      values.passenger = matchedPassenger;
     } else if (!same(key, old, value)) {
       const existing = membership ? [old, record.frequentFlyerNumber].filter(Boolean).join(' · ')
         : key === 'service' && bookedService ? '购票 ' + old : describe(key, old, oldCode);
@@ -87,5 +92,5 @@ export function boardingScanReview(record, read, rescan, profile) {
   const conflicting = key => conflicts.some(conflict => conflict.key === key);
   const rejected = (conflicting('service') && conflicting('departureDate')) ||
     (conflicting('origin') && conflicting('destination') && !!airports.origin && !!airports.destination);
-  return { values, conflicts, confirmed, rejected, added, bookedService, identitySource: document?.masked ? 'profile-match' : 'barcode' };
+  return { values, conflicts, confirmed, rejected, added, bookedService, matchedPassenger, identitySource: document?.masked ? 'profile-match' : 'barcode' };
 }

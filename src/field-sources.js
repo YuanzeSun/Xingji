@@ -16,8 +16,8 @@ export const isRailPointsRecord = record => record.type === 'rail' && !!record.s
 export const railPointsFieldLocked = (record, key) => record.type === 'rail' &&
   record.fieldSources?.[key] === RAIL_POINTS_SOURCE && !!record.lockedFields?.includes(key);
 export const railImportFieldLocked = (record, key) => railInvoiceFieldLocked(record, key) || railPointsFieldLocked(record, key);
-export const matchedIdentityLocked = (record, key) => key === 'identity' &&
-  record.fieldSources?.identity === 'profile-match' && !!record.lockedFields?.includes(key);
+export const profileMatchFieldLocked = (record, key) => (key === 'identity' || key === 'passenger') &&
+  record.fieldSources?.[key] === 'profile-match' && !!record.lockedFields?.includes(key);
 export const railCodeEntryLocked = record => record.type === 'rail' &&
   (!!record.railInvoice?.electronicTicketNumber || isRailPointsRecord(record));
 const referenceLabels=Object.fromEntries(Object.entries(RAIL_TIMETABLE_REFERENCES).map(([key, { name }]) => [key, name]));

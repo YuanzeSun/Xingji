@@ -1,4 +1,4 @@
-import {flightNameLanguage} from './flight-passenger.js';
+import {flightNameLanguage,hasChineseName} from './flight-passenger.js';
 import {markFieldSources} from './field-sources.js';
 import {ticketFieldLocked} from './barcode-fields.js';
 import { identityPattern, requireCompleteIdentity } from './identity.js';
@@ -127,6 +127,20 @@ export function resolveTicketIdentity(hint, profile, documentType) {
   const masked = pattern.includes('*');
   const identity = masked ? matchProfileIdentity(pattern, profile, documentType) : /^[A-Z0-9]{3,128}$/.test(pattern) ? pattern : '';
   return identity ? { identity, masked } : null;
+}
+
+export function boardingMatchedPassenger(read, profile, document) {
+  if (read?.passengerChinese || !document || !hasChineseName(profile?.chineseName)) return '';
+  // A masked identity is returned only after a unique match. A clear number still needs to match the profile.
+  const matched = document.masked || profile.documents?.filter(doc =>
+    doc.type === 'national-id' && identityPattern(doc.number) === document.identity).length === 1;
+  return matched ? profile.chineseName : '';
+}
+
+export function setMatchedPassenger(record, passenger) {
+  record.passenger = passenger;
+  record.lockedFields = [...new Set([...(record.lockedFields || []), 'passenger'])].sort();
+  markFieldSources(record, ['passenger'], 'profile-match');
 }
 
 export function applyTicketIdentity(record, hint, profile, source) {

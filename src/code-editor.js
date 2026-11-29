@@ -21,7 +21,7 @@ import { DEMO_BOARDING_CODE } from './demo-boarding-code.js';
 import { DEMO_RAIL_LINEAR_CODE, DEMO_RAIL_TICKET_CODE, DEMO_TICKET_CODE } from './demo-code.js';
 import {automaticBoardingCode,editBoardingGeneratorField,readBoardingGenerator,refreshBoardingGenerator} from './boarding-code-generator.js';
 import {escape as e} from './html.js';
-import {applyFlightMembership,applyTicketIdentity} from './personal-profile.js';
+import {applyFlightMembership,applyTicketIdentity,setMatchedPassenger} from './personal-profile.js';
 
 const configuration = record => record.type === 'flight' ? { field: 'boardingCode', normalize: normalizeBoardingCode } : { field: 'ticketCode', normalize: normalizeTicketCode };
 const codeRemovalLocked = (record, editingSaved) => editingSaved && (record.type === 'flight' || hasRailQRCode(record));
@@ -170,7 +170,7 @@ export function bindTicketCodeEditor(form, draft, changed, {
       values.boardingDayOffset = '';
     }
     const added = review?.added || 0;
-    const replaceCode = !draft.boardingCode || !rescan || added || values.identity || adopted.length;
+    const replaceCode = !draft.boardingCode || !rescan || added || values.identity || values.passenger || adopted.length;
     const keptOtherCarrier = review?.conflicts.some(({ key }) => key === 'frequentFlyerCarrier') && !values.frequentFlyerCarrier;
     const fillMembership = () => {
       if (keptOtherCarrier || !applyFlightMembership(draft, profile)) return false;
@@ -213,6 +213,10 @@ export function bindTicketCodeEditor(form, draft, changed, {
       draft.lockedFields.push('identity');
       draft.lockedFields.sort();
       markFieldSources(draft, ['identity'], review.identitySource);
+    }
+    if (fromCode.has('passenger') && review?.matchedPassenger && review.matchedPassenger === draft.passenger) {
+      setMatchedPassenger(draft, draft.passenger);
+      status.textContent += ' · 已匹配中文姓名';
     }
     for (const key of fromCode) delete draft.lookupValues[key];
     fillMembership();
@@ -362,14 +366,15 @@ export function bindTicketCodeEditor(form, draft, changed, {
     if(!flight)draft.lockedFields=draft.lockedFields.filter(key=>!railBarcodeFieldLocked(draft,key));
     draft[field]='';
     if(flight){
-      const unlockIdentity = draft.fieldSources?.identity === 'profile-match' || draft.fieldSources?.identity === 'barcode';
       for(const key of BOARDING_FIELDS)draft[key]='';
       draft.marketingCarrier = '';
       draft.lockedFields = draft.lockedFields.filter(key => key !== 'marketingCarrier');
       delete draft.fieldSources.marketingCarrier;
-      if (unlockIdentity) {
-        draft.lockedFields = draft.lockedFields.filter(key => key !== 'identity');
-        markFieldSources(draft, ['identity'], 'manual');
+      for (const key of ['identity', 'passenger']) {
+        const source = draft.fieldSources?.[key];
+        if (source !== 'profile-match' && !(key === 'identity' && source === 'barcode')) continue;
+        draft.lockedFields = draft.lockedFields.filter(field => field !== key);
+        markFieldSources(draft, [key], 'manual');
       }
       Object.assign(draft, flightEntryDraft(draft));
       if (form.elements.service) form.elements.service.value = draft.service;

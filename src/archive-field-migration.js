@@ -5,6 +5,10 @@ import { dateLabel } from './journey-date.js';
 import { ticketService } from './record-kind.js';
 import { dayOffsetLabel } from './journey-days.js';
 import { escape as e } from './html.js';
+import { readBoardingCode } from './bcbp.js';
+import { hasOriginalBoardingCode } from './boarding-metadata.js';
+import { boardingMatchedPassenger, resolveTicketIdentity, setMatchedPassenger } from './personal-profile.js';
+import { identityPattern } from './identity.js';
 
 function removeFields(record, keep, removed, prefix = '') {
   return Object.fromEntries(Object.entries(record).filter(([field]) => {
@@ -40,6 +44,23 @@ function cleanRecord(row, removed) {
   return record;
 }
 
+function migrateBoardingPassenger(record, profile) {
+  if (record.type !== 'flight' || record.fieldSources?.passenger !== 'barcode' || !hasOriginalBoardingCode(record)) return;
+  const read = readBoardingCode(record.boardingCode, record.boardingLegIndex);
+  if (!read || record.passenger !== read.passenger) return;
+  const document = resolveTicketIdentity(read.identityHint, profile, 'national-id');
+  if (record.identity && identityPattern(record.identity) !== identityPattern(document?.identity)) return;
+  const passenger = boardingMatchedPassenger(read, profile, document);
+  if (!passenger) return;
+  const locks = record.lockedFields || [];
+  setMatchedPassenger(record, passenger);
+  return {
+    passenger: [read.passenger, passenger],
+    'fieldSources.passenger': ['barcode', 'profile-match'],
+    ...(!locks.includes('passenger') && { lockedFields: [JSON.stringify(locks), JSON.stringify(record.lockedFields)] })
+  };
+}
+
 export function planArchiveFieldMigration(snapshot) {
   const records = [], validated = [], changes = [], errors = [];
   const ids = new Set();
@@ -52,15 +73,17 @@ export function planArchiveFieldMigration(snapshot) {
       const record = cleanRecord(row, removed);
       const added = record.type === 'flight' && !Object.hasOwn(record, 'boardingDayOffset');
       if (added) record.boardingDayOffset = 0;
+      const updated = migrateBoardingPassenger(record, snapshot.settings?.profile);
       const checked = validateRecord(record);
       records.push(record);
       validated.push(checked);
-      if (!removed.length && !added) return;
+      if (!removed.length && !added && !updated) return;
       const route = [checked.origin, checked.destination].filter(Boolean).join(' → ');
       const title = checked.deleted ? `删除标记 ${++deletionCount}` :
         [dateLabel(checked.departureDate, '-'), ticketService(checked), route].filter(Boolean).join(' · ') || `第 ${index + 1} 张票据`;
       changes.push({ title, removed: [...new Set(removed)].sort(),
-        ...(added ? { added: { boardingDayOffset: record.boardingDayOffset } } : {}) });
+        ...(added ? { added: { boardingDayOffset: record.boardingDayOffset } } : {}),
+        ...(updated && { updated }) });
     } catch (error) {
       errors.push({ title: `第 ${index + 1} 条票据`, message: error.message });
     }
@@ -73,7 +96,7 @@ export async function writeArchiveFieldMigration(store, snapshot, plan) {
   const options = { preserveFields: true };
   if (!snapshot.paths) return store.write(plan.records, snapshot, snapshot.settings, options);
   if (snapshot.head !== await store.head()) throw new Error('云端票库已更新，请重新预览迁移');
-  return store.write(plan.records, snapshot, snapshot.settings, 'Migrate boarding dates and clean obsolete fields', options);
+  return store.write(plan.records, snapshot, snapshot.settings, 'Migrate ticket fields', options);
 }
 
 export function archiveFieldMigrationMarkup({ changes, errors }, target) {
@@ -84,9 +107,10 @@ export function archiveFieldMigrationMarkup({ changes, errors }, target) {
     <div class="detail-body archive-field-migration">
       <p class="migration-target">${e(target)}</p>
       <p>${message}</p>
-      ${changes.length ? `<ul class="migration-records">${changes.map(({ title, removed, added }) => `<li>
+      ${changes.length ? `<ul class="migration-records">${changes.map(({ title, removed, added, updated }) => `<li>
         <strong>${e(title)}</strong>
         ${added ? `<p class="migration-keys">补齐 <code>boardingDayOffset</code> ${dayOffsetLabel(added.boardingDayOffset)}</p>` : ''}
+        ${Object.entries(updated || {}).map(([field, [before, after]]) => `<p class="migration-keys"><code>${e(field)}</code> ${e(before)} → ${e(after)}</p>`).join('')}
         ${removed.length ? `<p class="migration-keys">${removed.map(field => `<code>${e(field)}</code>`).join('、')}</p>` : ''}
       </li>`).join('')}</ul>` : ''}
       ${errors.length ? `<ul class="migration-records">${errors.map(({ title, message }) =>

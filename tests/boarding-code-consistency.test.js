@@ -9,6 +9,7 @@ import {ticketCodeEditor,bindTicketCodeEditor} from '../src/code-editor.js';
 import {boardingGeneratorMarkup} from '../src/boarding-code-generator.js';
 import {BOARDING_SHARED_FIELDS} from '../src/boarding-code-state.js';
 import {flightEntryDraft} from '../src/flight-entry.js';
+import {boardingPresentation} from '../src/boarding-language.js';
 import {taggedBoardingPayload} from './helpers/tagged-boarding-code.js';
 import {multilegCode} from './helpers/multileg-boarding-code.js';
 
@@ -78,6 +79,42 @@ test('scanned resident IDs use a unique profile match and protect existing ident
     assert.equal(draft.form.elements.identity.readOnly, true);
     assert.deepEqual(draft.draft.boardingCode, code);
   } finally { draft.dispose(); }
+});
+
+test('scans without Chinese tags use a verified profile name and keep the original English barcode', async () => {
+  const identity = '200000200001010018';
+  const profile = { chineseName: '张三', documents: [{ type: 'national-id', number: identity }] };
+  const facts = { ...values, identity };
+  const original = createBoardingCode(facts);
+  const plain = createBoardingCode(values);
+  const payload = Buffer.from(original.rawBytes, 'base64').toString('ascii');
+  const clearId = { ...original, rawBytes: Buffer.from(payload.replace(/NI\d\*{16}\d/, 'NI' + identity)).toString('base64') };
+  const tagged = createBoardingCode({ ...facts, passengerChinese: '条码姓名', gate: 'A5', boardingTime: '08:00' });
+  const draft = flight({ passenger: 'DOEJANE', seatClass: 'Y', boardingCode: original, boardingCodeSource: 'original',
+    identity, fieldSources: { passenger: 'barcode', identity: 'profile-match' }, lockedFields: ['identity'] });
+  for (const [code, person, source, editingSaved] of [
+    [original, '张三', 'profile-match', true],
+    [clearId, '张三', 'profile-match', false],
+    [tagged, '条码姓名', 'barcode', false],
+    [plain, 'DOEJANE', 'barcode', false]
+  ]) {
+    const page = savedEditor(editingSaved ? draft : flight({ passenger: '', seatClass: '' }), { editingSaved, profile });
+    try {
+      await page.scan(code);
+      const [saved] = readArchive(archive([page.draft]));
+      assert.equal(saved.passenger, person);
+      assert.equal(saved.fieldSources.passenger, source);
+      assert.equal(page.form.elements.passenger.readOnly, true);
+      assert.equal(saved.boardingCode.rawBytes, code.rawBytes);
+      assert.equal(boardingPresentation(saved).passengerEnglish, 'DOEJANE');
+      if (editingSaved) {
+        await page.scan(plain);
+        assert.equal(page.form.querySelector('[data-scan-conflict="passenger"]'), null);
+        assert.equal(page.draft.passenger, '张三');
+        assert.equal(page.draft.fieldSources.passenger, 'profile-match');
+      }
+    } finally { page.dispose(); }
+  }
 });
 
 test('rescanning an electronic pass with a paper pass fills missing fields and replaces the original only when values change', async () => {

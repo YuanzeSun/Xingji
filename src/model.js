@@ -6,7 +6,7 @@ import { RAIL_POINTS_FARE } from './ticket-fare.js';
 import {readBoardingCode} from './bcbp.js';
 export {resolveRecordConflict} from './record-merge-metadata.js';
 import {LOOKUP_FIELDS,normalizeLookupValues,isLookupValue as isAutomatic} from './lookup-values.js';
-import {normalizeFieldSources,isFieldSourceEntry,normalizeRailFieldDates,markFieldSources,importFieldSource,hasFieldValue,matchedIdentityLocked,railBarcodeFieldLocked,railImportFieldLocked,railInvoiceFieldLocked,sourceFieldValue} from './field-sources.js';
+import {normalizeFieldSources,isFieldSourceEntry,normalizeRailFieldDates,markFieldSources,importFieldSource,hasFieldValue,profileMatchFieldLocked,railBarcodeFieldLocked,railImportFieldLocked,railInvoiceFieldLocked,sourceFieldValue} from './field-sources.js';
 import {ACTUAL_FLIGHT_FIELDS, DAY_OFFSET_FIELDS, dayOffsets, isDayOffset} from './journey-days.js';
 import {BOARDING_FIELDS,refreshGeneratedCode} from './boarding-code-state.js';
 import { normalizeRailRoute, railRouteMatches } from './rail-route-snapshot.js';
@@ -280,7 +280,7 @@ export function mergeThreeWay(baseRecords, localRecords, remoteRecords) {
     merged.lockedFields = union(l.lockedFields, r.lockedFields);
     for (const field of FIELDS.filter(key=>!['lookupValues','fieldSources'].includes(key) && !BOARDING_FIELDS.includes(key))) {
       const lv = l[field], rv = r[field], bv = b?.[field];
-      const trackFieldLock=[b,l,r].some(record=>record && (matchedIdentityLocked(record,field) || railBarcodeFieldLocked(record,field) || railImportFieldLocked(record,field)));
+      const trackFieldLock=[b,l,r].some(record=>record && (profileMatchFieldLocked(record,field) || railBarcodeFieldLocked(record,field) || railImportFieldLocked(record,field)));
       const ls=fieldState(l,field,trackFieldLock),rs=fieldState(r,field,trackFieldLock),bs=fieldState(b,field,trackFieldLock);
       if(equal(lv,rv)){
         let owner=r.lockedFields.includes(field) || (isAutomatic(l,field) && !isAutomatic(r,field)) ? r : l;
