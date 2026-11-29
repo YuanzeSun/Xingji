@@ -31,7 +31,10 @@ export const SCHEMA_VERSION = 2;
 const OPTIONAL_FIELDS = ['railInvoice', 'flightTrack', 'flightStop', 'railShowIssuer', 'marketingFlightNumber'];
 export const FIELDS = ['type', 'template', 'origin', 'destination', 'originCity', 'destinationCity', 'originCode', 'destinationCode', 'service', 'departureDate', 'departureTime', 'arrivalDate', 'arrivalTime', ...ACTUAL_FLIGHT_FIELDS, 'flightDistance', 'flightTrack', 'flightStop', 'departureZone', 'arrivalZone', 'passenger', 'identity', 'carriage', 'seat', 'seatClass', 'railStanding', 'price', 'orderNumber', 'ticketNumber', 'saleCode', 'issuer', 'railShowIssuer', 'gate', 'departureTerminal', 'arrivalTerminal', 'boardingTime', 'aircraft', 'aircraftRegistration', 'railBureau', 'railModel', 'railTrainsets', 'railPowerSupply', 'railMileage', 'railRunner', 'railCarOwner', 'railPlatform', 'railRoute', 'railJourney', 'railInvoice', ...Object.keys(SUPPLEMENT_FIELDS), 'pnr', 'ticketMarks', 'ticketCode', 'boardingCode', 'boardingCodeSource', 'boardingLegIndex', ...BOARDING_METADATA_FIELDS, 'lookupValues', 'fieldSources', 'provenance', 'deleted'];
 const flightFields = FIELDS.filter(field => field !== 'orderNumber');
-const fieldsForTransport = type => type === 'rail' ? FIELDS : flightFields;
+export const fieldsForTransport = type => type === 'rail' ? FIELDS : flightFields;
+export const RECORD_METADATA_FIELDS = ['id', 'createdAt', 'updatedAt', 'sources', 'lockedFields', 'railFieldDates'];
+export const isLockableField = (field, fields) => fields.includes(field) &&
+  !['originCity', 'destinationCity', 'lookupValues', 'fieldSources', 'boardingCodeSource'].includes(field);
 const validId = id => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(id);
 export const now = () => new Date().toISOString();
 export const clone = value => structuredClone(value);
@@ -42,7 +45,7 @@ export function deletionMarker(record, updatedAt = record.updatedAt) {
 export function createRecord(values = {}) {
   const record = Object.fromEntries(FIELDS.filter(key => !OPTIONAL_FIELDS.includes(key)).map(k => [k, '']));
   Object.assign(record, { id: crypto.randomUUID(), type: 'rail', template: DEFAULT_RAIL_TEMPLATE, departureZone: 'Asia/Shanghai', arrivalZone: 'Asia/Shanghai', provenance: 'commemorative', deleted: false, ticketMarks: [], sources: [], lockedFields: [], createdAt: now(), updatedAt: now() });
-  for (const k of [...FIELDS, 'id', 'createdAt', 'updatedAt', 'sources', 'lockedFields', 'railFieldDates']) if (Object.hasOwn(values, k)) record[k] = JOURNEY_DATE_FIELDS.includes(k) ? journeyDate(values[k]) : clone(values[k]);
+  for (const k of [...FIELDS, ...RECORD_METADATA_FIELDS]) if (Object.hasOwn(values, k)) record[k] = JOURNEY_DATE_FIELDS.includes(k) ? journeyDate(values[k]) : clone(values[k]);
   record.fieldSources=normalizeFieldSources(record.fieldSources);
   const source=importFieldSource(values.sources?.[0]?.kind);
   if (source && !Object.hasOwn(values, 'fieldSources')) {
@@ -130,7 +133,7 @@ export function validateRecord(input) {
   out.updatedAt = typeof input.updatedAt === 'string' ? input.updatedAt : now();
   out.sources = (Array.isArray(input.sources) ? input.sources : []).slice(0, 200).filter(s => s && typeof s === 'object').map(s => ({ kind: String(s.kind || 'manual').slice(0, 80), label: String(s.label || '').slice(0, 300), at: String(s.at || now()).slice(0, 40) }));
   out.sources.sort((a, b) => wireOrder(JSON.stringify(a), JSON.stringify(b)));
-  out.lockedFields = [...new Set((Array.isArray(input.lockedFields) ? input.lockedFields : []).filter(f => fields.includes(f) && !['originCity','destinationCity','lookupValues','fieldSources','boardingCodeSource'].includes(f)))].sort();
+  out.lockedFields = [...new Set((Array.isArray(input.lockedFields) ? input.lockedFields : []).filter(field => isLockableField(field, fields)))].sort();
   if (out.type !== 'flight' || !out.boardingCode) {
     for (const field of BOARDING_FIELDS) out[field] = '';
   } else {
@@ -166,10 +169,13 @@ export function validateRecord(input) {
   if (Object.keys(dates).length) out.railFieldDates = dates;
   return out;
 }
-export function archive(records) { return { format: 'xingji-archive', schemaVersion: SCHEMA_VERSION, exportedAt: now(), records: records.map(validateRecord) }; }
-export function readArchive(input) {
-  if (!input || input.format !== 'xingji-archive' || input.schemaVersion !== SCHEMA_VERSION) throw new Error('档案格式无效');
-  return validateRecords(input.records);
+export function archive(records, { preserveFields = false } = {}) {
+  return { format: 'xingji-archive', schemaVersion: SCHEMA_VERSION, exportedAt: now(),
+    records: preserveFields ? records : records.map(validateRecord) };
+}
+export function readArchive(input, { preserveFields = false } = {}) {
+  if (!input || input.format !== 'xingji-archive' || input.schemaVersion !== SCHEMA_VERSION || !Array.isArray(input.records)) throw new Error('档案格式无效');
+  return preserveFields ? input.records : validateRecords(input.records);
 }
 export function validateRecords(input) {
   if (!Array.isArray(input)) throw new Error('档案格式无效');
@@ -296,7 +302,7 @@ export function mergeThreeWay(baseRecords, localRecords, remoteRecords) {
   return { records, conflicts };
 }
 const wireOrder = (a, b) => a < b ? -1 : a > b ? 1 : 0;
-export const yearOf = r => String(journeyDate(r.departureDate)?.year || 'unknown');
+export const yearOf = r => String((!r.deleted && journeyDate(r.departureDate)?.year) || 'unknown');
 export function partition(records) {
   const years = {};
   for (const record of records) (years[yearOf(record)] ||= []).push(record);

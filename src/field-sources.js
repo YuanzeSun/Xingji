@@ -43,9 +43,12 @@ export function normalizeRailFieldDates(record, dates) {
 }
 
 const knownSource = kind => typeof kind === 'string' && Object.hasOwn(FIELD_SOURCES, kind);
-export function isFieldSourceEntry(key, kind, fields) {
-  return knownSource(kind) && !metadata.has(key) &&
+export function isSourceField(key, fields) {
+  return !metadata.has(key) &&
     (fields.includes(key) || (key.endsWith('DateYear') && JOURNEY_DATE_FIELDS.includes(key.slice(0, -4))));
+}
+export function isFieldSourceEntry(key, kind, fields) {
+  return knownSource(kind) && isSourceField(key, fields);
 }
 export function normalizeFieldSources(input) {
   return input && typeof input === 'object' && !Array.isArray(input)

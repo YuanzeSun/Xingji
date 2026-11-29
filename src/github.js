@@ -71,7 +71,7 @@ export class GitHubStore {
     };
     return { snapshot, manifest, shards };
   }
-  async read(index) {
+  async read(index, { preserveFields = false } = {}) {
     const { snapshot, manifest, shards } = index ?? await this.readArchiveIndex();
     if (!manifest) {
       if (shards.length) throw new ArchiveResetError(snapshot);
@@ -91,13 +91,13 @@ export class GitHubStore {
       }));
     }
     const records = snapshot.paths.flatMap(path => {
-      const rows = readArchive(JSON.parse(contents[path]));
+      const rows = readArchive(JSON.parse(contents[path]), { preserveFields });
       if (rows.some(record => yearOf(record) !== path.slice(8, -5))) throw new Error('云端票据年份与文件不匹配');
       return rows;
     });
     if (new Set(records.map(record => record.id)).size !== records.length) throw new Error('远端票库包含重复ID，请先导出检查');
     if (records.length !== manifest.recordCount) throw new Error('云端票据数量与索引不匹配');
-    return { ...snapshot, contents, records };
+    return { ...snapshot, contents, records, ...(preserveFields ? { storedSettings: manifest.settings } : {}) };
   }
   async resetTarget(fallbackSettings = {}) {
     await this.verify();
@@ -126,17 +126,17 @@ export class GitHubStore {
     catch(error) { let head;try{head=await this.head();}catch{}if(head!==commit.sha)throw error; }
     return {records:[],settings,head:commit.sha,generation};
   }
-  async write(records, snapshot, settings = snapshot.settings, message = 'Sync private ticket metadata') {
+  async write(records, snapshot, settings = snapshot.settings, message = 'Sync private ticket metadata', { preserveFields = false } = {}) {
     const groups = partition(records);
     const previous = partition(snapshot.records || []);
     const contents = {}, files = {}, tree = [];
     for (const year of Object.keys(groups).sort()) {
       const path = `archive/${year}.json`, unchanged = JSON.stringify(groups[year]) === JSON.stringify(previous[year]);
-      const content = unchanged && snapshot.contents?.[path] ? snapshot.contents[path] : JSON.stringify(archive(groups[year]), null, 2);
+      const content = unchanged && snapshot.contents?.[path] ? snapshot.contents[path] : JSON.stringify(archive(groups[year], { preserveFields }), null, 2);
       contents[path] = content; files[path] = await digest(content);
       if (content !== snapshot.contents?.[path]) tree.push({ path, mode: '100644', type: 'blob', content });
     }
-    tree.push({ path: 'archive/index.json', mode: '100644', type: 'blob', content: JSON.stringify({ format: 'xingji-index', schemaVersion: 1, recordCount: records.length, generation: snapshot.generation || '', files, settings: sharedSettings(settings) }, null, 2) });
+    tree.push({ path: 'archive/index.json', mode: '100644', type: 'blob', content: JSON.stringify({ format: 'xingji-index', schemaVersion: 1, recordCount: records.length, generation: snapshot.generation || '', files, settings: preserveFields ? snapshot.storedSettings : sharedSettings(settings) }, null, 2) });
     for (const path of snapshot.paths) if (!Object.hasOwn(groups, path.slice(8, -5))) tree.push({ path, mode: '100644', type: 'blob', sha: null });
     const createdTree = await this.request('/git/trees', { method: 'POST', body: JSON.stringify({ base_tree: snapshot.tree, tree }) });
     const commit = await this.request('/git/commits', { method: 'POST', body: JSON.stringify({ message, tree: createdTree.sha, parents: [snapshot.head] }) });

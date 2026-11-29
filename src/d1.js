@@ -44,9 +44,14 @@ export class D1Store {
     return result;
   }
 
-  async read() {
+  async read({ preserveFields = false } = {}) {
     for (let attempt = 0; ; attempt++) {
-      try { return (await this.#readSnapshot(this.cached?.head)) ?? this.cached; }
+      try {
+        const snapshot = await this.#readSnapshot(preserveFields ? '' : this.cached?.head);
+        if (!snapshot) return this.cached;
+        if (!preserveFields) snapshot.records = validateRecords(snapshot.records);
+        return snapshot;
+      }
       catch (error) {
         if (error.status !== 409) throw error;
         if (attempt >= 2) throw new Error('D1 票库持续更新，请稍后重试', { cause: error });
@@ -81,10 +86,10 @@ export class D1Store {
       }
       records.push(...page.records);
     }
-    return { id, head, generation, records: validateRecords(records), settings: sharedSettings(settings) };
+    return { id, head, generation, records, settings: sharedSettings(settings) };
   }
 
-  async write(records, snapshot, settings) {
+  async write(records, snapshot, settings, { preserveFields = false } = {}) {
     const previous = new Map(snapshot.records.map(record => [record.id, JSON.stringify(record)]));
     const changed = records.filter(record => {
       const before = previous.get(record.id);
@@ -92,7 +97,7 @@ export class D1Store {
       return before !== JSON.stringify(record);
     });
     return (await this.request({ body: {
-      id: snapshot.id, head: snapshot.head, records: changed.map(validateRecord), removed: [...previous.keys()],
+      id: snapshot.id, head: snapshot.head, records: preserveFields ? changed : changed.map(validateRecord), removed: [...previous.keys()],
       ...(sameSettings(settings, snapshot.settings) ? {} : { settings: sharedSettings(settings) })
     } })).head;
   }
