@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import {ACTUAL_FLIGHT_FIELDS,flightTimeWarnings,validateFlightTimes} from '../src/flight-times.js';
 import { flightConnectionTimeline } from '../src/flight-time-comparison.js';
+import { ticketDetailsMarkup } from '../src/ticket-details.js';
 import {flightCandidates,flightCompletion} from '../src/flight-lookup-model.js';
 import {createRecord,archive,readArchive} from '../src/model.js';
 import {mapFlightResult} from '../src/importers.js';
@@ -86,6 +87,18 @@ test('boarding-pass rendering and generated barcode remain based on planned time
   assert.equal(ticketSVG(planned),ticketSVG(actual));assert.match(ticketSVG(actual),/23:30/);assert.doesNotMatch(ticketSVG(actual),/00:20|04:10/);
   const code=record=>createBoardingCode({...boardingCodeDefaults({...record,passenger:'ZHANG/SAN',pnr:'ABC123'}),sequence:'25',status:'1'});
   assert.deepEqual(code(planned),code(actual));
+});
+
+test('flight details show the boarding time in the journey when the comparison timeline is unavailable', () => {
+  const record = createRecord({ ...base, boardingTime: '22:55', gate: 'E23', seat: '24K', seatClass: 'Y',
+    passenger: '示例旅客', identity: 'P00000000' });
+  const details = JSDOM.fragment(ticketDetailsMarkup(record, {}, false));
+  const journey = details.querySelector('[data-ticket-detail="journey"]');
+  assert.match(journey.querySelector('[data-detail-field="boardingTime"] dd').textContent, /^22:55/);
+  assert.equal(journey.querySelector('[data-detail-field="gate"] dd').textContent, 'E23');
+  assert.equal(journey.querySelector('[data-detail-field="seat"] dd').textContent, '24K · Y');
+  assert.equal(details.querySelector('.flight-timing-boarding'), null);
+  assert.match(details.querySelector('[data-ticket-detail="passenger"]').textContent, /P0\*{5}00/);
 });
 
 test('the connection timeline places each actual layover between flights and skips day markers across time zones', () => {

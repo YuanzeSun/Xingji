@@ -5,8 +5,8 @@ import { sameTicketFlights } from './flight-ticket-shared.js';
 
 const dayMilliseconds = 86_400_000;
 
-function boardingOnTimeline(record) {
-  if (!record.boardingTime) return null;
+export function boardingOnTimeline(record) {
+  if (!record.boardingTime || !record.departureTime || !fullDate(record.departureDate)) return null;
   const departureDay = calendarDate(record.departureDate);
   // A boarding clock time can fall on either side of midnight near the scheduled takeoff.
   const localBoarding = Date.parse(`${departureDay}T${record.boardingTime}Z`);
@@ -27,12 +27,11 @@ function difference(minutes, earlier, later, equal) {
   return `${minutes < 0 ? earlier : later} ${Math.abs(minutes)} 分钟`;
 }
 
-export function flightTimeComparison(record) {
+export function flightTimeComparison(record, boarding = boardingOnTimeline(record)) {
   const { plannedDeparture, plannedArrival, actualDeparture, actualArrival, plannedMinutes,
     actualMinutes, departureDifference, arrivalDifference } = flightTiming(record);
   if (!plannedMinutes || !actualMinutes) return '';
 
-  const boarding = boardingOnTimeline(record);
   const first = Math.min(plannedDeparture, actualDeparture, boarding?.instant ?? Infinity);
   const span = Math.max(plannedArrival, actualArrival, boarding?.instant ?? -Infinity) - first;
   const position = instant => ((instant - first) / span * 100).toFixed(3) + '%';

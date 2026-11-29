@@ -46,6 +46,14 @@ test('a fresh visitor can browse examples without GitHub, then return to the con
       assert.equal(document.querySelector('.heading-service').textContent, service);
       const times = document.querySelector('[data-ticket-detail="actual-times"]');
       assert.equal(times.querySelectorAll('[data-flight-time-comparison] .flight-timing-axis').length, 2);
+      assert.equal(times.querySelectorAll('.flight-timing-boarding').length, 1);
+      assert.equal(document.querySelector('[data-detail-field="boardingTime"]'), null);
+      const journey = document.querySelector('[data-ticket-detail="journey"]');
+      assert.ok(journey.querySelector('[data-detail-field="gate"]'));
+      assert.ok(journey.querySelector('[data-detail-field="seat"]'));
+      const passenger = document.querySelector('[data-ticket-detail="passenger"]');
+      assert.equal(passenger.querySelector('h3').textContent, '旅客');
+      assert.deepEqual([...passenger.querySelectorAll('[data-detail-field]')].map(field => field.dataset.detailField), ['passenger', 'identity']);
       const connection = times.querySelector('[data-flight-connection-timing]');
       assert.deepEqual([...connection.querySelectorAll('li > strong')].map(leg => leg.textContent), ['CA181', 'NH108']);
       assert.equal(connection.querySelectorAll('.flight-timing-range').length, 2);

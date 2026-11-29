@@ -17,7 +17,7 @@ import { fareLabel } from './ticket-fare.js';
 import { ticketFieldLabel } from './ticket-form.js';
 import { fieldSourceBadge, isRailLookupSource } from './field-sources.js';
 import { flightStopText } from './flight-stop.js';
-import { flightConnectionTimeline, flightTimeComparison } from './flight-time-comparison.js';
+import { boardingOnTimeline, flightConnectionTimeline, flightTimeComparison } from './flight-time-comparison.js';
 import { airlineNameForLabel } from './airline-codes.js';
 import { flightCarrier } from './flight-carrier.js';
 
@@ -77,7 +77,8 @@ function detailLabel(record, key, labels) {
 
 export function ticketDetailsMarkup(record, labels, hasRenderedCode, records = []) {
   const flight = record.type === 'flight';
-  const comparison = flight && flightTimeComparison(record);
+  const boardingPoint = flight && boardingOnTimeline(record);
+  const comparison = flight && flightTimeComparison(record, boardingPoint);
   const boarding = flight && (readBoardingCode(record.boardingCode, record.boardingLegIndex) || {});
   const passenger = flight ? flightPassengerName(record, boarding) : record.passenger;
   const seat = [
@@ -98,6 +99,11 @@ export function ticketDetailsMarkup(record, labels, hasRenderedCode, records = [
       ['departureTime', !comparison && (flight || isRailLookupSource(record.fieldSources?.departureTime)) && record.departureTime],
       ['arrivalDate', !comparison && record.arrivalDate && formatDate(record.arrivalDate)],
       ['arrivalTime', !comparison && record.arrivalTime],
+      ...(flight ? [
+        ['gate', record.gate],
+        ['seat', seat],
+        ['boardingTime', !(comparison && boardingPoint) && record.boardingTime]
+      ] : []),
       ...values(record, flight ? 'flightDistance' : 'railMileage'),
       ['flightStop', flight && flightStopText(record.flightStop)]
     ]],
@@ -105,12 +111,10 @@ export function ticketDetailsMarkup(record, labels, hasRenderedCode, records = [
       comparison ? [] : ACTUAL_FLIGHT_FIELDS.map(key =>
         [key, record[key] && (key.endsWith('Date') ? formatDate(record[key]) : record[key])]),
       comparison + flightConnectionTimeline(record, records)]] : []),
-    ['passenger', flight ? '旅客与登机' : '旅客与乘车', [
+    ['passenger', flight ? '旅客' : '旅客与乘车', [
       ['passenger', passenger],
       ['identity', maskIdentity(record.identity)],
-      ...values(record, ...(flight ? ['gate'] : ['railPlatform', 'gate'])),
-      ['boardingTime', flight && record.boardingTime],
-      ['seat', seat]
+      ...(!flight ? [...values(record, 'railPlatform', 'gate'), ['seat', seat]] : [])
     ]],
     ...(flight ? flightSections(record, boarding) : railSections(record, hasRenderedCode))
   ];
