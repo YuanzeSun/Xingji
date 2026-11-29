@@ -82,6 +82,16 @@ test('import review catches discrepancies and requires fresh confirmation before
   assert.equal(updated.records[0].price, '300');
 });
 
+test('duplicate supplements only add a boarding day or time if it matches the existing entry', () => {
+  const timed = flight('timed', { boardingTime: '08:00' });
+  const dated = flight('dated', { boardingDayOffset: 0 });
+  const both = flight('both', { boardingDayOffset: 0, boardingTime: '08:00' });
+  assert.deepEqual(reviewTicketImport([timed], both)[0].fields, ['boardingDayOffset']);
+  assert.deepEqual(reviewTicketImport([dated], both)[0].fields, ['boardingTime']);
+  assert.deepEqual(reviewTicketImport([timed], { ...both, boardingTime: '08:30' })[0].fields, []);
+  assert.deepEqual(reviewTicketImport([dated], { ...both, boardingDayOffset: -1 })[0].fields, []);
+});
+
 test('each railway identifier or service date can trigger review without checking passenger information', () => {
   const otherJourney = { service: 'G104', origin: '北京南', departureDate: '2026-11-16', passenger: '李四' };
   for (const [value, reason] of [

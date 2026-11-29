@@ -10,7 +10,7 @@ import {ACTUAL_FLIGHT_TIMES, FLIGHT_DAY_FIELDS, FLIGHT_TIME_PAIRS, flightDayLabe
 import {boardingGeneratorMarkup,refreshBoardingPassenger} from './boarding-code-generator.js';
 import {fieldSourceBadge,hasFieldValue,isRailPointsRecord,markFieldSources,railImportFieldLocked,refreshFieldSources} from './field-sources.js';
 import { bindIdentityInput, maskIdentity, printedIdentityHint } from './identity.js';
-import {markManualFields,applyLookupValues,lookupContext,clearLookupValues} from './lookup-values.js';
+import {markManualFields,applyLookupValues,lookupContext,clearLookupValues,isLookupValue} from './lookup-values.js';
 import { createArithmeticChallenge, arithmeticField, checkArithmeticAnswer } from './arithmetic-confirm.js';
 import { archiveSelectionMarkup, reconcileSelection } from './archive-selection.js';
 import { renderCodeData } from './barcode-data.js';
@@ -958,7 +958,8 @@ function reviewFlightBoarding(changes) {
 function reviewDuplicateTicket(incoming, review) {
   const ticketLine = record => [ticketService(record), formatDate(record.departureDate), record.departureTime,
     `${record.origin || '出发地'} → ${record.destination || '到达地'}`, record.passenger].filter(Boolean).join(' · ');
-  const fieldName = field => ({ railInvoice: '电子客票号', railStanding: '无座' })[field] || labels[field] || '行程资料';
+  const fieldName = field => ({ railInvoice: '电子客票号', railStanding: '无座' })[field] ||
+    ticketFieldLabel(field, incoming.type, labels[field] || '行程资料');
   const fieldValue = (field, record) => {
     const value = record[field];
     if (field === 'identity') return maskIdentity(value);
@@ -966,6 +967,7 @@ function reviewDuplicateTicket(incoming, review) {
     if (field === 'seat' && record.railStanding) return '无座';
     if (field === 'railInvoice') return record.railInvoice?.electronicTicketNumber || '';
     if (JOURNEY_DATE_FIELDS.includes(field)) return formatDate(value);
+    if (FLIGHT_DAY_FIELDS.includes(field)) return isFlightDayOffset(value, field) ? flightDayLabel(value) : '未填写';
     if (value && typeof value === 'object' && !Array.isArray(value)) return '有资料';
     return value === true ? '是' : value || '未填写';
   };
@@ -1351,15 +1353,8 @@ function editRecord(record, {
       return;
     }
     if (lookupContext(previousRecord)!==lookupContext(draft)) {
-      if (rescan) {
-        draft.lookupValues = {};
-        delete draft.flightTrack;
-        delete draft.flightStop;
-        delete draft.fieldSources.flightStop;
-        flightStopEditor?.refresh();
-        flightTrackPreview?.refresh();
-      }
-      else clearEditorLookupValues();
+      if (rescan) delete draft.flightTrack;
+      clearEditorLookupValues();
     }
     if (!flight && (railFields || draft.template !== previousRecord.template)) {
       const scannedRailQR = railFields ? { ...railFields, type:'rail' } : undefined;
@@ -1447,6 +1442,9 @@ function editRecord(record, {
         markFieldSources(draft, [year.name], 'manual');
       }
       else if(FIELDS.includes(key))markManualFields(draft,[key,...(['origin','destination'].includes(key) ? [key+'Code'] : [])]);
+      if (key === 'boardingTime' && draft.boardingTime !== previousRecord.boardingTime && isLookupValue(draft, 'boardingDayOffset')) {
+        writeEditorFields(applyLookupValues(draft, { boardingDayOffset: '' }, false));
+      }
       if (flight && [...BOARDING_LOYALTY_FIELDS, 'service', 'operatingFlightInput', 'marketingFlightNumber'].includes(key)) {
         if (applyFlightMembership(draft, state.settings.profile, { planEdited: key === 'frequentFlyerCarrier' })) {
           for (const field of BOARDING_LOYALTY_FIELDS) form.elements[field].value = draft[field];

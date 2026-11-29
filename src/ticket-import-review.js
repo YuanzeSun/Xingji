@@ -79,8 +79,12 @@ const excluded = new Set(['type', 'template', 'provenance', 'deleted', 'fieldSou
 
 function supplement(existing, incoming) {
   const record = clone(existing);
+  const boardingFields = ['boardingDayOffset', 'boardingTime'];
+  const boardingConflict = boardingFields.some(field => hasFieldValue(existing[field]) &&
+    hasFieldValue(incoming[field]) && existing[field] !== incoming[field]);
   for (const field of FIELDS) {
     if (excluded.has(field) || existing.lockedFields.includes(field) || !hasFieldValue(incoming[field])) continue;
+    if (boardingConflict && boardingFields.includes(field)) continue;
     const morePrecise = JOURNEY_DATE_FIELDS.includes(field) && !fullDate(existing[field]) && fullDate(incoming[field]) &&
       journeyDate(existing[field])?.year === journeyDate(incoming[field]).year;
     if (!hasFieldValue(existing[field]) || morePrecise) takeField(record, incoming, field, true);

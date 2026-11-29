@@ -5,7 +5,7 @@ import {JSDOM} from 'jsdom';
 import {archive,createRecord,readArchive} from '../src/model.js';
 import {normalizeCodeData} from '../src/barcode-data.js';
 import {refreshTicketFieldLocks} from '../src/barcode-fields.js';
-import {applyLookupValues} from '../src/lookup-values.js';
+import {applyLookupValues, markManualFields} from '../src/lookup-values.js';
 import {BOARDING_SHARED_FIELDS} from '../src/boarding-code-state.js';
 import {ticketCodeEditor,bindTicketCodeEditor} from '../src/code-editor.js';
 import {boardingGeneratorMarkup} from '../src/boarding-code-generator.js';
@@ -124,6 +124,44 @@ test('an explicit query reviews both scanned boarding fields and applies only th
     assert.equal(form.elements.boardingDayOffset.value, '-1');
     assert.equal(draft.lookupValues.boardingDayOffset, -1);
   } finally { page.dispose(); }
+});
+
+test('a boarding clock change keeps only a date that still belongs to it', async () => {
+  const source = { kind: 'flight-lookup' };
+  for (const scenario of ['scan', 'clock-only lookup', 'dated lookup with manual date']) {
+    const page = editor(async () => [{ ...schedule(), boardingDayOffset: scenario === 'clock-only lookup' ? '' : -1 }],
+      changes => changes.map(({ key }) => key));
+    const { draft, form } = page;
+    try {
+      if (scenario === 'scan') {
+        page.date('2026-05-18');
+        applyLookupValues(draft, { boardingTime: '16:00', boardingDayOffset: -1 }, true, source);
+        form.elements.boardingTime.value = '16:00';
+        form.elements.boardingDayOffset.value = '-1';
+        await page.scan();
+        assert.equal(draft.boardingTime, '18:21');
+      } else {
+        await page.scan();
+        page.date('2026-05-18');
+        if (scenario === 'clock-only lookup') {
+          applyLookupValues(draft, { boardingDayOffset: -1 }, true, source);
+        } else {
+          draft.boardingDayOffset = 0;
+          markManualFields(draft, ['boardingDayOffset']);
+        }
+        form.elements.boardingDayOffset.value = String(draft.boardingDayOffset);
+        page.query();
+        await settle();
+        assert.equal(draft.gate, 'B2');
+        assert.equal(draft.boardingTime, scenario === 'clock-only lookup' ? '16:00' : '18:21');
+      }
+      const manualDate = scenario === 'dated lookup with manual date';
+      assert.equal(draft.boardingDayOffset, manualDate ? 0 : '', scenario);
+      assert.equal(form.elements.boardingDayOffset.value, manualDate ? '0' : '', scenario);
+      assert.equal(draft.fieldSources.boardingDayOffset, manualDate ? 'manual' : undefined, scenario);
+      assert.equal(draft.lookupValues.boardingDayOffset, undefined, scenario);
+    } finally { page.dispose(); }
+  }
 });
 
 test('editing a scanned flight saves typed gate and boarding time alongside the unchanged barcode', async () => {

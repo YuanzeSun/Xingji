@@ -19,7 +19,14 @@ test('the app saves generated code edits immediately, persists provenance, and k
   window.scrollTo=()=>{};window.HTMLDialogElement.prototype.showModal=function(){this.open=true;};window.HTMLDialogElement.prototype.close=function(){this.open=false;};
   const values={passenger:'DOE/JANE',pnr:'ABC123',origin:'PEK',destination:'SHA',carrier:'CA',flightNumber:'1234',date:'2026-11-17',cabin:'Y',seat:'12A',sequence:'25',status:'1'};
   const base={type:'flight',template:'air-boarding-pass',origin:'PEK',destination:'SHA',service:'CA1234',departureDate:'2026-11-17',departureTime:'08:00',passenger:'DOE/JANE',identity:'P000001',pnr:'ABC123',seat:'12A',seatClass:'S',boardingCode:createBoardingCode(values),boardingLegIndex:'0'};
-  const generated=createRecord({...base,id:'generated',boardingCodeSource:'generated',lockedFields:['type','template','provenance','seat'],fieldSources:{type:'manual',template:'default',seat:'manual',boardingCode:'generated'}}),original=createRecord({...base,id:'original',service:'CA5678',seatClass:'Y',marketingCarrier:'MU',fieldSources:Object.fromEntries(['origin','destination','service','passenger','seat','seatClass','pnr','marketingCarrier'].map(key=>[key,'barcode'])),boardingCode:createBoardingCode({...values,flightNumber:'5678'}),boardingCodeSource:'original'});
+  const generated=createRecord({...base,id:'generated',boardingCodeSource:'generated',lockedFields:['type','template','provenance','seat'],fieldSources:{type:'manual',template:'default',seat:'manual',boardingCode:'generated'}});
+  const original = createRecord({
+    ...base, id: 'original', service: 'CA5678', seatClass: 'Y', marketingCarrier: 'MU', aircraftRegistration: 'B-0001',
+    fieldSources: { ...Object.fromEntries(['origin','destination','service','passenger','seat','seatClass','pnr','marketingCarrier'].map(key => [key, 'barcode'])),
+      departureTime: 'variflight', aircraftRegistration: 'manual' },
+    lookupValues: { departureTime: base.departureTime },
+    boardingCode: createBoardingCode({ ...values, flightNumber: '5678' }), boardingCodeSource: 'original'
+  });
   const server=await prepareCloud([generated,original]);
   const wait=async predicate=>{for(let i=0;i<300;i++){if(await predicate())return;await new Promise(resolve=>setTimeout(resolve,10));}assert.fail('Boarding editor did not settle');};
   const open=async (id, inspect)=>{document.querySelector(`[data-action="view"][data-id="${id}"]`).click();await wait(()=>document.querySelector('[data-action="edit"]:not(:disabled)'));inspect?.();document.querySelector('[data-action="edit"]').click();await wait(()=>document.querySelector('#editor-form'));};
@@ -96,22 +103,38 @@ test('the app saves generated code edits immediately, persists provenance, and k
     fill('seat','30C');fill('seatClass','J');submit();await wait(()=>!document.querySelector('dialog'));saved=server.records().find(record=>record.id==='original');assert.equal(saved.seat,'12A');assert.equal(saved.seatClass,'Y');assert.deepEqual(saved.boardingCode,original.boardingCode);
 
     await prepareCodeReader({ wasmBinary: await readFile('node_modules/zxing-wasm/dist/reader/zxing_reader.wasm') });
-    const scanned = multilegCode({ count: 1 });
-    const image = symbolImage(symbolFromCodeData(scanned), 'flight');
-    const file = {
-      width: image.width,
-      height: image.height,
-      getContext: () => ({ getContextAttributes: () => ({ alpha: false }), getImageData: () => image })
+    const scan = code => {
+      const image = symbolImage(symbolFromCodeData(code), 'flight');
+      const file = {
+        width: image.width,
+        height: image.height,
+        getContext: () => ({ getContextAttributes: () => ({ alpha: false }), getImageData: () => image })
+      };
+      const upload = document.querySelector('#code-photo');
+      Object.defineProperty(upload, 'files', { value: [file] });
+      upload.dispatchEvent(new window.Event('change', { bubbles: true }));
     };
+    await open('original');
+    assert.equal(document.querySelector('[name="departureTime"]').value, '08:00');
+    scan(createBoardingCode({ ...values, flightNumber: '5678', date: '2026-11-18' }));
+    await wait(() => document.querySelector('[name="scan-departureDate"][value="scanned"]'));
+    document.querySelector('[name="scan-departureDate"][value="scanned"]').click();
+    document.querySelector('[data-scan-confirm]').click();
+    assert.equal(document.querySelector('[name="departureTime"]').value, '');
+    assert.equal(document.querySelector('[name="aircraftRegistration"]').value, 'B-0001');
+    submit(); await wait(() => !document.querySelector('dialog'));
+    saved = server.records().find(record => record.id === 'original');
+    assert.equal(saved.departureTime, '');
+    assert.equal(saved.fieldSources.departureTime, undefined);
+    assert.equal(saved.aircraftRegistration, 'B-0001');
+
     document.querySelector('[data-action="new"][data-type="flight"]').click();
     await wait(() => document.querySelector('#editor-form'));
     fill('service', 'DL1111');
     fill('operatingFlightInput', 'UA2222');
     fill('departureDate', '2024-01-01');
     fill('price', '678.90');
-    const upload = document.querySelector('#code-photo');
-    Object.defineProperty(upload, 'files', { value: [file] });
-    upload.dispatchEvent(new window.Event('change', { bubbles: true }));
+    scan(multilegCode({ count: 1 }));
     await wait(() => document.querySelector('[name="marketingFlightNumber"]'));
     assert.equal(document.querySelector('[name="service"]').value, 'CA1234');
     assert.equal(document.querySelector('[name="service"]').readOnly, true);

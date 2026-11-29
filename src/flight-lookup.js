@@ -130,11 +130,15 @@ export function bindFlightLookup(form, { getRecord, getKey, canQuery, desktop, a
     const currentBoarding = getRecord();
     const day = 'boardingDayOffset';
     const proposedDay = candidate[day];
-    const canApplyBoardingDate = record => isFlightDayOffset(proposedDay, day) &&
-      !record.lockedFields?.includes(day) && (!isFlightDayOffset(record[day], day) || isLookupValue(record, day));
-    const boardingChanges = scannedBoardingChanges(currentBoarding, candidate).map(change =>
-      change.key === 'boardingTime' && canApplyBoardingDate(currentBoarding)
-        ? { ...change, boardingDate: flightCalendarDate(candidate, day) } : change);
+    const proposedDate = flightCalendarDate(candidate, day);
+    const dateConflicts = record => proposedDate && isFlightDayOffset(record[day], day) &&
+      record[day] !== proposedDay && !isLookupValue(record, day);
+    const boardingChanges = scannedBoardingChanges(currentBoarding, candidate).flatMap(change => {
+      if (change.key !== 'boardingTime' || !proposedDate) return [change];
+      if (!dateConflicts(currentBoarding)) return [{ ...change, boardingDate: proposedDate }];
+      summary += `飞常准返回的登机日期为 ${proposedDate}，与已填日期不同，已保留登机时间。`;
+      return [];
+    });
     if (boardingChanges.length && reviewBoarding) {
       const reviewStamp = stamp();
       const selected = await reviewBoarding(boardingChanges);
@@ -142,15 +146,18 @@ export function bindFlightLookup(form, { getRecord, getKey, canQuery, desktop, a
       const current = getRecord();
       const replacement = {};
       for (const { key, previous, value } of boardingChanges) {
-        if (selected?.includes(key) && current[key] === previous && isScannedBoardingDetail(current, key)) replacement[key] = value;
+        if (selected?.includes(key) && current[key] === previous && isScannedBoardingDetail(current, key) &&
+            (key !== 'boardingTime' || !dateConflicts(current))) replacement[key] = value;
       }
-      if (replacement.boardingTime && canApplyBoardingDate(current) && current[day] !== proposedDay) {
-        replacement[day] = proposedDay;
+      if (replacement.boardingTime && !current.lockedFields?.includes(day)) {
+        if (proposedDate && current[day] !== proposedDay) replacement[day] = proposedDay;
+        else if (!proposedDate && isLookupValue(current, day)) replacement[day] = '';
       }
       const replace = Object.keys(replacement);
       if (replace.length) {
         apply(replacement, { ...source(), replace });
-        summary += `已更新 ${replace.map(key => ticketFieldLabel(key, 'flight')).join('、')}。`;
+        summary += `已更新 ${replace.filter(key => replacement[key] !== '').map(key => ticketFieldLabel(key, 'flight')).join('、')}。`;
+        if (replacement[day] === '') summary += '已清空旧登机日期。';
       } else summary += '已保留扫码信息。';
     }
     await fillMissing(connector, summary, '本次没有可补全的航班信息。');

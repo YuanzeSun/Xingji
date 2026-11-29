@@ -7,7 +7,7 @@ import {BOARDING_LOYALTY_FIELDS,hasOriginalBoardingCode} from './boarding-metada
 import {flightEntryDraft,flightEntryRecord} from './flight-entry.js';
 import {normalizePlaces} from './places.js';
 import {railService} from './rail-journey.js';
-import {markManualFields} from './lookup-values.js';
+import {isLookupValue,markManualFields} from './lookup-values.js';
 import {flightNumberKey} from './flight-number.js';
 import {copyFieldSource,fieldSourceBadge,fieldSourceKind,markFieldSources,railBarcodeFieldLocked,railCodeEntryLocked,refreshFieldSources} from './field-sources.js';
 import {ticketFieldLocked,refreshTicketFieldLocks} from './barcode-fields.js';
@@ -166,6 +166,9 @@ export function bindTicketCodeEditor(form, draft, changed, {
       return;
     }
     const values = Object.assign({}, review?.values, ...adopted.map(({ update }) => update));
+    if (values.boardingTime && values.boardingTime !== beforeScan.boardingTime && isLookupValue(draft, 'boardingDayOffset')) {
+      values.boardingDayOffset = '';
+    }
     const added = review?.added || 0;
     const replaceCode = !draft.boardingCode || !rescan || added || values.identity || adopted.length;
     const keptOtherCarrier = review?.conflicts.some(({ key }) => key === 'frequentFlyerCarrier') && !values.frequentFlyerCarrier;
