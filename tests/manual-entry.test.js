@@ -143,6 +143,11 @@ test('manual entry always previews, validates required fields and resolves airpo
   fill('ticketNumber', '9990000000002');
   fill('price', '820.50');
   assert.equal(document.querySelector('[name="baggageDestinationCode"]'),null);
+  fill('service', 'CA');
+  submit();await wait(()=>!document.querySelector('#editor-error').hidden);
+  assert.match(document.querySelector('#editor-error').textContent, /完整航班号/);
+  assert.equal(document.querySelector('[name="service"]').getAttribute('aria-invalid'), 'true');
+  fill('service', 'CA981');
   submit();await wait(()=>!document.querySelector('#editor-error').hidden);
   assert.match(document.querySelector('#editor-error').textContent, /飞机编号格式不正确/);
   assert.equal(document.querySelector('[name="aircraftRegistration"]').getAttribute('aria-invalid'), 'true');

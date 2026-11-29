@@ -9,7 +9,7 @@ import {normalizePlaces} from './places.js';
 import {railService} from './rail-journey.js';
 import {markManualFields} from './lookup-values.js';
 import {ticketServiceNumber} from './record-kind.js';
-import {copyFieldSource,fieldSourceBadge,markFieldSources,railBarcodeFieldLocked,railCodeEntryLocked,refreshFieldSources} from './field-sources.js';
+import {copyFieldSource,fieldSourceBadge,fieldSourceKind,markFieldSources,railBarcodeFieldLocked,railCodeEntryLocked,refreshFieldSources} from './field-sources.js';
 import {ticketFieldLocked,refreshTicketFieldLocks} from './barcode-fields.js';
 import { codeCameraMarkup, bindCodeCamera } from './code-camera.js';
 import { bindBaggageTagScanner } from './baggage-tag-scanner.js';
@@ -127,7 +127,7 @@ export function bindTicketCodeEditor(form, draft, changed, {
     const previousRecord = currentRecord();
     const beforeScan = flightEntryRecord({ ...previousRecord, operatingFlightInput: form.querySelector('[data-bcbp="operatingFlight"]')?.value || '' });
     const review = read ? boardingScanReview(beforeScan, read, rescan, profile) : null;
-    const mismatchedService = savedService && review?.conflicts.some(({ key }) => key === 'service');
+    const mismatchedService = savedService && !review?.bookedService && review?.conflicts.some(({ key }) => key === 'service');
     if (rescan && (!review || review.rejected || mismatchedService)) {
       reset();
       status.textContent = '';
@@ -157,25 +157,36 @@ export function bindTicketCodeEditor(form, draft, changed, {
       }
     }
     const adopted = review?.conflicts.filter(({ key }) => selection?.choices[key] === 'scanned') || [];
+    const bookedService = review?.bookedService || '';
+    if (bookedService && !adopted.some(({ key }) => key === 'service')) {
+      reset();
+      status.textContent = '已保留现有票据。';
+      return;
+    }
     const values = Object.assign({}, review?.values, ...adopted.map(({ update }) => update));
     const added = review?.added || 0;
     const replaceCode = !draft.boardingCode || !rescan || added || values.identity || adopted.length;
     const carrier = read?.frequentFlyerCarrier;
     const keptOtherCarrier = review?.conflicts.some(({ key }) => key === 'frequentFlyerCarrier') && !values.frequentFlyerCarrier;
+    const clearedOtherMembership = values.frequentFlyerCarrier && values.frequentFlyerNumber === '';
     const memberNumber = carrier && !read.frequentFlyerNumber && !keptOtherCarrier &&
-      !draft.frequentFlyerNumber?.trim() && !ticketFieldLocked(draft, 'frequentFlyerNumber') && profileMembershipNumber(profile, carrier);
-    reset();
-    status.textContent = !rescan ? '已读取并重建 ' + code.format :
-      added ? `已补充 ${added} 项资料` : review?.conflicts.length ? '已按选择核对扫码资料' : '扫码资料一致';
-    error.textContent = '';
-    if (memberNumber) {
+      (clearedOtherMembership || (!draft.frequentFlyerNumber?.trim() && !ticketFieldLocked(draft, 'frequentFlyerNumber'))) &&
+      profileMembershipNumber(profile, carrier);
+    const applyMemberNumber = () => {
       draft.frequentFlyerNumber = memberNumber;
       if (form.elements.frequentFlyerNumber) form.elements.frequentFlyerNumber.value = memberNumber;
       markFieldSources(draft, ['frequentFlyerNumber'], 'profile');
       status.textContent += ' · 已从个人资料填入会员号';
-    }
+    };
+    reset();
+    status.textContent = !rescan ? '已读取并重建 ' + code.format :
+      added ? `已补充 ${added} 项资料` : review?.conflicts.length ? '已按选择核对扫码资料' : '扫码资料一致';
+    error.textContent = '';
     if (!replaceCode) {
-      if (memberNumber) changed({ previousRecord, rescan });
+      if (memberNumber) {
+        applyMemberNumber();
+        changed({ previousRecord, rescan });
+      }
       return;
     }
 
@@ -183,15 +194,17 @@ export function bindTicketCodeEditor(form, draft, changed, {
     draft.boardingCodeSource = 'original';
     draft.boardingLegIndex = index;
     draft.service = beforeScan.service;
-    draft.marketingFlightNumber = beforeScan.marketingFlightNumber || '';
-    copyFieldSource(draft, beforeScan, 'marketingFlightNumber');
+    draft.marketingFlightNumber = bookedService || beforeScan.marketingFlightNumber || '';
+    if (bookedService) markFieldSources(draft, ['marketingFlightNumber'], fieldSourceKind(beforeScan, 'service') || 'manual');
+    else copyFieldSource(draft, beforeScan, 'marketingFlightNumber');
     delete draft.operatingFlightInput;
     if (form.elements.service) form.elements.service.value = draft.service;
     markManualFields(draft, [field]);
     markFieldSources(draft, [field], 'barcode');
     const filled = Object.keys(values);
     Object.assign(draft, values);
-    markFieldSources(draft, filled, 'barcode');
+    const fromCode = [...filled, ...(review?.confirmed || [])];
+    markFieldSources(draft, fromCode, 'barcode');
     if (ticketServiceNumber(draft.service) === ticketServiceNumber(read.service)) markFieldSources(draft, ['service'], 'barcode');
     draft.lockedFields = draft.lockedFields.filter(key => !Object.hasOwn(values, key));
     if (values.identity) {
@@ -199,7 +212,8 @@ export function bindTicketCodeEditor(form, draft, changed, {
       draft.lockedFields.sort();
       markFieldSources(draft, ['identity'], review.identitySource);
     }
-    for (const key of filled) delete draft.lookupValues[key];
+    for (const key of fromCode) delete draft.lookupValues[key];
+    if (memberNumber) applyMemberNumber();
     normalizePlaces(draft);
     for (const key of filled) {
       if (key === 'departureDate') writeTicketDate(form, key, draft[key]);

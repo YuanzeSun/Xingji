@@ -5,6 +5,7 @@ import { isAnonymousRedTemplate } from './rail-template.js';
 import { railQRNeedsField } from './rail-ticket-qr.js';
 import { isRailPointsRecord } from './field-sources.js';
 import { RAIL_POINTS_FARE } from './ticket-fare.js';
+import { flightCarrierCode } from './flight-carrier.js';
 
 export const barcodeRequiredMark = '<b class="required-mark barcode-required-mark" aria-label="生成条码必填">*</b>';
 
@@ -59,10 +60,15 @@ export const missingTicketFields = record => requiredRecordFields(record).filter
 export function validateTicketForm(record) {
   requireCompleteIdentity(record.identity);
   const fields = missingTicketFields(record);
-  if (!fields.length) return validateFlightTimes(record);
-  const key = fields[0], error = new Error('请填写' + (key === 'price' && record.template === 'rail-refund-receipt' ? '退票费' : ticketFieldLabel(key, record.type)));
-  error.fields = fields;
-  throw error;
+  if (fields.length) {
+    const key = fields[0];
+    const label = key === 'price' && record.template === 'rail-refund-receipt' ? '退票费' : ticketFieldLabel(key, record.type);
+    throw Object.assign(new Error('请填写' + label), { fields });
+  }
+  if (record.type === 'flight' && !flightCarrierCode(record.service)) {
+    throw Object.assign(new Error('请填写完整航班号，例如 CA181'), { fields: ['service'] });
+  }
+  return validateFlightTimes(record);
 }
 
 export function ticketFormFeedback(form, getRecord) {

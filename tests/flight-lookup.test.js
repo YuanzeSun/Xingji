@@ -26,7 +26,9 @@ test('one explicit flight lookup uses the existing negotiated MCP connection and
     assert.deepEqual(calls[2].params, { name: 'getFlightStatus', arguments: { fnum: 'CA181', date: input.departureDate, dep: 'PEK', arr: 'HND' } });
     assert.equal(JSON.stringify(calls).includes('PRIVATE'), false);
     calls.length = 0;
-    for (const extra of [{ departureDate: '2026-07' }, { departureDate: '2026-02-30' }, { service: 'CA181&key=private' }, { type: 'rail' }]) await assert.rejects(new FlightConnector('test-key').flightStatus({ ...input, ...extra }));
+    for (const extra of [{ departureDate: '2026-07' }, { departureDate: '2026-02-30' }, { service: 'CA181&key=private' }, { origin: '我的机场记录' }, { type: 'rail' }]) {
+      await assert.rejects(new FlightConnector('test-key').flightStatus({ ...input, ...extra }));
+    }
     assert.equal(calls.length, 0);
   } finally { globalThis.fetch = original; }
 });
@@ -138,16 +140,21 @@ test('departure-terminal and registration aliases are reused without introducing
 });
 
 test('completion protects nonempty and manually corrected fields, private ticket data and unmatched handwritten endpoints', () => {
-  const target = record({ passenger: '示例旅客', identity: 'P000001', seat: '24K', seatClass: 'Y', price: '580', pnr: 'ABC123', aircraftRegistration: 'B-0001', departureTime: '07:55', origin: '我的机场记录', lockedFields: ['gate'] });
+  const target = record({ passenger: '示例旅客', identity: 'P000001', seat: '24K', seatClass: 'Y', price: '580', pnr: 'ABC123', aircraftRegistration: 'B-0001', departureTime: '07:55', origin: 'PEK', lockedFields: ['gate'] });
   const candidate = flightCandidates(payload([row({ passenger: 'DO NOT COPY', price: '9999', FlightAircraftReg: 'DO NOT COPY' })]), input)[0];
   const changes = flightCompletion(target, candidate), before = JSON.stringify(target);
   assert.equal(changes.departureTime, undefined); assert.equal(changes.gate, undefined); assert.equal(changes.originCode, undefined);
-  assert.equal(changes.departureTerminal, undefined); assert.equal(changes.arrivalTerminal, 'T2');
+  assert.equal(changes.departureTerminal, 'T3'); assert.equal(changes.arrivalTerminal, 'T2');
   assert.equal(changes.destinationCode, 'HND'); assert.equal(changes.aircraft, 'A330-300');
   for (const key of ['passenger', 'identity', 'seat', 'seatClass', 'price', 'pnr', 'aircraftRegistration', 'boardingCode', 'ticketNumber']) assert.equal(changes[key], undefined);
   assert.equal(JSON.stringify(target), before);
   assert.deepEqual(flightCompletion(target, { ...candidate, departureDate: '2026-07-19' }), {});
   assert.deepEqual(flightCompletion(record({ origin: 'PVG' }), candidate), {});
+  const handwritten = record({ origin: '我的机场记录' });
+  assert.deepEqual(flightCompletion(handwritten, candidate), {});
+  assert.throws(() => flightQuery(handwritten), /确认出发机场/);
+  assert.throws(() => flightQuery({ ...target, destination: '东京羽田', destinationCode: 'NRT' }), /确认到达机场/);
+  assert.equal(flightQuery({ ...input, origin: 'ZZZ' }).dep, 'ZZZ');
 });
 
 function component({ rows, lookup, applyTrack, desktop = () => true } = {}) {

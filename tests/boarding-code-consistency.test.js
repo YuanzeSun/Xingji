@@ -10,6 +10,7 @@ import {boardingGeneratorMarkup} from '../src/boarding-code-generator.js';
 import {BOARDING_SHARED_FIELDS} from '../src/boarding-code-state.js';
 import {flightEntryDraft} from '../src/flight-entry.js';
 import {taggedBoardingPayload} from './helpers/tagged-boarding-code.js';
+import {multilegCode} from './helpers/multileg-boarding-code.js';
 
 const values={passenger:'DOE/JANE',pnr:'ABC123',origin:'PEK',destination:'SHA',carrier:'CA',flightNumber:'1234',date:'2026-11-17',cabin:'Y',seat:'12A',sequence:'25',status:'3'};
 const flight=extra=>createRecord({type:'flight',template:'air-boarding-pass',passenger:'DOE/JANE',pnr:'ABC123',origin:'PEK',destination:'SHA',service:'CA1234',departureDate:'2026-11-17',seat:'12A',seatClass:'S',boardingLegIndex:'0',...extra});
@@ -173,15 +174,79 @@ test('a day-366 scan clears a previously entered common year and keeps the scann
   } finally { page.dispose(); }
 });
 
-test('a first scan in an existing ticket marks a matching departure day as scanned', async () => {
-  const draft = flight({ seatClass: 'Y', fieldSources: { departureDate: 'manual' } });
+test('a first scan in an existing ticket locks fields confirmed by the code', async () => {
+  const draft = flight({ seatClass: 'Y', fieldSources: { departureDate: 'manual', seat: 'manual', pnr: 'manual' } });
   const page = savedEditor(draft);
   try {
     await page.scan(createBoardingCode(values, 'QRCode'));
     assert.equal(draft.boardingCodeSource, 'original');
     assert.equal(draft.fieldSources.departureDate, 'barcode');
     assert.equal(calendarDate(draft.departureDate), '2026-11-17');
+    for (const key of ['pnr', 'seat', 'seatClass', 'origin', 'destination']) {
+      assert.equal(draft.fieldSources[key], 'barcode', key);
+      assert.equal(page.form.elements[key].readOnly, true, key);
+    }
   } finally { page.dispose(); }
+});
+
+test('a saved hand-entered booking can adopt the carrier shown by a matching codeshare scan', async () => {
+  const code = multilegCode({ count: 1 });
+  const booking = { service: 'LH4321', origin: 'PEK', destination: 'PVG', departureDate: '2024-12-31',
+    passenger: 'ZHANG/SAN', seatClass: 'Y', fieldSources: { service: 'manual' } };
+  const draft = flight(booking), page = savedEditor(draft);
+  try {
+    await page.scan(code);
+    const choice = value => page.form.querySelector('[name="scan-service"][value="' + value + '"]').click();
+    const confirm = () => page.form.querySelector('[data-scan-confirm]').click();
+    assert.match(page.form.querySelector('[data-scan-conflict="service"]').textContent, /购票 LH4321.*CA1234/);
+    choice('existing'); confirm();
+    assert.equal(draft.service, 'LH4321');
+    assert.equal(draft.boardingCode, '');
+    await page.scan(code);
+    choice('scanned'); confirm();
+    const [saved] = readArchive(archive([draft]));
+    assert.equal(saved.service, 'CA1234');
+    assert.equal(saved.marketingFlightNumber, 'LH4321');
+    assert.equal(saved.marketingCarrier, 'LH');
+    assert.equal(saved.fieldSources.service, 'barcode');
+    assert.equal(saved.fieldSources.marketingFlightNumber, 'manual');
+    assert.deepEqual(saved.boardingCode, code);
+  } finally { page.dispose(); }
+  const wrongDate = savedEditor(flight({ ...booking, departureDate: '2024-12-30' }));
+  try {
+    await wrongDate.scan(code);
+    assert.match(wrongDate.form.querySelector('#code-error').textContent, /已拒绝录入/);
+    assert.equal(wrongDate.draft.service, 'LH4321');
+  } finally { wrongDate.dispose(); }
+});
+
+test('a scan changes a loyalty plan and its membership number together', async () => {
+  const code = multilegCode({ count: 1 });
+  const withoutNumber = atob(code.rawBytes).replace('LH CA 00000123456789  ', 'LH LH ' + ' '.repeat(16));
+  const next = normalizeCodeData({ ...code, rawBytes: btoa(withoutNumber) });
+  assert.equal(readBoardingCode(next).frequentFlyerCarrier, 'LH');
+  assert.equal(readBoardingCode(next).frequentFlyerNumber, undefined);
+  for (const profile of [{}, { memberships: [{ program: 'LH', number: '0000025000' }] }]) {
+    const draft = flight({ origin: 'PEK', destination: 'PVG', departureDate: '2024-12-31',
+      passenger: 'ZHANG/SAN', seatClass: 'Y', frequentFlyerCarrier: 'CA', frequentFlyerNumber: '111111111',
+      boardingCode: code, boardingCodeSource: 'original', fieldSources: { frequentFlyerCarrier: 'barcode', frequentFlyerNumber: 'barcode' } });
+    const page = savedEditor(draft, { profile });
+    try {
+      await page.scan(next);
+      const confirm = () => page.form.querySelector('[data-scan-confirm]').click();
+      assert.equal(page.form.querySelector('[data-scan-conflict="frequentFlyerNumber"]'), null);
+      page.form.querySelector('[name="scan-frequentFlyerCarrier"][value="existing"]').click();
+      confirm();
+      assert.equal(draft.frequentFlyerCarrier, 'CA');
+      assert.equal(draft.frequentFlyerNumber, '111111111');
+      await page.scan(next);
+      page.form.querySelector('[name="scan-frequentFlyerCarrier"][value="scanned"]').click();
+      confirm();
+      assert.equal(draft.frequentFlyerCarrier, 'LH');
+      assert.equal(draft.frequentFlyerNumber, profile.memberships?.[0].number || '');
+      assert.equal(draft.fieldSources.frequentFlyerNumber, profile.memberships ? 'profile' : undefined);
+    } finally { page.dispose(); }
+  }
 });
 
 test('generated codes update after edits, preserve adopted settings, and synchronously flush before saving',async()=>{

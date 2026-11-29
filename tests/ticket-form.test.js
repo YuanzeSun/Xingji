@@ -6,6 +6,7 @@ import { mergeBackupRecords, createRecord } from '../src/model.js';
 test('rail and flight require their visible essential fields, with carriage limited to rail', () => {
   for (const type of ['rail', 'flight']) {
     const record = { type, ...Object.fromEntries(requiredTicketFields(type).map(key => [key,key==='departureDate'?'2026-11-18':'value'])) };
+    record.service = type === 'flight' ? 'CA181' : 'G21';
     assert.doesNotThrow(() => validateTicketForm(record));
     for (const key of requiredTicketFields(type)) assert.throws(() => validateTicketForm({ ...record, [key]: ' ' }), new RegExp(ticketFieldLabel(key, type)));
     if (type === 'flight') {

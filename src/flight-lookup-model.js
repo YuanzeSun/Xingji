@@ -1,9 +1,8 @@
 import {sameDate} from './journey-date.js';
 import { createRecord, validDate } from './model.js';
-import { resolvePlace } from './places.js';
 import { AIRPORT_TIMEZONES } from './data/airport-timezones.js';
 import { normalizeAircraftRegistration, reconcileAircraft } from './aircraft.js';
-import { flightNumber, flightQuery } from './flight-query.js';
+import { flightAirportCode, flightNumber, flightQuery } from './flight-query.js';
 import { flightLookupService } from './record-kind.js';
 import { airportCode, normalizeFlightStop } from './flight-stop.js';
 import { ticketFieldLocked } from './barcode-fields.js';
@@ -151,7 +150,7 @@ export function flightLookupNeeds(record) {
   let airports = false, terminals = false;
   for (const [side, terminal] of airportTerminals) {
     const code = side + 'Code';
-    if ((record[side] || record[code]) && resolvePlace(record, side).status !== 'matched') continue;
+    if (flightAirportCode(record, side) === undefined) continue;
     airports ||= Boolean(canCompletePair(record, [side, code]));
     terminals ||= canFill(record, terminal);
   }
@@ -170,8 +169,8 @@ const sameFlight = (record, candidate) => record.type === 'flight' && candidate.
 export function scannedBoardingChanges(record, candidate) {
   const fields = BOARDING_CHANGE_FIELDS.filter(key => isScannedBoardingDetail(record, key) && candidate[key]);
   if (!fields.length || !sameFlight(record, candidate) || !airportTerminals.every(([side]) => {
-    const current = resolvePlace(record, side), found = resolvePlace(candidate, side);
-    return current.status === 'matched' && found.status === 'matched' && current.code === found.code;
+    const current = flightAirportCode(record, side);
+    return current && current === flightAirportCode(candidate, side);
   })) return [];
   const gateKey = value => value.normalize('NFKC').replace(/\s+/gu, '').toUpperCase();
   return fields.flatMap(key => {
@@ -187,13 +186,10 @@ export function flightCompletion(record, candidate) {
   const changes = {};
   const fill = (field, value) => { if (canFill(record, field) && value) changes[field] = value; };
   for (const [side, terminal] of airportTerminals) {
-    const code = side + 'Code', existing = resolvePlace(record, side), found = resolvePlace(candidate, side);
-    if (existing.status === 'matched' && (found.status !== 'matched' || existing.code !== found.code)) return {};
-    const blank = !record[side]?.trim() && !record[code]?.trim();
-    // Never attach a provider airport code to an unrelated handwritten name.
-    if (!blank && existing.status !== 'matched') continue;
+    const code = side + 'Code', existing = flightAirportCode(record, side), found = flightAirportCode(candidate, side);
+    if (existing === undefined || !found || (existing && existing !== found)) return {};
     if (canCompletePair(record, [side, code])) { fill(side, candidate[side]); fill(code, candidate[code]); }
-    if (found.status === 'matched') fill(terminal, candidate[terminal]);
+    fill(terminal, candidate[terminal]);
   }
   for (const field of [...scheduleFields, 'aircraftRegistration']) fill(field, candidate[field]);
   for (const pair of timePairs) {
