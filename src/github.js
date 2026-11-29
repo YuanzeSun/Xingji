@@ -145,11 +145,12 @@ export class GitHubStore {
     return commit.sha;
   }
 }
-export async function synchronize(store, base, local, resolutions = {}, { baseHead = '', baseGeneration = '', baseSettings, localSettings, remoteSnapshot } = {}) {
+export async function synchronize(store, base, local, resolutions = {}, { baseHead = '', baseGeneration = '', baseSettings, localSettings, remoteSnapshot, readOnly = false } = {}) {
   const snapshot = remoteSnapshot ?? await store.read();
   if (baseHead && snapshot.initialized === false) throw new ArchiveResetError(snapshot);
   if (baseHead && (snapshot.generation || '') !== baseGeneration) throw new ArchiveResetError(snapshot, true);
   if (baseHead && store.assertDescendant) await store.assertDescendant(baseHead, snapshot.head);
+  if (readOnly && snapshot.initialized !== false) return { ...snapshot, conflicts: [] };
   const merge = mergeThreeWay(...[base, local, snapshot.records].map(deduplicateRecords));
   const settingMerge = mergeSettings(baseSettings, localSettings, snapshot.settings);
   const unresolved = [];

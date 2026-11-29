@@ -1330,8 +1330,7 @@ function editRecord(record, {
       if (!number) return;
       form.elements.frequentFlyerCarrier.value = draft.frequentFlyerCarrier = carrier;
       form.elements.frequentFlyerNumber.value = draft.frequentFlyerNumber = number;
-      markManualFields(draft, BOARDING_LOYALTY_FIELDS);
-      markFieldSources(draft, BOARDING_LOYALTY_FIELDS, 'profile');
+      markManualFields(draft, BOARDING_LOYALTY_FIELDS, 'profile');
       editor.dirty = true;
       refreshFieldSources(form, draft);
       return;
@@ -2056,11 +2055,9 @@ async function doSync(resolutions = {}, { retryRejected = false } = {}) {
               break;
             }
           }
-          const base = needsMerge ? captured.base : remoteSnapshot.records;
-          const local = needsMerge ? captured.records : remoteSnapshot.records;
-          result = await synchronize(store, base, local, resolutions, {
+          result = await synchronize(store, captured.base, captured.records, resolutions, {
             baseHead: meta.head, baseGeneration: meta.generation || '', baseSettings: captured.settingsBase,
-            localSettings: captured.settings, remoteSnapshot
+            localSettings: captured.settings, remoteSnapshot, readOnly: !needsMerge
           });
           break;
         } catch (error) {

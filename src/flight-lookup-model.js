@@ -25,7 +25,7 @@ function airportTime(value, zone) {
 
 function optionalFlightTime(departure, event, dayField) {
   const day = event ? flightDayOffset(departure.date, event.date) : '';
-  return isFlightDayOffset(day) ? { [dayField]: day, [OPTIONAL_FLIGHT_TIMES[dayField]]: event.time } : {};
+  return day === '' ? {} : { [dayField]: day, [OPTIONAL_FLIGHT_TIMES[dayField]]: event.time };
 }
 
 function scheduleRow(row, fnum) {
@@ -192,21 +192,21 @@ export function scannedBoardingChanges(record, candidate) {
 export function flightCompletion(record, candidate) {
   if (!sameFlight(record, candidate)) return {};
   const changes = {};
-  const fill = (field, value) => { if (canFill(record, field) && hasFieldValue(value)) changes[field] = value; };
+  const fill = field => { if (canFill(record, field) && hasFieldValue(candidate[field])) changes[field] = candidate[field]; };
   for (const [side, terminal] of airportTerminals) {
     const code = side + 'Code', existing = flightAirportCode(record, side), found = flightAirportCode(candidate, side);
     if (existing === undefined || !found || (existing && existing !== found)) return {};
-    if (canCompletePair(record, [side, code])) { fill(side, candidate[side]); fill(code, candidate[code]); }
-    fill(terminal, candidate[terminal]);
+    if (canCompletePair(record, [side, code])) { fill(side); fill(code); }
+    fill(terminal);
   }
-  for (const field of [...scheduleFields, 'aircraftRegistration']) fill(field, candidate[field]);
+  for (const field of [...scheduleFields, 'aircraftRegistration']) fill(field);
   for (const pair of timePairs) {
     const [day, time] = pair;
     if (!isFlightDayOffset(candidate[day]) || !candidate[time]) continue;
     if ((isFlightDayOffset(record[day]) && record[day] !== candidate[day]) || (record[time] && record[time] !== candidate[time])) continue;
     if (!canCompletePair(record, pair)) continue;
-    fill(day, candidate[day]);
-    fill(time, candidate[time]);
+    fill(day);
+    fill(time);
   }
   if (canFillFlightStop(record)) {
     const stop = normalizeFlightStop({ ...record, ...changes }, candidate.flightStop);

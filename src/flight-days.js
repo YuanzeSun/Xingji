@@ -16,6 +16,7 @@ export function requireStoredFlightDays(record) {
 }
 
 export function flightCalendarDate(record, field) {
+  if (field === 'departureDate') return calendarDate(record.departureDate);
   const offset = record[field];
   if (!isFlightDayOffset(offset)) return '';
   const departure = calendarDate(record.departureDate);

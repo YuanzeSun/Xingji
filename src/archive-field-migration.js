@@ -3,7 +3,7 @@ import { isSourceField } from './field-sources.js';
 import { isScannedBoardingDetail } from './boarding-metadata.js';
 import { fieldsForTransport, isLockableField, RECORD_METADATA_FIELDS, validateRecord } from './model.js';
 import { calendarDate, dateLabel } from './journey-date.js';
-import { FLIGHT_DAY_FIELDS, flightDayOffset, isFlightDayOffset } from './flight-days.js';
+import { flightDayOffset, isFlightDayOffset } from './flight-days.js';
 import { ticketService } from './record-kind.js';
 import { escape as e } from './html.js';
 
@@ -21,13 +21,17 @@ const legacyFlightDates = {
   actualArrivalDate: 'actualArrivalDayOffset'
 };
 
-function migrateFlightDates(row, record, converted) {
+function migrateFlightDates(row, record, { converted, added }) {
   for (const [legacy, field] of Object.entries(legacyFlightDates)) {
+    if (!row[legacy] && !Object.hasOwn(record, field)) {
+      record[field] = '';
+      added.push(field);
+    }
     if (!row[legacy] || isFlightDayOffset(record[field])) continue;
     const date = calendarDate(row[legacy]);
     const departure = calendarDate(row.departureDate);
     const offset = flightDayOffset(departure, date);
-    if (!isFlightDayOffset(offset)) {
+    if (offset === '') {
       throw new Error(`${row.service || '机票'} · ${legacy}：${date || '日期不完整'}；计划起飞 ${departure || '日期不完整'}。无法转换为 +0 至 +2 天。`);
     }
     record[field] = offset;
@@ -43,7 +47,8 @@ function migrateFlightDates(row, record, converted) {
   }
 }
 
-function cleanRecord(row, removed, converted, added) {
+function cleanRecord(row, changes) {
+  const { removed } = changes;
   if (!row || typeof row !== 'object' || Array.isArray(row)) throw new Error('票据不是有效对象');
   if (row.deleted === true) {
     if (typeof row.updatedAt !== 'string') throw new Error('删除标记缺少更新时间');
@@ -69,14 +74,7 @@ function cleanRecord(row, removed, converted, added) {
       return false;
     });
   }
-  if (row.type === 'flight') {
-    migrateFlightDates(row, record, converted);
-    for (const field of FLIGHT_DAY_FIELDS) {
-      if (Object.hasOwn(record, field)) continue;
-      record[field] = '';
-      added.push(field);
-    }
-  }
+  if (row.type === 'flight') migrateFlightDates(row, record, changes);
   return record;
 }
 
@@ -88,8 +86,9 @@ export function planArchiveFieldMigration(snapshot) {
     try {
       if (ids.has(row?.id)) throw new Error('存在重复的票据编号');
       ids.add(row?.id);
-      const removed = [], converted = [], added = [];
-      const record = cleanRecord(row, removed, converted, added);
+      const changesForRow = { removed: [], converted: [], added: [] };
+      const record = cleanRecord(row, changesForRow);
+      const { removed, converted, added } = changesForRow;
       const checked = validateRecord(record);
       records.push(record);
       validated.push(checked);

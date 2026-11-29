@@ -40,7 +40,7 @@ export function validateFlightTimes(record) {
     // Both times use the same airport clock. Compare its readings if an instant cannot be resolved.
     const difference = Number.isFinite(elapsed) ? elapsed :
       localInstant(flightCalendarDate(record, actualDate), record[actualTime], 'UTC') -
-        localInstant(plannedDate === 'departureDate' ? record.departureDate : flightCalendarDate(record, plannedDate), record[plannedTime], 'UTC');
+        localInstant(flightCalendarDate(record, plannedDate), record[plannedTime], 'UTC');
     if (Math.abs(difference) > oneDay) {
       throw Object.assign(new Error(`计划${label}与实际${label}时间相差超过 24 小时，请核对日期和时间。`), {
         fields: [actualDate, actualTime]

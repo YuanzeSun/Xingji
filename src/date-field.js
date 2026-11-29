@@ -114,8 +114,8 @@ export function bindTicketDates(form,getRecord) {
         const digits = target.value.normalize('NFKC').replace(/[^0-9]/g, '').slice(0, 2);
         if (target.value !== digits) target.value = digits;
       }
-      if (target === month || target === year) {
-        if (day.tagName === 'SELECT') day.innerHTML = options(daysInMonth(year.value, month.value), day.value, '日');
+      if ((target === month || target === year) && day.tagName === 'SELECT') {
+        day.innerHTML = options(daysInMonth(year.value, month.value), day.value, '日');
       }
     }
     const date=readTicketDate(form,key,record);form.elements[key].value=calendarDate(date);

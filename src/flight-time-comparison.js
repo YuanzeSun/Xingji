@@ -1,5 +1,4 @@
 import { escape as e } from './html.js';
-import { calendarDate, fullDate } from './journey-date.js';
 import { flightCalendarDate } from './flight-days.js';
 import { flightsInDepartureOrder, flightTiming, localInstant } from './journey-duration.js';
 import { sameTicketFlights } from './flight-ticket-shared.js';
@@ -7,8 +6,9 @@ import { sameTicketFlights } from './flight-ticket-shared.js';
 const dayMilliseconds = 86_400_000;
 
 export function boardingOnTimeline(record) {
-  if (!record.boardingTime || !record.departureTime || !fullDate(record.departureDate)) return null;
-  const departureDay = calendarDate(record.departureDate);
+  if (!record.boardingTime || !record.departureTime) return null;
+  const departureDay = flightCalendarDate(record, 'departureDate');
+  if (departureDay.length !== 10) return null;
   // A boarding clock time can fall on either side of midnight near the scheduled takeoff.
   const localBoarding = Date.parse(`${departureDay}T${record.boardingTime}Z`);
   const localDeparture = Date.parse(`${departureDay}T${record.departureTime}Z`);
@@ -19,8 +19,7 @@ export function boardingOnTimeline(record) {
 }
 
 function clock(time, date, label) {
-  const day = calendarDate(date);
-  return `<time class="flight-timing-clock" datetime="${e(day)}T${e(time)}"><span class="visually-hidden">${label}</span><strong>${e(time)}</strong><small>${e(day)}</small></time>`;
+  return `<time class="flight-timing-clock" datetime="${e(date)}T${e(time)}"><span class="visually-hidden">${label}</span><strong>${e(time)}</strong><small>${e(date)}</small></time>`;
 }
 
 function difference(minutes, earlier, later, equal) {
@@ -48,7 +47,7 @@ export function flightTimeComparison(record, boarding = boardingOnTimeline(recor
 
   return `<div class="flight-time-comparison" data-flight-time-comparison>
     <div class="flight-timing-row flight-timing-head" aria-hidden="true"><span></span><span>起飞</span><span>当地时间</span><span>落地</span></div>
-    ${row('planned', '计划', plannedDeparture, plannedArrival, clock(record.departureTime, record.departureDate, '起飞'), clock(record.arrivalTime, flightCalendarDate(record, 'arrivalDayOffset'), '落地'))}
+    ${row('planned', '计划', plannedDeparture, plannedArrival, clock(record.departureTime, flightCalendarDate(record, 'departureDate'), '起飞'), clock(record.arrivalTime, flightCalendarDate(record, 'arrivalDayOffset'), '落地'))}
     ${row('actual', '实际', actualDeparture, actualArrival, clock(record.actualDepartureTime, flightCalendarDate(record, 'actualDepartureDayOffset'), '起飞'), clock(record.actualArrivalTime, flightCalendarDate(record, 'actualArrivalDayOffset'), '落地'), boarding)}
     <dl class="flight-timing-differences">
       <div><dt>起飞较计划</dt><dd>${difference(departureDifference, '提前', '晚', '准点')}</dd></div>
@@ -59,8 +58,7 @@ export function flightTimeComparison(record, boarding = boardingOnTimeline(recor
 }
 
 function connectionEndpoint(airport, time, date, label) {
-  return `<div class="flight-connection-endpoint"><span>${e(airport)}</span>${time && fullDate(date)
-    ? clock(time, date, label) : '—'}</div>`;
+  return `<div class="flight-connection-endpoint"><span>${e(airport)}</span>${time && date ? clock(time, date, label) : '—'}</div>`;
 }
 
 function transferDuration(gap) {

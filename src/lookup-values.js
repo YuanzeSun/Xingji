@@ -25,9 +25,9 @@ export function normalizeLookupValues(input) {
   }
   return result;
 }
-export function markManualFields(record,fields) {
+export function markManualFields(record, fields, source = 'manual') {
   fields=fields.filter(key=>!ticketFieldLocked(record,key));
-  markFieldSources(record,fields,'manual');
+  markFieldSources(record,fields,source);
   record.lookupValues={...record.lookupValues};
   const locked=new Set(record.lockedFields || []);
   for(const key of fields){locked.add(key);delete record.lookupValues[key];}
