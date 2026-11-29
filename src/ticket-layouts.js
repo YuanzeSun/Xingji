@@ -14,6 +14,7 @@ import { codeSize, renderCodeData } from './barcode-data.js';
 import { uppercaseName } from './uppercase-input.js';
 import { renderBoardingCode, boardingCodeSize } from './boarding-code.js';
 import { airlineLogo } from './airline-logo.js';
+import { AIRLINE_LOGO_DEFAULT_SOURCE } from './data/airline-logos.js';
 import { isRefundReceipt } from './record-kind.js';
 import { POINTS_FARE_LABEL, RAIL_POINTS_FARE } from './ticket-fare.js';
 import { isAnonymousRedTemplate, isOldRedTemplate, isRailReceiptTemplate } from './rail-template.js';
@@ -378,7 +379,7 @@ function flight(r) {
   return `<g data-boarding-language="${presentation.language}" lang="${presentation.language === 'zh' ? 'zh-CN' : 'en'}"><g${baggage ? ` transform="translate(0 ${baggageOverhang + baggageExtraHeight(baggage)})"` : ''}><rect width="1230" height="500" rx="3" fill="#fffdf6"/>
   <path data-boarding-header-paper="true" d="M3 0h1224q3 0 3 3v61H0V3q0-3 3-3" fill="#e4f0f7"/>
   <path d="M0 64h1230" stroke="#cbdde6"/>
-  ${mark ? `<metadata>Airline mark: ${esc(mark.source || 'Soaring Symbols 0.4.1 (https://github.com/soaring-symbols/soaring-symbols)')}. Marks belong to their respective airlines.</metadata><svg data-airline-watermark="${logo.code}" x="0" y="65" width="1230" height="435" overflow="hidden" aria-hidden="true"><image x="475" y="-150" width="748" height="730" preserveAspectRatio="xMidYMid meet" opacity=".12" href="${mark.image}"/></svg>` : ''}
+  ${mark ? `<metadata>Airline mark: ${esc(mark.source || AIRLINE_LOGO_DEFAULT_SOURCE)}. Marks belong to their respective airlines.</metadata><svg data-airline-watermark="${logo.code}" x="0" y="65" width="1230" height="435" overflow="hidden" aria-hidden="true"><image x="475" y="-150" width="748" height="730" preserveAspectRatio="xMidYMid meet" opacity=".12" href="${mark.image}"/></svg>` : ''}
   <path d="M900 66v426" stroke="#a2a49b" stroke-dasharray="3 5" stroke-width="1"/>
   <g fill="#203b49" data-boarding-header="true">
     ${mark ? `<g data-airline-logo="${logo.code}" role="img" aria-label="${esc(logo.name)} 标志"><title>${esc(logo.name)}</title><image x="32" y="11" width="42" height="42" preserveAspectRatio="xMidYMid meet" href="${mark.image}"/></g>` : ''}

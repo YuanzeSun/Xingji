@@ -131,8 +131,10 @@ export function bindFlightLookup(form, { getRecord, getKey, canQuery, desktop, a
       const selected = await reviewBoarding(boardingChanges);
       if (!validContext(reviewStamp)) return changed();
       const current = getRecord();
-      const replacement = Object.fromEntries(boardingChanges.filter(({ key, previous }) =>
-        selected?.includes(key) && current[key] === previous && isScannedBoardingDetail(current, key)).map(({ key, value }) => [key, value]));
+      const replacement = {};
+      for (const { key, previous, value } of boardingChanges) {
+        if (selected?.includes(key) && current[key] === previous && isScannedBoardingDetail(current, key)) replacement[key] = value;
+      }
       const replace = Object.keys(replacement);
       if (replace.length) {
         apply(replacement, { ...source(), replace });

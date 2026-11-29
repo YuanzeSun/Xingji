@@ -1,5 +1,19 @@
 const luminance = (data, index) => (77 * data[index] + 150 * data[index + 1] + 29 * data[index + 2]) >> 8;
 
+export function stretchCodeContrast({ data }, { clip, minRange }) {
+  const histogram = new Uint32Array(256);
+  for (let i = 0; i < data.length; i += 16) histogram[luminance(data, i)]++;
+  const cutoff = Math.floor(Math.ceil(data.length / 16) * clip);
+  let low = 0, high = 255, count = 0;
+  while (low < high && (count += histogram[low]) <= cutoff) low++;
+  count = 0;
+  while (high > low && (count += histogram[high]) <= cutoff) high--;
+  if (high - low < minRange) return;
+  const scale = 255 / (high - low);
+  const levels = Uint8ClampedArray.from({ length: 256 }, (_, light) => (light - low) * scale);
+  for (let i = 0; i < data.length; i += 4) data[i] = data[i + 1] = data[i + 2] = levels[luminance(data, i)];
+}
+
 function edgeBounds(weights, total) {
   let low = 0, high = weights.length - 1, sum = 0;
   while (low < high && (sum += weights[low]) < total * .015) low++;

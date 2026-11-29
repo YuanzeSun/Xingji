@@ -268,7 +268,9 @@
       "slug": "american-airlines",
       "iata": "AA",
       "icao": "AAL",
-      "aliases": [],
+      "aliases": [
+        "美国航空"
+      ],
       "type": "icon",
       "file": "american-airlines.svg"
     },
@@ -403,7 +405,9 @@
       "slug": "cathay-pacific",
       "iata": "CX",
       "icao": "CPA",
-      "aliases": [],
+      "aliases": [
+        "国泰"
+      ],
       "type": "icon",
       "file": "cathay-pacific.svg"
     },
@@ -1147,7 +1151,9 @@
       "slug": "shandong-airlines",
       "iata": "SC",
       "icao": "CDG",
-      "aliases": [],
+      "aliases": [
+        "山航"
+      ],
       "type": "icon",
       "file": "shandong-airlines.svg",
       "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf"
@@ -1157,7 +1163,9 @@
       "slug": "shenzhen-airlines",
       "iata": "ZH",
       "icao": "CSZ",
-      "aliases": [],
+      "aliases": [
+        "深航"
+      ],
       "type": "icon",
       "file": "shenzhen-airlines.svg",
       "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf"
@@ -1456,7 +1464,10 @@
       "slug": "xiamenair",
       "iata": "MF",
       "icao": "CXA",
-      "aliases": [],
+      "aliases": [
+        "厦航",
+        "厦门航空"
+      ],
       "type": "icon",
       "file": "xiamenair.svg",
       "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf"

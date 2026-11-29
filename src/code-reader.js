@@ -3,7 +3,7 @@ import { symbolImage } from './barcode-symbols.js';
 import { codeDataFromResult, MAX_CODE_BYTES, normalizeCodeData, symbolFromCodeData } from './barcode-data.js';
 import { readBCBP } from './bcbp-reader.js';
 import { RAIL_TICKET_CODE_FORMATS } from './ticket-code.js';
-import { barcodeRecoveryGeometry, thresholdUnevenLighting } from './barcode-preprocessing.js';
+import { barcodeRecoveryGeometry, stretchCodeContrast, thresholdUnevenLighting } from './barcode-preprocessing.js';
 
 let initialized;
 export function prepareCodeReader(overrides) {
@@ -30,15 +30,17 @@ const stripContrast = { clip: .01, minRange: 20 };
 const faintPDFContrast = { clip: .001, minRange: 8 };
 const rawText = result => String.fromCharCode(...result.bytes);
 const isBoardingResult = result => result.bytes.length <= MAX_CODE_BYTES && !!readBCBP(rawText(result));
+const readValidBarcodes = async (image, reader) => (await readBarcodes(image, reader)).filter(result => result.isValid);
 
 export async function rebuildCodeSymbols(image, type = 'rail', { boardingPass = false, minLineCount = options.minLineCount } = {}) {
   await prepareCodeReader();
-  return rebuildResults(await readBarcodes(image, { ...options, formats: formatsFor(type), minLineCount }), type, boardingPass);
+  const results = await readValidBarcodes(image, { ...options, formats: formatsFor(type), minLineCount });
+  return rebuildResults(results, type, boardingPass);
 }
 
 async function rebuildResults(results, type, boardingPass) {
-  const codes = [], issues = [];
-  for (const result of results.filter(result => result.isValid)) {
+  const codes = [], issues = [], seen = new Set();
+  for (const result of results) {
     try {
       const compact = pdfFormats.includes(result.format) && result.format !== 'PDF417';
       const source = codeDataFromResult(compact ? { ...result, format: 'PDF417', symbologyIdentifier: ']L2' } : result);
@@ -49,6 +51,8 @@ async function rebuildResults(results, type, boardingPass) {
         source.rawBytes=btoa(String.fromCharCode(...expected));
       }
       const data = boardingPass && source.format !== 'PDF417' ? normalizeCodeData({ ...source, format: 'PDF417', symbologyIdentifier: ']L2', parameters: { symbolVersion: '', errorCorrectionLevel: '', mask: null } }) : source;
+      const key = JSON.stringify(data);
+      if (seen.has(key)) continue;
       const symbol = symbolFromCodeData(data), redrawn = symbolImage(symbol, type);
       const checked = await readBarcodes(redrawn, { ...options, tryRotate: false, tryInvert: false, formats: [data.format], maxNumberOfSymbols: 1 });
       const match = checked.find(check => {
@@ -57,7 +61,7 @@ async function rebuildResults(results, type, boardingPass) {
         return restored.gs1 === data.gs1 && JSON.stringify(restored.eci) === JSON.stringify(data.eci);
       });
       if (!match) throw new Error('重新编码后信息不一致，未保存该条码');
-      if (codes.some(code => JSON.stringify(code.data) === JSON.stringify(data))) continue;
+      seen.add(key);
       codes.push({ format: data.format, data, symbol, image: redrawn, byteLength: result.bytes.length, isLink: /^https?:\/\//i.test(result.text), verified: true });
     } catch (error) { issues.push(error.message || '未能原样重建该条码'); }
   }
@@ -74,7 +78,7 @@ async function withCodeImage(source, read) {
   } finally { URL.revokeObjectURL(url); }
 }
 
-function imagePixels(source, { x = 0, y = 0, width, height, edge, upscale = false, contrast, rotation = 0 } = {}) {
+function imagePixels(source, { x = 0, y = 0, width, height, edge, upscale = false, rotation = 0 } = {}) {
   width ??= source.naturalWidth || source.width;
   height ??= source.naturalHeight || source.height;
   if (!width || !height) throw new Error('图片无法读取');
@@ -84,8 +88,7 @@ function imagePixels(source, { x = 0, y = 0, width, height, edge, upscale = fals
   const scale = Math.min(upscale ? 2 : 1, (edge ?? longest) / longest);
   const capture = !rotation && scale === 1 ? source.getContext?.('2d') : null;
   if (capture?.getContextAttributes?.()?.alpha === false) {
-    const pixels = capture.getImageData(x, y, width, height);
-    return contrast ? stretchCodeContrast(pixels, contrast) : pixels;
+    return capture.getImageData(x, y, width, height);
   }
   const canvas = (source.ownerDocument || document).createElement('canvas');
   canvas.width = Math.max(1, Math.round(rotatedWidth * scale)); canvas.height = Math.max(1, Math.round(rotatedHeight * scale));
@@ -99,25 +102,8 @@ function imagePixels(source, { x = 0, y = 0, width, height, edge, upscale = fals
       context.rotate(rotation);
       context.drawImage(source, x, y, width, height, -width * scale / 2, -height * scale / 2, width * scale, height * scale);
     } else context.drawImage(source, x, y, width, height, 0, 0, canvas.width, canvas.height);
-    const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
-    return contrast ? stretchCodeContrast(pixels, contrast) : pixels;
+    return context.getImageData(0, 0, canvas.width, canvas.height);
   } finally { canvas.width = canvas.height = 1; }
-}
-
-function stretchCodeContrast(pixels, { clip, minRange }) {
-  const { data } = pixels, histogram = new Uint32Array(256);
-  const luminance = i => (77 * data[i] + 150 * data[i + 1] + 29 * data[i + 2]) >> 8;
-  for (let i = 0; i < data.length; i += 16) histogram[luminance(i)]++;
-  const cutoff = Math.floor(Math.ceil(data.length / 16) * clip);
-  let low = 0, high = 255, count = 0;
-  while (low < high && (count += histogram[low]) <= cutoff) low++;
-  count = 0;
-  while (high > low && (count += histogram[high]) <= cutoff) high--;
-  if (high - low < minRange) return pixels;
-  const scale = 255 / (high - low);
-  const levels = Uint8ClampedArray.from({ length: 256 }, (_, light) => (light - low) * scale);
-  for (let i = 0; i < data.length; i += 4) data[i] = data[i + 1] = data[i + 2] = levels[luminance(i)];
-  return pixels;
 }
 
 function centeredBarcodeFrames(width, height) {
@@ -129,6 +115,11 @@ function centeredBarcodeFrames(width, height) {
     { ...enhanced, width, y: Math.floor((height - stripHeight) / 2), height: stripHeight },
     { ...enhanced, x: Math.floor((width - stripWidth) / 2), width: stripWidth, height }
   ];
+}
+
+function* linearBarcodeFrames(width, height, cameraFrame) {
+  yield* centeredBarcodeFrames(width, height);
+  if (cameraFrame % 4 === 0) yield { edge: 2400, upscale: true, contrast: stripContrast };
 }
 
 function* recoveryPixels(image, cameraFrame) {
@@ -149,17 +140,20 @@ function* recoveryPixels(image, cameraFrame) {
   yield { pixels: thresholdUnevenLighting(full), binarizer: 'FixedThreshold' };
 }
 
-function* scanPasses(image, frames, options, cameraFrame) {
-  for (const { reader = options, ...frame } of frames) {
-    yield { pixels: imagePixels(image, frame), reader };
+async function* scanResults(image, frames, defaultReader, cameraFrame) {
+  for (const { reader = defaultReader, contrast, ...frame } of frames) {
+    const pixels = imagePixels(image, frame);
+    if (contrast) stretchCodeContrast(pixels, contrast);
+    yield { results: await readValidBarcodes(pixels, reader), reader };
   }
   for (const { pixels, binarizer } of recoveryPixels(image, cameraFrame)) {
-    yield { pixels, reader: binarizer ? { ...options, binarizer } : options };
+    const reader = binarizer ? { ...defaultReader, binarizer } : defaultReader;
+    yield { results: await readValidBarcodes(pixels, reader), reader };
   }
 }
 
 function baggageNumbers(results) {
-  return [...new Set(results.filter(result => result.isValid && result.bytes.length === 10)
+  return [...new Set(results.filter(result => result.bytes.length === 10)
     .map(rawText).filter(number => /^\d{10}$/.test(number)))];
 }
 
@@ -168,10 +162,9 @@ export async function readBaggageTagsFromImage(source, { cameraFrame = 0 } = {})
   return withCodeImage(source, async image => {
     const width = image.naturalWidth || image.width, height = image.naturalHeight || image.height;
     if (width * height > 24_000_000) throw new Error('图片尺寸过大');
-    const frames = [{ edge: 1800 }, ...centeredBarcodeFrames(width, height)];
-    if (cameraFrame % 4 === 0) frames.push({ edge: 2400, upscale: true, contrast: stripContrast });
-    for (const { pixels, reader } of scanPasses(image, frames, baggageStripOptions, cameraFrame)) {
-      const numbers = baggageNumbers(await readBarcodes(pixels, reader));
+    const frames = [{ edge: 1800 }, ...linearBarcodeFrames(width, height, cameraFrame)];
+    for await (const { results } of scanResults(image, frames, baggageStripOptions, cameraFrame)) {
+      const numbers = baggageNumbers(results);
       if (numbers.length) return numbers;
     }
     return [];
@@ -214,9 +207,9 @@ function* boardingFrames(source, cameraFrame) {
 async function readFlightImage(source, cameraFrame = 0) {
   await prepareCodeReader();
   return withCodeImage(source, async image => {
-    let fallback = [], issues = [];
-    for (const { pixels, reader } of scanPasses(image, boardingFrames(image, cameraFrame), boardingStripOptions, cameraFrame)) {
-      const results = (await readBarcodes(pixels, reader)).filter(result => result.isValid);
+    let fallback = [];
+    const issues = [], frames = boardingFrames(image, cameraFrame);
+    for await (const { results, reader } of scanResults(image, frames, boardingStripOptions, cameraFrame)) {
       if (!cameraFrame && reader === boardingOptions) fallback = results;
       const boarding = results.filter(isBoardingResult);
       if (!boarding.length) continue;
@@ -229,19 +222,17 @@ async function readFlightImage(source, cameraFrame = 0) {
   });
 }
 
-export async function rebuildCodesFromImage(source, type = 'rail', { cameraFrame } = {}) {
+export async function rebuildCodesFromImage(source, type = 'rail', { cameraFrame = 0 } = {}) {
   const result = type === 'flight' ? await readFlightImage(source, cameraFrame) :
     await withCodeImage(source, async image => {
       const width = image.naturalWidth || image.width, height = image.naturalHeight || image.height;
       if (width * height > 24_000_000) throw new Error('图片尺寸过大，请选择原始票据截图');
       const first = await rebuildCodeSymbols(imagePixels(image), type, { minLineCount: cameraFrame ? 1 : undefined });
       if (first.codes.length) return first;
-      const frames = centeredBarcodeFrames(width, height);
-      if (!cameraFrame || cameraFrame % 4 === 0) frames.push({ edge: 2400, upscale: true, contrast: stripContrast });
-      for (const { pixels, reader } of scanPasses(image, frames, railStripOptions, cameraFrame)) {
-        const codes = await readBarcodes(pixels, reader);
-        if (!codes.length) continue;
-        const rebuilt = await rebuildResults(codes, type, false);
+      const frames = linearBarcodeFrames(width, height, cameraFrame);
+      for await (const { results } of scanResults(image, frames, railStripOptions, cameraFrame)) {
+        if (!results.length) continue;
+        const rebuilt = await rebuildResults(results, type, false);
         if (rebuilt.codes.length) return rebuilt;
         first.issues.push(...rebuilt.issues);
       }

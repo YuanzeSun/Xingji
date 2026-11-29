@@ -6,7 +6,7 @@ import { AIRLINES } from '../src/data/airline-reference.js';
 
 const root = new URL('../assets/airline-logos/', import.meta.url);
 const catalog = JSON.parse(await readFile(new URL('catalog.json', root), 'utf8'));
-const rows = catalog.airlines, source = catalog.source;
+const { airlines: rows, source, version } = catalog;
 const normalize = value => value.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[\s\p{P}]/gu, '').replace(/(?:股份)?有限公司$|公司$/, '');
 
 function squareLogo(element, [x, y, width, height], original) {
@@ -76,6 +76,9 @@ for (const row of rows) {
   if (matches.length === 1) names.push(matches[0][1], matches[0][2], ...matches[0][3], ...matches[0][4]);
   logos[row.slug] = { code: row.iata || row.icao || row.slug, name: row.name, names: [...new Set(names.filter(name => typeof name === 'string' && name))], ...marks };
 }
-await writeFile(new URL('../src/data/airline-logos.js', import.meta.url), `// Generated from the local assets/airline-logos catalogue. See docs/airline-logos.md.\nexport const AIRLINE_LOGOS=${JSON.stringify(logos)};\n`);
-await writeFile(new URL('../licenses/airline-logos.json', import.meta.url), JSON.stringify({ source, version: catalog.version, notice: 'The original catalogue is MIT licensed. Airline marks belong to their respective owners and are excluded from the library MIT and application licenses.', images: manifest }, null, 2) + '\n');
+await writeFile(new URL('../src/data/airline-logos.js', import.meta.url), `// Generated from the local assets/airline-logos catalogue. See docs/airline-logos.md.
+export const AIRLINE_LOGO_DEFAULT_SOURCE = ${JSON.stringify(`Soaring Symbols ${version} (${source})`)};
+export const AIRLINE_LOGOS=${JSON.stringify(logos)};
+`);
+await writeFile(new URL('../licenses/airline-logos.json', import.meta.url), JSON.stringify({ source, version, notice: 'The original catalogue is MIT licensed. Airline marks belong to their respective owners and are excluded from the library MIT and application licenses.', images: manifest }, null, 2) + '\n');
 console.log(`Saved ${manifest.length} unified SVG airline marks (${manifest.reduce((sum, row) => sum + row.bytes, 0)} bytes).`);

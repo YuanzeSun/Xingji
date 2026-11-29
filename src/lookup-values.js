@@ -28,12 +28,14 @@ export function markManualFields(record,fields) {
   record.lockedFields=[...locked].sort();
 }
 export function applyLookupValues(record,changes,automatic=true,source) {
+  const replace = source?.replace;
+  const canReplaceBarcode = automatic && source?.kind === 'flight-lookup' && replace?.length;
   changes=Object.fromEntries(Object.entries(changes)
     .filter(([key]) => !ticketFieldLocked(record, key) ||
-      (automatic && source?.kind === 'flight-lookup' && source.replace?.includes(key) && isScannedBoardingDetail(record, key)))
+      (canReplaceBarcode && replace.includes(key) && isScannedBoardingDetail(record, key)))
     .map(([key,value])=>[key,JOURNEY_DATE_FIELDS.includes(key) ? journeyDate(value) : value]));
-  if (source?.replace?.length) record.lockedFields = record.lockedFields.filter(key =>
-    !source.replace.includes(key) || !Object.hasOwn(changes, key));
+  if (replace?.length) record.lockedFields = record.lockedFields.filter(key =>
+    !replace.includes(key) || !Object.hasOwn(changes, key));
   record.lookupValues={...record.lookupValues};
   Object.assign(record,changes);
   const fields=Object.keys(changes);
@@ -52,9 +54,11 @@ export function applyLookupValues(record,changes,automatic=true,source) {
       if (JOURNEY_DATE_FIELDS.includes(key)) record.railFieldDates[key+'Year'] = date;
     }
   }
-  if(!automatic)for(const key of fields)if(!changes[key] && !record.lockedFields?.includes(key))delete record.fieldSources[key];
-  for(const [key,value] of Object.entries(changes))if(LOOKUP_FIELDS.includes(key)){
-    if(automatic && value && !record.lockedFields?.includes(key))record.lookupValues[key]=value;
+  for (const [key, value] of Object.entries(changes)) {
+    const unlocked = !record.lockedFields?.includes(key);
+    if (!automatic && !value && unlocked) delete record.fieldSources[key];
+    if (!LOOKUP_FIELDS.includes(key)) continue;
+    if (automatic && value && unlocked) record.lookupValues[key] = value;
     else delete record.lookupValues[key];
   }
   return changes;
