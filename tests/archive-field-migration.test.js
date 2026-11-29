@@ -34,13 +34,14 @@ test('migration only upgrades original Latin names backed by a unique matching i
     flightNumber: '9816', date: '2025-11-15', pnr: 'ABC123', seat: '23A', cabin: 'B', sequence: '28', status: '1', identity });
   const original = createRecord({ ...flight, id: 'passenger-migration', service: 'TV9816', destinationCode: 'LXA',
     passenger: 'ZHANGSAN', identity, fieldSources: { passenger: 'barcode' }, boardingCode, boardingCodeSource: 'original', boardingLegIndex: '0' });
-  const records = [original, { ...original, id: 'manual', fieldSources: { passenger: 'manual' } },
+  const records = [{ ...original, lockedFields: ['service', 'offsetX'] }, { ...original, id: 'manual', fieldSources: { passenger: 'manual' } },
     { ...original, id: 'different-document', identity: 'P00000000' }];
   const plan = planArchiveFieldMigration({ records, settings: { profile } });
   assert.equal(plan.errors.length, 0);
   assert.equal(plan.changes.length, 1);
   assert.deepEqual(plan.changes[0].updated.passenger, ['ZHANGSAN', '张三']);
   assert.match(archiveFieldMigrationMarkup(plan, 'test'), /<code>passenger<\/code> ZHANGSAN → 张三/);
+  assert.match(archiveFieldMigrationMarkup(plan, 'test'), /<code>lockedFields<\/code> \+ passenger · - offsetX<\/p>/);
   assert.deepEqual(plan.validated[0].boardingCode, boardingCode);
   assert.equal(plan.validated[0].passenger, '张三');
   assert.equal(plan.validated[0].fieldSources.passenger, 'profile-match');
@@ -48,7 +49,8 @@ test('migration only upgrades original Latin names backed by a unique matching i
   assert.equal(plan.validated[1].passenger, 'ZHANGSAN');
   assert.equal(plan.validated[2].passenger, 'ZHANGSAN');
   const ambiguous = { ...profile, documents: [document, { ...document, number: '210000200001010018' }] };
-  assert.deepEqual(planArchiveFieldMigration({ records, settings: { profile: ambiguous } }).changes, []);
+  assert.deepEqual(planArchiveFieldMigration({ records, settings: { profile: ambiguous } }).changes[0].updated,
+    { lockedFields: [['service', 'offsetX'], ['service']] });
   assert.deepEqual(planArchiveFieldMigration({ records: plan.records, settings: { profile } }).changes, []);
 });
 
@@ -75,10 +77,11 @@ test('GitHub migration lists removed fields and rewrites only the affected shard
     button().click();
     await until(preview);
     assert.deepEqual([...preview().querySelectorAll('code')].map(node => node.textContent), [
-      'boardingDayOffset', '<old>', 'boardingCodeOperatingFlight', 'fieldSources.offsetX', 'lockedFields["offsetX"]', 'offsetX', 'orderNumber'
+      'boardingDayOffset', 'lockedFields', '<old>', 'boardingCodeOperatingFlight', 'fieldSources.offsetX', 'offsetX', 'orderNumber'
     ]);
     assert.match(preview().textContent, /2025-11-15 · CA181 · 北京首都 → 东京羽田/);
     assert.match(preview().textContent, /补齐 boardingDayOffset \+0 天/);
+    assert.match(preview().textContent, /lockedFields - offsetX/);
     assert.equal(preview().querySelector('old'), null);
     preview().querySelector('form button[data-action="close-modal"]').click();
     await until(() => !preview());

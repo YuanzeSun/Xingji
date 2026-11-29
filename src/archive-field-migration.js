@@ -35,13 +35,16 @@ function cleanRecord(row, removed) {
     }
   }
   if (Array.isArray(record.lockedFields)) {
-    record.lockedFields = record.lockedFields.filter(field => {
-      if (isLockableField(field, fields)) return true;
-      removed.push(`lockedFields[${JSON.stringify(field)}]`);
-      return false;
-    });
+    record.lockedFields = record.lockedFields.filter(field => isLockableField(field, fields));
   }
   return record;
+}
+
+function listChanges(before, after) {
+  const entries = list => new Set(list.map(value => typeof value === 'string' ? value : JSON.stringify(value)));
+  const previous = entries(before), next = entries(after);
+  return [...[...next].filter(value => !previous.has(value)).map(value => `+ ${value}`),
+    ...[...previous].filter(value => !next.has(value)).map(value => `- ${value}`)];
 }
 
 function migrateBoardingPassenger(record, profile) {
@@ -52,12 +55,10 @@ function migrateBoardingPassenger(record, profile) {
   if (record.identity && identityPattern(record.identity) !== identityPattern(document?.identity)) return;
   const passenger = boardingMatchedPassenger(read, profile, document);
   if (!passenger) return;
-  const locks = record.lockedFields || [];
   setMatchedPassenger(record, passenger);
   return {
     passenger: [read.passenger, passenger],
-    'fieldSources.passenger': ['barcode', 'profile-match'],
-    ...(!locks.includes('passenger') && { lockedFields: [JSON.stringify(locks), JSON.stringify(record.lockedFields)] })
+    'fieldSources.passenger': ['barcode', 'profile-match']
   };
 }
 
@@ -73,17 +74,22 @@ export function planArchiveFieldMigration(snapshot) {
       const record = cleanRecord(row, removed);
       const added = record.type === 'flight' && !Object.hasOwn(record, 'boardingDayOffset');
       if (added) record.boardingDayOffset = 0;
-      const updated = migrateBoardingPassenger(record, snapshot.settings?.profile);
+      const updated = migrateBoardingPassenger(record, snapshot.settings?.profile) || {};
+      const oldLocks = Array.isArray(row.lockedFields) ? row.lockedFields : [];
+      if (Array.isArray(record.lockedFields) && listChanges(oldLocks, record.lockedFields).length) {
+        updated.lockedFields = [oldLocks, record.lockedFields];
+      }
       const checked = validateRecord(record);
       records.push(record);
       validated.push(checked);
-      if (!removed.length && !added && !updated) return;
+      const hasUpdates = Object.keys(updated).length > 0;
+      if (!removed.length && !added && !hasUpdates) return;
       const route = [checked.origin, checked.destination].filter(Boolean).join(' → ');
       const title = checked.deleted ? `删除标记 ${++deletionCount}` :
         [dateLabel(checked.departureDate, '-'), ticketService(checked), route].filter(Boolean).join(' · ') || `第 ${index + 1} 张票据`;
       changes.push({ title, removed: [...new Set(removed)].sort(),
         ...(added ? { added: { boardingDayOffset: record.boardingDayOffset } } : {}),
-        ...(updated && { updated }) });
+        ...(hasUpdates && { updated }) });
     } catch (error) {
       errors.push({ title: `第 ${index + 1} 条票据`, message: error.message });
     }
@@ -110,7 +116,10 @@ export function archiveFieldMigrationMarkup({ changes, errors }, target) {
       ${changes.length ? `<ul class="migration-records">${changes.map(({ title, removed, added, updated }) => `<li>
         <strong>${e(title)}</strong>
         ${added ? `<p class="migration-keys">补齐 <code>boardingDayOffset</code> ${dayOffsetLabel(added.boardingDayOffset)}</p>` : ''}
-        ${Object.entries(updated || {}).map(([field, [before, after]]) => `<p class="migration-keys"><code>${e(field)}</code> ${e(before)} → ${e(after)}</p>`).join('')}
+        ${Object.entries(updated || {}).map(([field, [before, after]]) => {
+          const change = Array.isArray(before) && Array.isArray(after) ? listChanges(before, after).join(' · ') : `${before} → ${after}`;
+          return change ? `<p class="migration-keys"><code>${e(field)}</code> ${e(change)}</p>` : '';
+        }).join('')}
         ${removed.length ? `<p class="migration-keys">${removed.map(field => `<code>${e(field)}</code>`).join('、')}</p>` : ''}
       </li>`).join('')}</ul>` : ''}
       ${errors.length ? `<ul class="migration-records">${errors.map(({ title, message }) =>
