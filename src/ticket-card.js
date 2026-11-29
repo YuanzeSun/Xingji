@@ -41,7 +41,7 @@ export function ticketCard(record, {icon, selectable = true, selected}) {
     ? `<div class="ticket-stack-deck" style="--stack-size:${legs.length - 1}" role="group" aria-label="联程航班，共 ${legs.length} 段">${faces}</div>`
     : faces;
   return `<article class="ticket-card${stacked ? ' ticket-stack' : selected?.has(record.id) ? ' is-selected' : ''}">
-    <div class="card-top"><span class="transport-tag ${record.type}">${icon(record.type === 'rail' ? 'train' : 'plane')}${stacked ? `联程 · ${legs.length} 段` : kind(record)}</span><time>${e(formatDate(record.departureDate))}</time></div>
+    <div class="card-top"><span class="transport-tag ${record.type}">${icon(record.type === 'rail' ? 'train' : 'plane')}${kind(record)}</span><time>${e(formatDate(record.departureDate))}</time></div>
     <div class="card-info"><div class="card-route"><strong class="card-service">${e(services)}</strong><h2>${ticketRoute(legs)}</h2></div></div>
     ${content}</article>`;
 }

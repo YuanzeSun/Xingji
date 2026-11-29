@@ -73,7 +73,7 @@ test('grid stacks stay together under the first visible flight and count every l
     origin: 'PEK', destination: 'NRT', service: 'CA181', departureDate: '2026-11-30', ticketNumber: '999-0000001001/1', ...values });
   const first = flight('first');
   const next = flight('next', { origin: 'NRT', destination: 'LAX', service: 'NH006', departureDate: '2026-12-01', ticketNumber: '9990000001001/2' });
-  const railTicket = rail('train', { departureDate: '2026-12-02' });
+  const railTicket = rail('train', { departureDate: '2026-12-02', ticketNumber: first.ticketNumber });
   const records = [railTicket, next, first];
   for (const size of ['medium', 'small']) {
     const view = { mode: 'grid', size }, options = { icon, selected: new Set(['next']) };
@@ -85,6 +85,7 @@ test('grid stacks stay together under the first visible flight and count every l
       const root = dom.window.document.body;
       appendTicketCollection(root, entries.slice(1), view, options);
       const stack = root.querySelector('.ticket-period[data-ticket-period="2026-11"] .ticket-stack');
+      assert.equal(stack.querySelector('.transport-tag').textContent, '机票');
       assert.equal(stack.querySelector('.card-service').textContent, 'CA181 / NH006');
       assert.deepEqual([...stack.querySelectorAll('.route-endpoint')].map(node => node.textContent), [first.origin, first.destination, next.destination]);
       assert.deepEqual([...stack.querySelectorAll('[data-action="view"]')].map(button => button.dataset.id), ['first', 'next']);
@@ -95,6 +96,8 @@ test('grid stacks stay together under the first visible flight and count every l
       assert.equal(stack.closest('.ticket-period').querySelector('.ticket-period-heading span').textContent, '3 张票据');
     } finally { dom.window.close(); }
   }
+  const railTickets = [railTicket, rail('onward-train', { ticketNumber: first.ticketNumber })];
+  assert.deepEqual(ticketViewEntries(railTickets, { mode: 'grid' }), railTickets);
   assert.equal(ticketViewEntries([next], { mode: 'grid' })[0].stackedFlights, undefined);
   assert.deepEqual(ticketViewEntries(records, { mode: 'list' }), records);
 });
