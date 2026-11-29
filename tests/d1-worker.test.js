@@ -93,14 +93,21 @@ test('D1 reads bounded pages and clients assemble the complete archive in ID ord
 });
 
 test('D1 page selection uses UTF-8 bytes and restarts if the archive changes mid-read', async () => {
-  const rows = Array.from({ length: 7 }, (_, index) => createRecord({ id: `large-${index}`, fieldSources: { fixture: '票'.repeat(230000) } }));
+  const sources = Array.from({ length: 200 }, () => ({
+    kind: 'manual', label: '票'.repeat(300), at: '2026-11-27T01:00:00Z'
+  }));
+  const rows = Array.from({ length: 23 }, (_, index) =>
+    createRecord({ id: 'large-' + String(index).padStart(2, '0'), sources }));
   const db = memoryD1(rows);
   const api = endpoint + '/v1/archive';
   const headers = { Authorization: 'Bearer ' + token };
   const firstPage = await db.fetch(api + '?after=', { headers });
   const preview = await firstPage.json();
-  assert.equal(preview.records.length, 6);
-  assert.equal(preview.next, 'large-5');
+  assert.ok(preview.records.length > 0 && preview.records.length < rows.length);
+  assert.equal(preview.next, rows[preview.records.length - 1].id);
+  const pageBytes = 4 * 1024 * 1024;
+  const used = preview.records.reduce((bytes, record) => bytes + Buffer.byteLength(JSON.stringify(record)), 0);
+  assert.ok(used <= pageBytes && used + Buffer.byteLength(JSON.stringify(rows[preview.records.length])) > pageBytes);
   const traces = [];
   let written = false;
   const store = new D1Store({ url: endpoint }, token, async (url, options) => {
@@ -119,7 +126,7 @@ test('D1 page selection uses UTF-8 bytes and restarts if the archive changes mid
   assert.notEqual(snapshot.head, preview.head);
   assert.deepEqual(snapshot.records.map(record => record.id), rows.map(record => record.id));
   assert.equal(snapshot.records[0].service, 'G105');
-  assert.deepEqual(traces, [['', 200], ['large-5', 409], ['', 200], ['large-5', 200]]);
+  assert.deepEqual(traces, [['', 200], [preview.next, 409], ['', 200], [preview.next, 200]]);
 });
 
 test('the browser D1 client validates ticket structure before sending updates or replacements', async () => {
@@ -162,7 +169,7 @@ test('D1 whole replacements are atomic and stale clients cannot delete or overwr
     body: JSON.stringify({ id: latest.id, head: latest.head, records: [{ ...mark, offsetX: '' }], removed: [] }) });
   assert.equal(invalid.status, 400);
   await store.write([replacement, mark], latest, latest.settings);
-  assert.deepEqual((await store.readRaw()).records, [replacement, mark]);
+  assert.deepEqual((await store.request()).records, [replacement, mark]);
   const resetId = crypto.randomUUID(), beforeReset = await store.read();
   await assert.rejects(store.replace(beforeReset, [replacement], beforeReset.settings, { resetId }), { status: 400 });
   await assert.rejects(store.replace(beforeReset, [], beforeReset.settings, { resetId: 'bad-id' }), { status: 400 });
@@ -175,8 +182,8 @@ test('D1 whole replacements are atomic and stale clients cannot delete or overwr
   assert.deepEqual(await store.read(), reset);
 });
 
-test('D1 schema stores tickets and unknown field sources, and enforces the deletion marker shape', async () => {
-  const ticket = createRecord({ id: 'live', fieldSources: { offsetX: 'manual', seat: 'future-source' } });
+test('D1 stores current tickets and enforces the deletion marker shape', async () => {
+  const ticket = createRecord({ id: 'live', service: 'G21', fieldSources: { service: 'manual' } });
   const marker = { id: 'deleted', deleted: true, updatedAt: '2026-11-27T01:00:00Z' };
   const db = memoryD1([ticket, marker], { flightMcpKey: 'test-key' });
   const store = new D1Store({ url: endpoint }, token, db.fetch.bind(db));

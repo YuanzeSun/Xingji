@@ -72,22 +72,10 @@ export class GitHubStore {
     return { snapshot, manifest, shards };
   }
   async read(index) {
-    const snapshot = await this.readRaw(index);
-    const records = snapshot.paths.flatMap(path => {
-      const rows = readArchive(JSON.parse(snapshot.contents[path]));
-      if (rows.some(record => yearOf(record) !== path.slice(8, -5))) throw new Error('云端票据年份与文件不匹配');
-      return rows;
-    });
-    if (new Set(records.map(r => r.id)).size !== records.length) throw new Error('远端票库包含重复ID，请先导出检查');
-    if (records.length !== snapshot.recordCount) throw new Error('云端票据数量与索引不匹配');
-    const { recordCount, ...archiveSnapshot } = snapshot;
-    return { ...archiveSnapshot, records };
-  }
-  async readRaw(index) {
     const { snapshot, manifest, shards } = index ?? await this.readArchiveIndex();
     if (!manifest) {
       if (shards.length) throw new ArchiveResetError(snapshot);
-      return { ...snapshot, recordCount: 0 };
+      return snapshot;
     }
     const manifestPaths = Object.keys(manifest.files);
     const shardPaths = new Set(snapshot.paths);
@@ -102,7 +90,14 @@ export class GitHubStore {
         contents[item.path] = content;
       }));
     }
-    return { ...snapshot, recordCount: manifest.recordCount, contents };
+    const records = snapshot.paths.flatMap(path => {
+      const rows = readArchive(JSON.parse(contents[path]));
+      if (rows.some(record => yearOf(record) !== path.slice(8, -5))) throw new Error('云端票据年份与文件不匹配');
+      return rows;
+    });
+    if (new Set(records.map(record => record.id)).size !== records.length) throw new Error('远端票库包含重复ID，请先导出检查');
+    if (records.length !== manifest.recordCount) throw new Error('云端票据数量与索引不匹配');
+    return { ...snapshot, contents, records };
   }
   async resetTarget(fallbackSettings = {}) {
     await this.verify();

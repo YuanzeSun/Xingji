@@ -1,5 +1,5 @@
 import {BOARDING_METADATA_FIELDS} from './boarding-metadata.js';
-import {fieldState,takeField,takeBoardingCode,mergeBoardingCode,mergeExtraFieldSources} from './record-merge-metadata.js';
+import {fieldState,takeField,takeBoardingCode,mergeBoardingCode} from './record-merge-metadata.js';
 import {JOURNEY_DATE_FIELDS,journeyDate,storedJourneyDate,calendarDate,fullDate,dateLabel} from './journey-date.js';
 import { isRefundReceipt, ticketKind, ticketServiceNumber } from './record-kind.js';
 import { RAIL_POINTS_FARE } from './ticket-fare.js';
@@ -31,7 +31,7 @@ export const SCHEMA_VERSION = 2;
 const OPTIONAL_FIELDS = ['railInvoice', 'flightTrack', 'flightStop', 'railShowIssuer', 'marketingFlightNumber'];
 export const FIELDS = ['type', 'template', 'origin', 'destination', 'originCity', 'destinationCity', 'originCode', 'destinationCode', 'service', 'departureDate', 'departureTime', 'arrivalDate', 'arrivalTime', ...ACTUAL_FLIGHT_FIELDS, 'flightDistance', 'flightTrack', 'flightStop', 'departureZone', 'arrivalZone', 'passenger', 'identity', 'carriage', 'seat', 'seatClass', 'railStanding', 'price', 'orderNumber', 'ticketNumber', 'saleCode', 'issuer', 'railShowIssuer', 'gate', 'departureTerminal', 'arrivalTerminal', 'boardingTime', 'aircraft', 'aircraftRegistration', 'railBureau', 'railModel', 'railTrainsets', 'railPowerSupply', 'railMileage', 'railRunner', 'railCarOwner', 'railPlatform', 'railRoute', 'railJourney', 'railInvoice', ...Object.keys(SUPPLEMENT_FIELDS), 'pnr', 'ticketMarks', 'ticketCode', 'boardingCode', 'boardingCodeSource', 'boardingLegIndex', ...BOARDING_METADATA_FIELDS, 'lookupValues', 'fieldSources', 'provenance', 'deleted'];
 const flightFields = FIELDS.filter(field => field !== 'orderNumber');
-export const fieldsForTransport = type => type === 'rail' ? FIELDS : flightFields;
+const fieldsForTransport = type => type === 'rail' ? FIELDS : flightFields;
 const validId = id => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(id);
 export const now = () => new Date().toISOString();
 export const clone = value => structuredClone(value);
@@ -153,7 +153,7 @@ export function validateRecord(input) {
   if (flightTrack) out.flightTrack = flightTrack;
   const flightStop = normalizeFlightStop(out, input.flightStop);
   if (flightStop) out.flightStop = flightStop;
-  else if (isFieldSourceEntry('flightStop', out.fieldSources.flightStop, fields)) delete out.fieldSources.flightStop;
+  else delete out.fieldSources.flightStop;
   if (out.railJourney && !railJourneyMatches(out)) {
     if(out.railJourney.distanceQueriedAt && !out.lockedFields.includes('railMileage'))out.railMileage='';
     out.railJourney = '';
@@ -161,7 +161,7 @@ export function validateRecord(input) {
   out.lookupValues=Object.fromEntries(Object.entries(out.lookupValues).filter(([key,value])=>JSON.stringify(out[key])===JSON.stringify(value) && !out.lockedFields.includes(key) && out[key]).map(([key])=>[key,out[key]]));
   refreshGeneratedCode(out);
   out.fieldSources=Object.fromEntries(Object.entries(out.fieldSources).filter(([key,kind])=>
-    !isFieldSourceEntry(key,kind,fields) || kind==='manual' || hasFieldValue(sourceFieldValue(out,key))));
+    isFieldSourceEntry(key,kind,fields) && (kind==='manual' || hasFieldValue(sourceFieldValue(out,key)))));
   const dates = normalizeRailFieldDates(out, input.railFieldDates);
   if (Object.keys(dates).length) out.railFieldDates = dates;
   return out;
@@ -198,7 +198,6 @@ function joinRecords(existing, incoming) {
   existing.sources = union(existing.sources, incoming.sources);
   existing.lockedFields = union(existing.lockedFields, incoming.lockedFields);
   existing.createdAt = [existing.createdAt, incoming.createdAt].sort()[0];
-  mergeExtraFieldSources(existing, null, existing, incoming, fieldsForTransport(existing.type));
 }
 export function deduplicateRecords(records) {
   const byId = new Map();
@@ -290,7 +289,6 @@ export function mergeThreeWay(baseRecords, localRecords, remoteRecords) {
     }
     merged.sources = union(l.sources, r.sources);
     mergeBoardingCode(b,l,r,merged,conflicts);
-    mergeExtraFieldSources(merged, b, l, r, fieldsForTransport(merged.type));
     if(!conflicts.some(conflict=>conflict.id===id))refreshGeneratedCode(merged);
     merged.updatedAt = [l.updatedAt, r.updatedAt].sort().at(-1);
     records.push(merged);

@@ -44,19 +44,21 @@ test('RailGo sources survive normalization and disappear with deleted ticket dat
   const deleted=createRecord({...normalized,deleted:true});assert.equal(Object.hasOwn(deleted, 'fieldSources'), false);
 });
 
-test('extra field sources remain readable and survive regular sync until explicitly cleaned', () => {
+test('unrecognized field sources do not prevent reading or syncing current ticket fields', () => {
   const baseline = flight({ fieldSources: { passenger: 'barcode' } });
-  const extra = { fieldSources: 'manual', offsetX: 'manual', orderNumber: 'manual', gate: { toString: 1 } };
-  const legacy = { ...baseline, gate: 'A1', fieldSources: { ...baseline.fieldSources, ...extra } };
-  const [stored] = readArchive(archive([legacy]));
-  for (const [key, value] of Object.entries(extra)) assert.deepEqual(stored.fieldSources[key], value);
+  const backup = archive([baseline]);
+  Object.assign(backup.records[0], {
+    gate: 'A1',
+    fieldSources: { ...baseline.fieldSources, offsetX: 'manual', orderNumber: 'manual', gate: { toString: 1 } }
+  });
+  const [stored] = readArchive(backup);
+  assert.deepEqual(stored.fieldSources, baseline.fieldSources);
+  assert.equal(stored.gate, 'A1');
   assert.equal(fieldSourceLabel(stored, 'gate'), '未记录');
-  assert.match(fieldSourceBadge('gate', stored), /data-source-kind=""/);
   const local = { ...baseline, seat: '12A' };
   const sync = mergeThreeWay([baseline], [local], [stored]);
   assert.equal(sync.conflicts.length, 0);
-  assert.deepEqual(sync.records[0].fieldSources, stored.fieldSources);
-  const cleaned = mergeThreeWay([stored], [{ ...stored, seat: '12A' }], [{ ...stored, fieldSources: baseline.fieldSources }]);
-  assert.deepEqual(cleaned.records[0].fieldSources, baseline.fieldSources);
+  assert.equal(sync.records[0].gate, 'A1');
+  assert.deepEqual(sync.records[0].fieldSources, baseline.fieldSources);
   assert.doesNotThrow(() => flight({ fieldSources: [] }));
 });

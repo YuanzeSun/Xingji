@@ -45,13 +45,8 @@ export class D1Store {
   }
 
   async read() {
-    const result = await this.readRaw(this.cached?.head);
-    return result ? { ...result, records: validateRecords(result.records) } : this.cached;
-  }
-
-  async readRaw(head) {
     for (let attempt = 0; ; attempt++) {
-      try { return await this.#readSnapshot(head); }
+      try { return (await this.#readSnapshot(this.cached?.head)) ?? this.cached; }
       catch (error) {
         if (error.status !== 409) throw error;
         if (attempt >= 2) throw new Error('D1 票库持续更新，请稍后重试', { cause: error });
@@ -86,7 +81,7 @@ export class D1Store {
       }
       records.push(...page.records);
     }
-    return { id, head, generation, records, settings: sharedSettings(settings) };
+    return { id, head, generation, records: validateRecords(records), settings: sharedSettings(settings) };
   }
 
   async write(records, snapshot, settings) {
