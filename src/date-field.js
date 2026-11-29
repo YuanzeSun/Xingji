@@ -8,7 +8,7 @@ import { hasOriginalBoardingCode } from './boarding-metadata.js';
 export const barcodeDateDay=(record,key)=>key==='departureDate'&&record.type==='flight'&&hasOriginalBoardingCode(record) &&
   record.fieldSources?.departureDate === 'barcode' ? journeyDate(record.departureDate)?.dayOfYear : null;
 const dateFromBarcodeYear = (value, dayOfYear) => journeyDate({ year: value ? Number(value) : null, dayOfYear });
-export const flightDepartureHint = date => date.length === 10 ? `（注：计划起飞日期 ${date}）` : '相对计划起飞日期';
+export const flightDepartureHint = date => `相对计划起飞时间所在日期${date.length === 10 ? `（${date}）` : ''}`;
 
 function writeDateValue(control, date) {
   control.value = date;

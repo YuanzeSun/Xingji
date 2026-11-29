@@ -7,7 +7,7 @@ import { flightNumberKey } from './flight-number.js';
 import { flightLookupService } from './record-kind.js';
 import { normalizeFlightStop } from './flight-stop.js';
 import { ticketFieldLocked } from './barcode-fields.js';
-import { OPTIONAL_FLIGHT_TIMES, flightDayOffset, isFlightDayOffset } from './flight-days.js';
+import { OPTIONAL_FLIGHT_TIMES, FLIGHT_TIME_PAIRS, flightDayOffset, isFlightDayOffset } from './flight-days.js';
 import { hasFieldValue } from './field-sources.js';
 import { BOARDING_CHANGE_FIELDS, isScannedBoardingDetail } from './boarding-metadata.js';
 
@@ -24,8 +24,8 @@ function airportTime(value, zone) {
 }
 
 function optionalFlightTime(departure, event, dayField) {
-  const day = event ? flightDayOffset(departure.date, event.date) : '';
-  return day === '' ? {} : { [dayField]: day, [OPTIONAL_FLIGHT_TIMES[dayField]]: event.time };
+  const day = event ? flightDayOffset(departure.date, event.date, dayField) : '';
+  if (day !== '') return { [dayField]: day, [FLIGHT_TIME_PAIRS[dayField]]: event.time };
 }
 
 function scheduleRow(row, fnum) {
@@ -82,6 +82,10 @@ export function flightCandidates(result, input) {
     const { row, dep, arr, departure, arrival } = item;
     if (departure.date !== query.date || (query.dep && query.dep !== dep) || (query.arr && query.arr !== arr)) continue;
     const actualDeparture = airportTime(row.FlightDeptimeDate, AIRPORT_TIMEZONES[dep]), actualArrival = airportTime(row.FlightArrtimeDate, AIRPORT_TIMEZONES[arr]);
+    const primaryBoarding = plannedBoarding(row.scheduledBoardingTime, departure, AIRPORT_TIMEZONES[dep]);
+    const alternateBoarding = plannedBoarding(row.FlightBoardingTimePlanDate, departure, AIRPORT_TIMEZONES[dep]);
+    const boarding = primaryBoarding?.boardingDayOffset === undefined && primaryBoarding?.boardingTime === alternateBoarding?.boardingTime
+      ? alternateBoarding : primaryBoarding ?? alternateBoarding;
     // The tool defines kilometres, without certifying a sum of actual track points.
     const distance = typeof row.distance === 'number' || typeof row.distance === 'string' ? String(row.distance).trim() : '';
     const record = { type: 'flight', template: 'air-boarding-pass', service: query.fnum, departureDate: departure.date, departureTime: departure.time,
@@ -92,8 +96,7 @@ export function flightCandidates(result, input) {
       flightDistance: /^(?:0|[1-9]\d{0,5})(?:\.\d{1,3})?$/.test(distance) && Number(distance) > 0 && Number(distance) <= 100000 ? distance : '',
       departureTerminal: clean(row.FlightDepTerminal) || clean(row.FlightHTerminal),
       arrivalTerminal: clean(row.FlightArrTerminal) || clean(row.FlightTerminal), gate: clean(row.BoardGate),
-      boardingTime: plannedBoardingTime(row.scheduledBoardingTime, departure.date, AIRPORT_TIMEZONES[dep]) ||
-        plannedBoardingTime(row.FlightBoardingTimePlanDate, departure.date, AIRPORT_TIMEZONES[dep]) };
+      ...boarding };
     const key = JSON.stringify(record);
     if (!candidates.has(key)) candidates.set(key, { record, aircraftValues: new Set(), registrations: new Set(), stopEvidence: [] });
     const { aircraftValues, registrations, stopEvidence } = candidates.get(key);
@@ -126,12 +129,10 @@ function flightPayload(result) {
   return payload;
 }
 
-function plannedBoardingTime(value, departureDate, zone) {
+function plannedBoarding(value, departure, zone) {
   const text = clean(value);
-  if (/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(text)) return text.slice(0, 5);
-  const planned = airportTime(text, zone);
-  const previousDate = new Date(Date.parse(departureDate) - 86_400_000).toISOString().slice(0, 10);
-  return planned && [departureDate, previousDate].includes(planned.date) ? planned.time : '';
+  if (/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(text)) return { boardingTime: text.slice(0, 5) };
+  return optionalFlightTime(departure, airportTime(text, zone), 'boardingDayOffset');
 }
 
 export function rotationRegistration(result, query) {
@@ -145,7 +146,7 @@ export function rotationRegistration(result, query) {
 }
 
 // Public schedules cannot supply a passenger, fare, seat, cabin, PNR or barcode.
-const scheduleFields = ['departureTime', 'flightDistance', 'aircraft', 'gate', 'boardingTime'];
+const scheduleFields = ['departureTime', 'flightDistance', 'aircraft', 'gate'];
 const airportTerminals = [['origin', 'departureTerminal'], ['destination', 'arrivalTerminal']];
 const timePairs = Object.entries(OPTIONAL_FLIGHT_TIMES);
 const canFill = (record, field) => !hasFieldValue(record[field]) && !record.lockedFields?.includes(field) && !ticketFieldLocked(record, field);
@@ -163,8 +164,8 @@ export function flightLookupNeeds(record) {
     terminals ||= canFill(record, terminal);
   }
   return {
-    schedule: airports || scheduleFields.some(field => canFill(record, field) || isScannedBoardingDetail(record, field)) ||
-      timePairs.some(pair => canCompletePair(record, pair)),
+    schedule: airports || [...scheduleFields, 'boardingTime'].some(field =>
+      canFill(record, field) || isScannedBoardingDetail(record, field)) || timePairs.some(pair => canCompletePair(record, pair)),
     terminals,
     registration: canFill(record, 'aircraftRegistration'),
     stopover: canFillFlightStop(record)
@@ -200,10 +201,16 @@ export function flightCompletion(record, candidate) {
     fill(terminal);
   }
   for (const field of [...scheduleFields, 'aircraftRegistration']) fill(field);
+  if (candidate.boardingTime && (record.boardingTime === candidate.boardingTime || canFill(record, 'boardingTime')) &&
+      (!hasFieldValue(record.boardingDayOffset) || !hasFieldValue(candidate.boardingDayOffset) ||
+       record.boardingDayOffset === candidate.boardingDayOffset)) {
+    fill('boardingTime');
+    fill('boardingDayOffset');
+  }
   for (const pair of timePairs) {
     const [day, time] = pair;
-    if (!isFlightDayOffset(candidate[day]) || !candidate[time]) continue;
-    if ((isFlightDayOffset(record[day]) && record[day] !== candidate[day]) || (record[time] && record[time] !== candidate[time])) continue;
+    if (!isFlightDayOffset(candidate[day], day) || !candidate[time]) continue;
+    if ((isFlightDayOffset(record[day], day) && record[day] !== candidate[day]) || (record[time] && record[time] !== candidate[time])) continue;
     if (!canCompletePair(record, pair)) continue;
     fill(day);
     fill(time);

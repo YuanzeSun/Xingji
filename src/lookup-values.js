@@ -6,7 +6,7 @@ import {ACTUAL_FLIGHT_FIELDS, FLIGHT_DAY_FIELDS, isFlightDayOffset} from './flig
 import {ticketFieldLocked} from './barcode-fields.js';
 import { isScannedBoardingDetail } from './boarding-metadata.js';
 
-export const LOOKUP_FIELDS = ['railBureau','railModel','railTrainsets','railPowerSupply','railMileage','railRunner','railCarOwner','railPlatform','departureTime','arrivalDate','arrivalDayOffset','arrivalTime','boardingTime',...ACTUAL_FLIGHT_FIELDS,'flightDistance','aircraft','aircraftRegistration','departureTerminal','arrivalTerminal','gate','origin','destination','originCode','destinationCode'];
+export const LOOKUP_FIELDS = ['railBureau','railModel','railTrainsets','railPowerSupply','railMileage','railRunner','railCarOwner','railPlatform','departureTime','arrivalDate','arrivalDayOffset','arrivalTime','boardingDayOffset','boardingTime',...ACTUAL_FLIGHT_FIELDS,'flightDistance','aircraft','aircraftRegistration','departureTerminal','arrivalTerminal','gate','origin','destination','originCode','destinationCode'];
 export const isLookupValue = (record,key) => Object.hasOwn(record.lookupValues || {},key) && JSON.stringify(record.lookupValues[key]) === JSON.stringify(record[key]) && !record.lockedFields?.includes(key);
 export function normalizeLookupValues(input) {
   if(!input)return {};
@@ -19,7 +19,7 @@ export function normalizeLookupValues(input) {
       result[key] = storedJourneyDate(value);
       continue;
     }
-    const valid = FLIGHT_DAY_FIELDS.includes(key) ? isFlightDayOffset(value) : typeof value === 'string' && value.length <= 1000;
+    const valid = FLIGHT_DAY_FIELDS.includes(key) ? isFlightDayOffset(value, key) : typeof value === 'string' && value.length <= 1000;
     if (!valid) throw new Error('自动补全来源字段不正确');
     result[key] = value;
   }

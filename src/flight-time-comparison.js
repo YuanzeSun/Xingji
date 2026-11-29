@@ -6,16 +6,22 @@ import { sameTicketFlights } from './flight-ticket-shared.js';
 const dayMilliseconds = 86_400_000;
 
 export function boardingOnTimeline(record) {
-  if (!record.boardingTime || !record.departureTime) return null;
+  if (!record.boardingTime) return null;
+  const date = record.boardingDayOffset === '' || record.boardingDayOffset == null
+    ? inferredBoardingDate(record) : flightCalendarDate(record, 'boardingDayOffset');
+  const instant = localInstant(date, record.boardingTime, record.departureZone);
+  return Number.isFinite(instant) ? { date, instant } : null;
+}
+
+function inferredBoardingDate(record) {
+  if (!record.departureTime) return '';
   const departureDay = flightCalendarDate(record, 'departureDate');
-  if (departureDay.length !== 10) return null;
+  if (departureDay.length !== 10) return '';
   // A boarding clock time can fall on either side of midnight near the scheduled takeoff.
   const localBoarding = Date.parse(`${departureDay}T${record.boardingTime}Z`);
   const localDeparture = Date.parse(`${departureDay}T${record.departureTime}Z`);
   const offset = Math.round((localDeparture - localBoarding) / dayMilliseconds);
-  const date = offset ? new Date(Date.parse(departureDay) + offset * dayMilliseconds).toISOString().slice(0, 10) : departureDay;
-  const instant = localInstant(date, record.boardingTime, record.departureZone);
-  return Number.isFinite(instant) ? { date, instant } : null;
+  return flightCalendarDate({ ...record, boardingDayOffset: offset }, 'boardingDayOffset');
 }
 
 function clock(time, date, label) {

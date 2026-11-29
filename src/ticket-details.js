@@ -86,6 +86,7 @@ export function ticketDetailsMarkup(record, labels, hasRenderedCode, records = [
   const boarding = flight && (readBoardingCode(record.boardingCode, record.boardingLegIndex) || {});
   const passenger = flight ? flightPassengerName(record, boarding) : record.passenger;
   const arrivalDate = flight ? flightCalendarDate(record, 'arrivalDayOffset') : record.arrivalDate;
+  const boardingDate = flight && !(comparison && boardingPoint) && flightCalendarDate(record, 'boardingDayOffset');
   const seat = [
     !flight && record.carriage && record.carriage + '车',
     record.railStanding ? '无座' : record.seat,
@@ -107,6 +108,7 @@ export function ticketDetailsMarkup(record, labels, hasRenderedCode, records = [
       ...(flight ? [
         ['gate', record.gate],
         ['seat', seat],
+        ['boardingDayOffset', boardingDate && formatDate(boardingDate)],
         ['boardingTime', !(comparison && boardingPoint) && record.boardingTime]
       ] : []),
       ...values(record, flight ? 'flightDistance' : 'railMileage'),

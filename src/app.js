@@ -6,7 +6,7 @@ import {boardingJourneyMarkup} from './boarding-details.js';
 import {calendarDate,JOURNEY_DATE_FIELDS} from './journey-date.js';
 import {ticketFieldLocked,refreshTicketFieldLocks} from './barcode-fields.js';
 import {flightTimeWarnings, flightTimeZoneLabel} from './flight-times.js';
-import {ACTUAL_FLIGHT_TIMES, FLIGHT_DAY_FIELDS, FLIGHT_DAY_OFFSETS, OPTIONAL_FLIGHT_TIMES} from './flight-days.js';
+import {ACTUAL_FLIGHT_TIMES, FLIGHT_DAY_FIELDS, FLIGHT_TIME_PAIRS, flightDayLabel, flightDayOffsets, isFlightDayOffset} from './flight-days.js';
 import {boardingGeneratorMarkup,refreshBoardingPassenger} from './boarding-code-generator.js';
 import {fieldSourceBadge,hasFieldValue,isRailPointsRecord,markFieldSources,railImportFieldLocked,refreshFieldSources} from './field-sources.js';
 import { bindIdentityInput, maskIdentity, printedIdentityHint } from './identity.js';
@@ -683,7 +683,7 @@ function archiveSyncPanel() {
 }
 function archiveMigrationPanel() {
   return `<section class="panel archive-migration-panel" aria-labelledby="archive-migration-title">
-    <div class="panel-heading"><span class="panel-icon">${icon('database')}</span><div><h2 id="archive-migration-title">数据迁移</h2><p id="archive-migration-description">预览并删除票据中的废弃字段。</p></div></div>
+    <div class="panel-heading"><span class="panel-icon">${icon('database')}</span><div><h2 id="archive-migration-title">数据迁移</h2><p id="archive-migration-description">预览并迁移票据字段，清理废弃字段。</p></div></div>
     <button class="button secondary" type="button" data-action="migrate-fields" aria-describedby="archive-migration-description" ${canMigrateFields() ? '' : 'disabled'}>迁移数据</button>
   </section>`;
 }
@@ -940,11 +940,11 @@ function reviewFlightBoarding(changes) {
   const dialog = document.createElement('dialog');
   dialog.className = 'modal';
   dialog.setAttribute('aria-labelledby', 'flight-boarding-review-title');
-  const choices = changes.map(({ key, previous, value }) => `<fieldset class="conflict">
+  const choices = changes.map(({ key, previous, value, boardingDate }) => `<fieldset class="conflict">
     <legend>${e(ticketFieldLabel(key, 'flight'))}</legend>
     <div class="form-grid flight-boarding-options">
       <label><input type="radio" name="boarding-update-${key}" value="barcode" checked /><span><small>原登机牌</small>${e(previous)}</span></label>
-      <label><input type="radio" name="boarding-update-${key}" value="variflight" /><span><small>飞常准</small>${e(value)}</span></label>
+      <label><input type="radio" name="boarding-update-${key}" value="variflight" /><span><small>飞常准</small>${e(boardingDate ? boardingDate + ' ' + value : value)}</span></label>
     </div>
   </fieldset>`).join('');
   dialog.innerHTML = `<div class="modal-heading"><h2 id="flight-boarding-review-title">核对登机信息</h2></div>
@@ -1047,7 +1047,7 @@ function viewRecord(id) {
   const track = dialog.querySelector('[data-flight-track]');
   if (track) flightTrackCleanup = loadFlightTrackMap(track, record);
 }
-const flightDayOptions = [['', '未选择'], ...FLIGHT_DAY_OFFSETS.map(day => [day, `+${day} 天`])];
+const flightDayOptions = field => [['', '未选择'], ...flightDayOffsets(field).map(day => [day, flightDayLabel(day)])];
 function field(key, r, options = {}) {
   if (key === 'seatClass') return seatClassField(r);
   if (key === 'seat' && r.type === 'rail') return seatField(r);
@@ -1060,7 +1060,7 @@ function field(key, r, options = {}) {
   const inputMode = decimal ? 'inputmode="decimal"' : key === 'checkedBaggageCount' ? 'inputmode="numeric"' : '';
   const noSuggestions = key === 'identity' ? 'autocomplete="off" spellcheck="false"' : '';
   const dayOffset = FLIGHT_DAY_FIELDS.includes(key);
-  const choices = dayOffset ? flightDayOptions : options.options;
+  const choices = dayOffset ? flightDayOptions(key) : options.options;
   const hintText = dayOffset ? flightDepartureHint(calendarDate(r.departureDate))
     : options.hint ?? (r.type === 'flight' ? flightTimeZoneLabel(key) : '');
   const description = hintText ? `aria-describedby="${key}-hint"` : '';
@@ -1159,14 +1159,14 @@ function flightNumberField(record) {
 
 function flightEditorSections(record) {
   const fields = (...keys) => keys.map(key => field(key, record)).join('');
-  const timePair = day => `<div class="flight-time-pair">${fields(day, OPTIONAL_FLIGHT_TIMES[day])}</div>`;
+  const timePair = day => `<div class="flight-time-pair">${fields(day, FLIGHT_TIME_PAIRS[day])}</div>`;
   return [
     `<div data-boarding-journey>${boardingJourneyMarkup(record)}</div>`,
     editorSection('航班行程', fields('origin', 'departureTerminal', 'destination', 'arrivalTerminal', 'service') +
       `<div data-flight-number-field>${flightNumberField(record)}</div>` + flightStopField() +
       fields('departureDate') + flightLookupMarkup() + flightTrackEditorMarkup()),
     editorSection('计划起降', fields('departureTime') + timePair('arrivalDayOffset')),
-    editorSection('旅客与登机', fields('passenger', 'identity', 'seat', 'seatClass', 'gate', 'boardingTime')),
+    editorSection('旅客与登机', fields('passenger', 'identity', 'seat', 'seatClass', 'gate') + timePair('boardingDayOffset')),
     `<section class="editor-extra editor-section" data-boarding-fields="baggage">
       <h3>行李</h3><p class="flight-local-time" data-baggage-later-leg hidden>行李牌随首段登机牌展示。</p><p class="flight-local-time" data-flight-shared hidden>保存后，同票号航段的行李和票价会一起更新。</p>
       <div class="form-grid"><div class="full-field baggage-tag-entry">${fields('baggageTagNumbers')}${baggageTagScannerMarkup()}</div>
@@ -2198,7 +2198,7 @@ async function showFieldMigration() {
           announce();
         }
         closeModal(true);
-        toast('废弃字段已清理');
+        toast('数据迁移已完成');
         if (!accepted) void doSync();
       } catch (error) {
         errorOutput.textContent = error.message;
@@ -2424,7 +2424,7 @@ function showConflicts(conflicts) {
   state.pendingConflicts = conflicts;
   const valueText = (value, field) => field === 'railJourney' ? value ? `${value.query?.startDate || ''} 始发 · ${value.stops?.length || 0} 个全程站点 · ${(value.trainsets || []).map(stock=>stock.id).join(' / ') || '具体车组未收录'}` : '未收录' : field === 'ticketMarks' ? describeMarks(value) : field === 'deleted' ? value ? '删除票据' : '保留票据' : String(value || '（空白）');
   const conflictValue = (value, field) => {
-    if (FLIGHT_DAY_FIELDS.includes(field)) return FLIGHT_DAY_OFFSETS.includes(value) ? `+${value} 天` : '未收录';
+    if (FLIGHT_DAY_FIELDS.includes(field)) return isFlightDayOffset(value, field) ? flightDayLabel(value) : '未收录';
     if (field === 'flightStop') return e(flightStopText(value) || '未收录');
     if (field === 'price') return e(fareLabel(value) || '未收录');
     return field === 'connections' ? (value ? '访问凭证已隐藏' : '未收录') : field === 'flightMcpKey' ? e(maskedKey(value)) : field === 'profile' ? `<span class="profile-conflict">${e(personalProfileSummary(value))}</span>` : ['ticketCode', 'boardingCode'].includes(field) ? value ? renderCodeData(value, { className: 'conflict-code' }) : '未收录' : e(valueText(value, field));

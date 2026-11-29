@@ -40,6 +40,7 @@ test('flight saves reject reversed planned and actual trips using airport time z
   });
   assert.doesNotThrow(() => check({ destination:'LHR', departureTime:'18:00', arrivalDayOffset:0, arrivalTime:'16:00' }));
   assert.doesNotThrow(() => check({ arrivalDayOffset:1, arrivalTime:'00:30' }));
+  assert.doesNotThrow(() => check({ origin:'NRT', destination:'LAX', departureTime:'00:30', arrivalDayOffset:-1, arrivalTime:'18:30' }));
 });
 
 test('flight time warnings compare clocks across dates and use inclusive duration thresholds', () => {
@@ -79,7 +80,7 @@ test('actual times and flight distance round-trip in archives and imports with v
   for(const saved of [readArchive(archive([record]))[0],mapFlightResult([{flightNumber:record.service,...record}])[0]]){
     for(const key of [...ACTUAL_FLIGHT_FIELDS,'flightDistance'])assert.deepEqual(saved[key],record[key],key);
   }
-  for(const extra of [{actualDepartureTime:'25:00'},{actualArrivalDayOffset:3},{flightDistance:'-2'}])assert.throws(()=>createRecord({...base,...extra}));
+  for(const extra of [{actualDepartureTime:'25:00'},{actualArrivalDayOffset:3},{boardingDayOffset:2},{flightDistance:'-2'}])assert.throws(()=>createRecord({...base,...extra}));
 });
 
 test('boarding-pass rendering and generated barcode remain based on planned time regardless of actual flight data',()=>{
@@ -90,11 +91,12 @@ test('boarding-pass rendering and generated barcode remain based on planned time
 });
 
 test('flight details show the boarding time in the journey when the comparison timeline is unavailable', () => {
-  const record = createRecord({ ...base, boardingTime: '22:55', gate: 'E23', seat: '24K', seatClass: 'Y',
+  const record = createRecord({ ...base, boardingDayOffset: -1, boardingTime: '22:55', gate: 'E23', seat: '24K', seatClass: 'Y',
     passenger: '示例旅客', identity: 'P00000000' });
   const details = JSDOM.fragment(ticketDetailsMarkup(record, {}, false));
   const journey = details.querySelector('[data-ticket-detail="journey"]');
   assert.match(journey.querySelector('[data-detail-field="boardingTime"] dd').textContent, /^22:55/);
+  assert.equal(journey.querySelector('[data-detail-field="boardingDayOffset"] dd').textContent, '2026.11.15');
   assert.equal(journey.querySelector('[data-detail-field="gate"] dd').textContent, 'E23');
   assert.equal(journey.querySelector('[data-detail-field="seat"] dd').textContent, '24K · Y');
   assert.equal(details.querySelector('.flight-timing-boarding'), null);

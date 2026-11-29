@@ -20,7 +20,8 @@ const oldFlight = {
   ...flight, orderNumber: 'OBSOLETE-ORDER', boardingCodeOperatingFlight: 'NH181', offsetX: '', '<old>': 0,
   fieldSources: { ...flight.fieldSources, offsetX: 'manual' }, lockedFields: ['service', 'offsetX']
 };
-const cleanFlight = { ...flight, lockedFields: ['service'] };
+delete oldFlight.boardingDayOffset;
+const cleanFlight = { ...flight, boardingDayOffset: 0, lockedFields: ['service'] };
 const train = createRecord({ id: 'train-test', service: 'G21', departureDate: '2026-01-01', orderNumber: 'E123456',
   ticketMarks: [{ text: '网', shape: 'circle', offsetX: 6, offsetY: -4 }] });
 
@@ -47,9 +48,10 @@ test('GitHub migration lists removed fields and rewrites only the affected shard
     button().click();
     await until(preview);
     assert.deepEqual([...preview().querySelectorAll('code')].map(node => node.textContent), [
-      '<old>', 'boardingCodeOperatingFlight', 'fieldSources.offsetX', 'lockedFields["offsetX"]', 'offsetX', 'orderNumber'
+      'boardingDayOffset', '<old>', 'boardingCodeOperatingFlight', 'fieldSources.offsetX', 'lockedFields["offsetX"]', 'offsetX', 'orderNumber'
     ]);
     assert.match(preview().textContent, /2025-11-15 · CA181 · 北京首都 → 东京羽田/);
+    assert.match(preview().textContent, /补齐 boardingDayOffset \+0 天/);
     assert.equal(preview().querySelector('old'), null);
     preview().querySelector('form button[data-action="close-modal"]').click();
     await until(() => !preview());
@@ -67,7 +69,7 @@ test('GitHub migration lists removed fields and rewrites only the affected shard
 
     button().click();
     await until(preview);
-    assert.match(preview().textContent, /没有需要清理的废弃字段/);
+    assert.match(preview().textContent, /没有需要迁移的字段/);
     assert.equal(preview().querySelector('[type="submit"]'), null);
   } finally {
     window.dispatchEvent(new window.Event('offline'));

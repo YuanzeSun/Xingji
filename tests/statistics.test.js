@@ -254,6 +254,8 @@ test('a flight time comparison shares one axis across an overnight trip and two 
     assert.equal(document.querySelector('.actual .flight-timing-boarding').dateTime, '2026-11-26T23:35');
     assert.equal(document.querySelector('.actual .flight-timing-axis').style.getPropertyValue('--boarding'), '0.000%');
     assert.ok(parseFloat(document.querySelector('.planned .flight-timing-axis').style.getPropertyValue('--from')) > 0);
+    document.body.innerHTML = flightTimeComparison({ ...overnight, boardingDayOffset: 0 });
+    assert.equal(document.querySelector('.actual .flight-timing-boarding').dateTime, '2026-11-27T23:35');
     assert.equal(flightTimeComparison({ ...record, actualArrivalDayOffset: '' }), '');
   } finally { dom.window.close(); }
 });

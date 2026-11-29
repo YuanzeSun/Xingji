@@ -82,6 +82,8 @@ test('the editor fills a flight through the provider, preserves private input an
     }
     assert.equal(saved.fieldSources.departureTime,'variflight');assert.equal(saved.fieldSources.passenger,'manual');
     assert.equal(saved.fieldSources.boardingTime,'variflight');
+    assert.equal(saved.boardingDayOffset, 0);
+    assert.equal(saved.lookupValues.boardingDayOffset, 0);
     assert.equal(saved.flightStop.airport, 'KIX');
     assert.equal(saved.fieldSources.flightStop, 'variflight');
     assert.ok(saved.sources.some(source => source.kind === 'flight-lookup')); assert.ok(saved.sources.some(source => source.kind === 'manual'));

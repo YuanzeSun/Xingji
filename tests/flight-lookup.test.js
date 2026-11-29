@@ -54,7 +54,9 @@ test('offset-bearing timestamps convert to airport-local dates, including intern
   assert.equal(candidates.length, 1); assert.equal(candidates[0].departureTime, '17:00'); assert.equal(calendarDate(candidates[0].departureDate), '2026-07-18');
   assert.equal(candidates[0].arrivalTime, '16:00'); assert.equal(flightCalendarDate(candidates[0], 'arrivalDayOffset'), '2026-07-19');
   assert.equal(flightCandidates(payload([row({ FlightDeptimePlanDate: '2026-07-18 00:00:00' })]), input)[0].departureTime, '00:00');
-  const [outOfRange] = flightCandidates(payload([row({ FlightArrtimePlanDate: '2026-07-17 23:30:00' })]), input);
+  const [previousDay] = flightCandidates(payload([row({ FlightArrtimePlanDate: '2026-07-17 23:30:00' })]), input);
+  assert.equal(previousDay.arrivalDayOffset, -1);
+  const [outOfRange] = flightCandidates(payload([row({ FlightArrtimePlanDate: '2026-07-16 23:30:00' })]), input);
   assert.equal(outOfRange.arrivalDayOffset, '');
   assert.equal(outOfRange.arrivalTime, '');
 });
@@ -174,6 +176,15 @@ test('only explicit scheduled boarding times fill the boarding time when the pas
   const [planned] = flightCandidates(payload([row({ aircraftNumber: 'b5846', scheduledBoardingTime: '2026-07-17T23:05:00Z' })]), input);
   assert.equal(planned.aircraftRegistration, 'B-5846');
   assert.equal(planned.boardingTime, '07:05');
+  assert.equal(planned.boardingDayOffset, 0);
+  const [previousDay] = flightCandidates(payload([row({
+    scheduledBoardingTime: '23:20', FlightBoardingTimePlanDate: '2026-07-17 23:20:00'
+  })]), input);
+  assert.equal(previousDay.boardingDayOffset, -1);
+  const [nextDay] = flightCandidates(payload([row({ scheduledBoardingTime: '2026-07-19 00:40:00' })]), input);
+  assert.equal(nextDay.boardingDayOffset, 1);
+  const [timeOnly] = flightCandidates(payload([row()]), input);
+  assert.equal(timeOnly.boardingDayOffset, '');
   const [other] = flightCandidates(payload([row({ scheduledBoardingTime: '', EstimateBoardingStartTime: '07:05', actualBoardingTime: '07:10' })]), input);
   assert.equal(other.boardingTime, '');
   const [fallback] = flightCandidates(payload([row({ scheduledBoardingTime: '--', FlightBoardingTimePlanDate: '2026-07-18 07:25:00' })]), input);
@@ -181,6 +192,11 @@ test('only explicit scheduled boarding times fill the boarding time when the pas
   const scanned = { ...record(), boardingTime: '07:15', lockedFields: ['boardingTime'],
     fieldSources: { boardingTime: 'barcode' } };
   assert.equal(flightCompletion(scanned, planned).boardingTime, undefined);
+  assert.equal(flightCompletion(scanned, planned).boardingDayOffset, undefined);
+  const sameTime = { ...scanned, boardingTime: planned.boardingTime };
+  assert.equal(flightCompletion(sameTime, planned).boardingDayOffset, 0);
+  const manualDate = { ...sameTime, boardingDayOffset: -1, lockedFields: ['boardingDayOffset'] };
+  assert.equal(flightCompletion(manualDate, planned).boardingDayOffset, undefined);
 });
 
 test('completion queries missing aircraft registration and tracks, reusing each value once filled', async () => {

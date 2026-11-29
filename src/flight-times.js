@@ -7,7 +7,7 @@ export function flightTimeZoneLabel(field) {
   return '';
 }
 export const FLIGHT_TIME_LABELS = {
-  departureDate: '计划起飞日期', departureTime: '计划起飞时间', arrivalDayOffset: '计划到达日期', arrivalTime: '计划到达时间', boardingTime: '登机时间',
+  departureDate: '计划起飞日期', departureTime: '计划起飞时间', arrivalDayOffset: '计划到达日期', arrivalTime: '计划到达时间', boardingDayOffset: '登机日期', boardingTime: '登机时间',
   actualDepartureDayOffset: '实际起飞日期', actualDepartureTime: '实际起飞时间', actualArrivalDayOffset: '实际到达日期', actualArrivalTime: '实际到达时间'
 };
 
@@ -16,7 +16,7 @@ const oneDay = 24 * 60 * 60 * 1000;
 export function validateFlightTimes(record) {
   if (record.type !== 'flight') return;
   for (const [day, time] of Object.entries(OPTIONAL_FLIGHT_TIMES)) {
-    const hasDay = isFlightDayOffset(record[day]);
+    const hasDay = isFlightDayOffset(record[day], day);
     if (hasDay !== Boolean(record[time])) {
       throw Object.assign(new Error('完整填写或清空全部'), { fields: [hasDay ? time : day] });
     }

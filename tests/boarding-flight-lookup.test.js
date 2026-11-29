@@ -20,7 +20,7 @@ function code(flightNumber='1234') {
   return normalizeCodeData({version:1,format:'PDF417',rawBytes:Buffer.from(bytes).toString('base64'),symbologyIdentifier:']L2',gs1:false,eci:[],parameters:{symbolVersion:'',errorCorrectionLevel:'',mask:null}});
 }
 function editor(lookup, reviewBoarding) {
-  const draft=createRecord({type:'flight',template:'air-boarding-pass'}),fields=[...BOARDING_SHARED_FIELDS,'departureTime','arrivalDayOffset','arrivalTime','aircraft','departureTerminal'];
+  const draft=createRecord({type:'flight',template:'air-boarding-pass'}),fields=[...BOARDING_SHARED_FIELDS,'departureTime','arrivalDayOffset','arrivalTime','boardingDayOffset','aircraft','departureTerminal'];
   const dom=new JSDOM('<form>'+fields.map(key=>`<input name="${key}" value="${draft[key]}">`).join('')+ticketCodeEditor(draft)+boardingGeneratorMarkup(draft)+flightLookupMarkup()+'</form>'),form=dom.window.document.querySelector('form');
   let scanned=code(),applies=0;
   const stopCode=bindTicketCodeEditor(form,draft,()=>{},{loadRebuilder:async()=>async()=>({codes:[{data:scanned,format:'PDF417'}],issues:[]})});
@@ -35,7 +35,7 @@ function editor(lookup, reviewBoarding) {
   const photo=form.querySelector('#code-photo');Object.defineProperty(photo,'files',{value:[new Blob(['synthetic QR'])]});
   return {dom,form,draft,get applies(){return applies;},async scan(number='1234'){scanned=code(number);photo.dispatchEvent(new dom.window.Event('change',{bubbles:true}));await settle();},date(value){draft.departureDate=value;form.elements.departureDate.value=value;form.elements.departureDate.dispatchEvent(new dom.window.Event('input',{bubbles:true}));},query(){form.querySelector('[data-flight-lookup]').click();},dispose(){stopLookup();stopCode();dom.window.close();}};
 }
-const schedule=()=>createRecord({type:'flight',template:'air-boarding-pass',service:'CA1234',origin:'PEK',destination:'SHA',departureDate:'2026-05-18',departureTime:'18:00',arrivalDayOffset:0,arrivalTime:'20:00',aircraft:'A320',aircraftRegistration:'B-306R',departureTerminal:'T3',gate:'B2',passenger:'UNRELATED/NAME',seat:'99Z',pnr:'OTHER',ticketNumber:'9999999999999',boardingTime:'16:00',boardingCode:code('4321'),boardingCodeSource:'original',boardingLegIndex:'0'});
+const schedule=()=>createRecord({type:'flight',template:'air-boarding-pass',service:'CA1234',origin:'PEK',destination:'SHA',departureDate:'2026-05-18',departureTime:'18:00',arrivalDayOffset:0,arrivalTime:'20:00',aircraft:'A320',aircraftRegistration:'B-306R',departureTerminal:'T3',gate:'B2',passenger:'UNRELATED/NAME',seat:'99Z',pnr:'OTHER',ticketNumber:'9999999999999',boardingTime:'16:00',boardingDayOffset:-1,boardingCode:code('4321'),boardingCodeSource:'original',boardingLegIndex:'0'});
 
 test('scanning then querying fills only missing schedule data and preserves the Chinese name, gate and rebuilt barcode',async()=>{
   const page=editor(async(query,key)=>{assert.equal(key,'fictional-key');assert.deepEqual(query,{fnum:'CA1234',date:'2026-05-18',dep:'PEK',arr:'SHA'});return [schedule()];});
@@ -86,7 +86,7 @@ test('an explicit query reviews both scanned boarding fields and applies only th
     assert.equal(calls, 1);
     assert.deepEqual(choices, [
       { key: 'gate', previous: 'A101', value: 'B2' },
-      { key: 'boardingTime', previous: '18:21', value: '16:00' }
+      { key: 'boardingTime', previous: '18:21', value: '16:00', boardingDate: '2026-05-17' }
     ]);
     assert.equal(page.applies, 0);
     finish(null);
@@ -115,6 +115,14 @@ test('an explicit query reviews both scanned boarding fields and applies only th
     assert.equal(saved.boardingTime, '18:21');
     assert.equal(saved.departureTime, '18:45');
     assert.match(form.querySelector('[data-flight-status]').textContent, /已更新 登机口/);
+    assert.equal(form.elements.boardingDayOffset.value, '');
+    page.query();
+    await settle();
+    finish(['boardingTime']);
+    await settle();
+    assert.equal(form.elements.boardingTime.value, '16:00');
+    assert.equal(form.elements.boardingDayOffset.value, '-1');
+    assert.equal(draft.lookupValues.boardingDayOffset, -1);
   } finally { page.dispose(); }
 });
 

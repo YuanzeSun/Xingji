@@ -7,7 +7,8 @@ import { flightTrackRequest, readFlightTrack } from './flight-track.js';
 import { reconcileAircraft } from './aircraft.js';
 import { ticketFieldLabel } from './ticket-form.js';
 import { BOARDING_METADATA_LABELS, isScannedBoardingDetail } from './boarding-metadata.js';
-import { flightCalendarDate } from './flight-days.js';
+import { flightCalendarDate, isFlightDayOffset } from './flight-days.js';
+import { isLookupValue } from './lookup-values.js';
 
 const lookupLabels = {
   ...BOARDING_METADATA_LABELS, originCode: '出发机场', destinationCode: '到达机场',
@@ -126,7 +127,14 @@ export function bindFlightLookup(form, { getRecord, getKey, canQuery, desktop, a
     if (!recordBeforeLookup.boardingTime && !recordBeforeLookup.lockedFields?.includes('boardingTime') && !candidate.boardingTime) {
       summary += '飞常准未提供登机时间。';
     }
-    const boardingChanges = scannedBoardingChanges(getRecord(), candidate);
+    const currentBoarding = getRecord();
+    const day = 'boardingDayOffset';
+    const proposedDay = candidate[day];
+    const canApplyBoardingDate = record => isFlightDayOffset(proposedDay, day) &&
+      !record.lockedFields?.includes(day) && (!isFlightDayOffset(record[day], day) || isLookupValue(record, day));
+    const boardingChanges = scannedBoardingChanges(currentBoarding, candidate).map(change =>
+      change.key === 'boardingTime' && canApplyBoardingDate(currentBoarding)
+        ? { ...change, boardingDate: flightCalendarDate(candidate, day) } : change);
     if (boardingChanges.length && reviewBoarding) {
       const reviewStamp = stamp();
       const selected = await reviewBoarding(boardingChanges);
@@ -135,6 +143,9 @@ export function bindFlightLookup(form, { getRecord, getKey, canQuery, desktop, a
       const replacement = {};
       for (const { key, previous, value } of boardingChanges) {
         if (selected?.includes(key) && current[key] === previous && isScannedBoardingDetail(current, key)) replacement[key] = value;
+      }
+      if (replacement.boardingTime && canApplyBoardingDate(current) && current[day] !== proposedDay) {
+        replacement[day] = proposedDay;
       }
       const replace = Object.keys(replacement);
       if (replace.length) {

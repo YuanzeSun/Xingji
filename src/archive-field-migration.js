@@ -3,6 +3,7 @@ import { isSourceField } from './field-sources.js';
 import { fieldsForTransport, isLockableField, RECORD_METADATA_FIELDS, validateRecord } from './model.js';
 import { dateLabel } from './journey-date.js';
 import { ticketService } from './record-kind.js';
+import { flightDayLabel } from './flight-days.js';
 import { escape as e } from './html.js';
 
 function removeFields(record, keep, removed, prefix = '') {
@@ -49,14 +50,17 @@ export function planArchiveFieldMigration(snapshot) {
       ids.add(row?.id);
       const removed = [];
       const record = cleanRecord(row, removed);
+      const added = record.type === 'flight' && !Object.hasOwn(record, 'boardingDayOffset');
+      if (added) record.boardingDayOffset = 0;
       const checked = validateRecord(record);
       records.push(record);
       validated.push(checked);
-      if (!removed.length) return;
+      if (!removed.length && !added) return;
       const route = [checked.origin, checked.destination].filter(Boolean).join(' → ');
       const title = checked.deleted ? `删除标记 ${++deletionCount}` :
         [dateLabel(checked.departureDate, '-'), ticketService(checked), route].filter(Boolean).join(' · ') || `第 ${index + 1} 张票据`;
-      changes.push({ title, removed: [...new Set(removed)].sort() });
+      changes.push({ title, removed: [...new Set(removed)].sort(),
+        ...(added ? { added: { boardingDayOffset: record.boardingDayOffset } } : {}) });
     } catch (error) {
       errors.push({ title: `第 ${index + 1} 条票据`, message: error.message });
     }
@@ -69,19 +73,21 @@ export async function writeArchiveFieldMigration(store, snapshot, plan) {
   const options = { preserveFields: true };
   if (!snapshot.paths) return store.write(plan.records, snapshot, snapshot.settings, options);
   if (snapshot.head !== await store.head()) throw new Error('云端票库已更新，请重新预览迁移');
-  return store.write(plan.records, snapshot, snapshot.settings, 'Remove obsolete ticket fields', options);
+  return store.write(plan.records, snapshot, snapshot.settings, 'Migrate boarding dates and clean obsolete fields', options);
 }
 
 export function archiveFieldMigrationMarkup({ changes, errors }, target) {
   const canApply = changes.length > 0 && !errors.length;
   const message = errors.length ? '部分记录无法校验，请先核对下方原因。' :
-    changes.length ? `将清理 ${changes.length} 条记录中的以下字段。` : '没有需要清理的废弃字段。';
+    changes.length ? `将调整 ${changes.length} 条记录中的以下字段。` : '没有需要迁移的字段。';
   return `<form data-field-migration-form>
     <div class="detail-body archive-field-migration">
       <p class="migration-target">${e(target)}</p>
       <p>${message}</p>
-      ${changes.length ? `<ul class="migration-records">${changes.map(({ title, removed }) => `<li>
-        <strong>${e(title)}</strong><p class="migration-keys">${removed.map(field => `<code>${e(field)}</code>`).join('、')}</p>
+      ${changes.length ? `<ul class="migration-records">${changes.map(({ title, removed, added }) => `<li>
+        <strong>${e(title)}</strong>
+        ${added ? `<p class="migration-keys">补齐 <code>boardingDayOffset</code> ${flightDayLabel(added.boardingDayOffset)}</p>` : ''}
+        ${removed.length ? `<p class="migration-keys">${removed.map(field => `<code>${e(field)}</code>`).join('、')}</p>` : ''}
       </li>`).join('')}</ul>` : ''}
       ${errors.length ? `<ul class="migration-records">${errors.map(({ title, message }) =>
         `<li><strong>${e(title)}</strong><p>${e(message)}</p></li>`).join('')}</ul>` : ''}
@@ -89,7 +95,7 @@ export function archiveFieldMigrationMarkup({ changes, errors }, target) {
     </div>
     <div class="modal-footer">
       <button type="button" class="button secondary" data-action="close-modal">${canApply ? '取消' : '关闭'}</button>
-      ${canApply ? '<button type="submit" class="button primary">确认删除字段</button>' : ''}
+      ${canApply ? '<button type="submit" class="button primary">确认迁移</button>' : ''}
     </div>
   </form>`;
 }
