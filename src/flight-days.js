@@ -4,9 +4,9 @@ const DAY = 86_400_000;
 export const FLIGHT_DAY_OFFSETS = [0, 1, 2];
 export const isFlightDayOffset = value => FLIGHT_DAY_OFFSETS.includes(value);
 
-const actualFlightTimes = { actualDepartureDayOffset: 'actualDepartureTime', actualArrivalDayOffset: 'actualArrivalTime' };
-export const ACTUAL_FLIGHT_FIELDS = Object.entries(actualFlightTimes).flat();
-export const OPTIONAL_FLIGHT_TIMES = { arrivalDayOffset: 'arrivalTime', ...actualFlightTimes };
+export const ACTUAL_FLIGHT_TIMES = { actualDepartureDayOffset: 'actualDepartureTime', actualArrivalDayOffset: 'actualArrivalTime' };
+export const ACTUAL_FLIGHT_FIELDS = Object.entries(ACTUAL_FLIGHT_TIMES).flat();
+export const OPTIONAL_FLIGHT_TIMES = { arrivalDayOffset: 'arrivalTime', ...ACTUAL_FLIGHT_TIMES };
 export const FLIGHT_DAY_FIELDS = Object.keys(OPTIONAL_FLIGHT_TIMES);
 
 export function flightCalendarDate(record, field) {

@@ -21,12 +21,9 @@ function cleanRecord(row, removed) {
   }
   const fields = fieldsForTransport(row.type);
   const record = removeFields(row, field => fields.includes(field) || RECORD_METADATA_FIELDS.includes(field), removed);
+  const sourceField = field => isSourceField(field, fields);
   const lookupField = field => LOOKUP_FIELDS.includes(field) && fields.includes(field);
-  for (const [key, keep] of [
-    ['fieldSources', field => isSourceField(field, fields)],
-    ['lookupValues', lookupField],
-    ['railFieldDates', field => isSourceField(field, fields)]
-  ]) {
+  for (const [key, keep] of [['fieldSources', sourceField], ['lookupValues', lookupField], ['railFieldDates', sourceField]]) {
     const value = record[key];
     if (value && typeof value === 'object' && !Array.isArray(value)) {
       record[key] = removeFields(value, keep, removed, key + '.');

@@ -14,14 +14,14 @@ export function normalizeLookupValues(input) {
   const result={};
   for(const key of Object.keys(input).sort()){
     if(!LOOKUP_FIELDS.includes(key))throw new Error('自动补全来源字段不正确');
-    if(JOURNEY_DATE_FIELDS.includes(key)){result[key]=storedJourneyDate(input[key]);continue;}
-    if (FLIGHT_DAY_FIELDS.includes(key)) {
-      if (!isFlightDayOffset(input[key])) throw new Error('自动补全来源字段不正确');
-      result[key] = input[key];
+    const value = input[key];
+    if (JOURNEY_DATE_FIELDS.includes(key)) {
+      result[key] = storedJourneyDate(value);
       continue;
     }
-    if(typeof input[key]!=='string' || input[key].length>1000)throw new Error('自动补全来源字段不正确');
-    result[key]=input[key];
+    const valid = FLIGHT_DAY_FIELDS.includes(key) ? isFlightDayOffset(value) : typeof value === 'string' && value.length <= 1000;
+    if (!valid) throw new Error('自动补全来源字段不正确');
+    result[key] = value;
   }
   return result;
 }

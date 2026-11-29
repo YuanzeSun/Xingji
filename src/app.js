@@ -6,7 +6,7 @@ import {boardingJourneyMarkup} from './boarding-details.js';
 import {calendarDate,JOURNEY_DATE_FIELDS} from './journey-date.js';
 import {ticketFieldLocked,refreshTicketFieldLocks} from './barcode-fields.js';
 import {flightTimeWarnings, flightTimeZoneLabel} from './flight-times.js';
-import {FLIGHT_DAY_FIELDS, FLIGHT_DAY_OFFSETS, OPTIONAL_FLIGHT_TIMES} from './flight-days.js';
+import {ACTUAL_FLIGHT_TIMES, FLIGHT_DAY_FIELDS, FLIGHT_DAY_OFFSETS, OPTIONAL_FLIGHT_TIMES} from './flight-days.js';
 import {boardingGeneratorMarkup,refreshBoardingPassenger} from './boarding-code-generator.js';
 import {fieldSourceBadge,hasFieldValue,isRailPointsRecord,markFieldSources,railImportFieldLocked,refreshFieldSources} from './field-sources.js';
 import { bindIdentityInput, maskIdentity, printedIdentityHint } from './identity.js';
@@ -44,7 +44,7 @@ import {mountTicketSpace} from './ticket-space.js';
 import { requiredRecordFields, ticketRequiredMark, ticketFieldLabel, validateTicketForm, ticketFormFeedback } from './ticket-form.js';
 import { seatClassField, bindSeatClassFields } from './seat-class-field.js';
 import { seatField, bindSeatFields } from './seat-field.js';
-import { bindDatePickers,dateControl,ticketDateField,bindTicketDates,readTicketDate,writeTicketDate,barcodeDateDay } from './date-field.js';
+import { bindDatePickers,dateControl,ticketDateField,bindTicketDates,readTicketDate,writeTicketDate,barcodeDateDay,flightDepartureHint } from './date-field.js';
 import { flightLookupMarkup, bindFlightLookup } from './flight-lookup.js';
 import { normalizeAircraftRegistration, setAircraftRegistration } from './aircraft.js';
 import { flightTrackEditorMarkup, bindFlightTrackPreview, loadFlightTrackMap } from './flight-track-preview.js';
@@ -1048,7 +1048,6 @@ function viewRecord(id) {
   if (track) flightTrackCleanup = loadFlightTrackMap(track, record);
 }
 const flightDayOptions = [['', '未选择'], ...FLIGHT_DAY_OFFSETS.map(day => [day, `+${day} 天`])];
-const flightDepartureHint = date => date.length === 10 ? `（注：计划起飞日期 ${date}）` : '相对计划起飞日期';
 function field(key, r, options = {}) {
   if (key === 'seatClass') return seatClassField(r);
   if (key === 'seat' && r.type === 'rail') return seatField(r);
@@ -1174,7 +1173,7 @@ function flightEditorSections(record) {
         ${fields('checkedBaggageCount', 'checkedBaggageWeight')}</div>
     </section>`,
     editorSection('飞机与票务', fields('aircraft', 'aircraftRegistration', 'flightDistance', 'pnr', 'ticketNumber', 'price')),
-    editorSection('实际起降', timePair('actualDepartureDayOffset') + timePair('actualArrivalDayOffset')),
+    editorSection('实际起降', Object.keys(ACTUAL_FLIGHT_TIMES).map(timePair).join('')),
     boardingLoyaltyEditor(record)
   ].join('');
 }
@@ -1250,19 +1249,13 @@ function editRecord(record, {
   // openModal replaces the DOM, but keeps the editor state deliberately.
   const form = document.querySelector('#editor-form');
   form.closest('dialog').classList.add('ticket-editor-modal');
-  const departureReferences = form.querySelectorAll('[data-flight-departure-reference]');
-  let displayedTicket, departureHint = departureReferences[0]?.textContent;
+  let displayedTicket;
   function restoreUneditedSharedFields(record) {
     for (const key of FLIGHT_SHARED_FIELDS) if (!sharedEdits.has(key)) takeField(record, original, key, true);
     return record;
   }
   function refreshPreview() {
     if (!flight) { form.querySelector('#editor-preview').innerHTML = ticketSVG(draft); return; }
-    const hint = flightDepartureHint(form.elements.departureDate.value);
-    if (hint !== departureHint) {
-      departureHint = hint;
-      for (const reference of departureReferences) reference.textContent = hint;
-    }
     const key = flightTicketKey(draft);
     const related = sameTicketFlights(draft, state.records).filter(record => record.id !== draft.id);
     if (displayedTicket !== key) {
@@ -1322,12 +1315,14 @@ function editRecord(record, {
   bindSeatFields(form);
   bindDatePickers(form);
   bindPlaceFields(form);
-  function clearEditorLookupValues() {
-    const cleared=clearLookupValues(draft);
-    for (const key of Object.keys(cleared)) {
-      if (JOURNEY_DATE_FIELDS.includes(key)) writeTicketDate(form,key,'');
-      else if (form.elements[key]) form.elements[key].value='';
+  function writeEditorFields(changes) {
+    for (const [key, value] of Object.entries(changes)) {
+      if (JOURNEY_DATE_FIELDS.includes(key)) writeTicketDate(form, key, value);
+      else if (form.elements[key]) form.elements[key].value = value;
     }
+  }
+  function clearEditorLookupValues() {
+    writeEditorFields(clearLookupValues(draft));
     flightStopEditor?.refresh();
     flightTrackPreview?.refresh();
   }
@@ -1563,10 +1558,7 @@ function editRecord(record, {
     lookupApplying=true;
     try {
       changes = applyLookupValues(draft,changes,!!source,source);
-      for (const [key,value] of Object.entries(changes)) {
-        if (JOURNEY_DATE_FIELDS.includes(key)) writeTicketDate(form,key,draft[key]);
-        else if (form.elements[key]) form.elements[key].value=value;
-      }
+      writeEditorFields(changes);
       if (flight) {
         for (const side of ['origin', 'destination']) if (changes[side] || changes[side + 'Code']) {
           const input = form.elements[side];
