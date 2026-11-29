@@ -24,14 +24,17 @@ function prepareRecord(row) {
   return validateRecord(draft);
 }
 
-function describeChanges(before, after, changes, path = '') {
-  for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
+function describeChanges(before, after, changes = [], path = '') {
+  for (const key of [...new Set([...Object.keys(before), ...Object.keys(after)])].sort()) {
     const field = path ? path + '.' + key : key;
-    if (!Object.hasOwn(after, key)) changes.removed.push(field);
-    else if (!Object.hasOwn(before, key)) changes.added.push(field);
+    if (!Object.hasOwn(after, key)) changes.push({ field, before: before[key] });
+    else if (!Object.hasOwn(before, key)) changes.push({ field, after: after[key] });
     else if (plainObject(before[key]) && plainObject(after[key])) describeChanges(before[key], after[key], changes, field);
-    else if (JSON.stringify(before[key]) !== JSON.stringify(after[key])) changes.updated.push(field);
+    else if (JSON.stringify(before[key]) !== JSON.stringify(after[key])) {
+      changes.push({ field, before: before[key], after: after[key] });
+    }
   }
+  return changes;
 }
 
 function archiveFiles(snapshot) {
@@ -52,26 +55,22 @@ export function planArchiveFieldMigration(snapshot) {
   if (snapshot.paths && files.reduce((sum, file) => sum + file.rows.length, 0) !== snapshot.recordCount) {
     throw new Error('云端票据数量与索引不匹配，无法迁移');
   }
-  let count = 0;
+  let count = 0, deletionCount = 0;
   for (const { rows, path } of files) {
     for (const row of rows) {
       count++;
       if (ids.has(row?.id)) throw new Error('云端票库包含重复的票据编号，无法迁移');
       if (row?.id) ids.add(row.id);
-      const change = { added: [], removed: [], updated: [] };
       try {
         const record = prepareRecord(row);
         if (path && path !== `archive/${yearOf(record)}.json`) throw new Error('票据年份与归档文件不匹配');
-        describeChanges(row, record, change);
-        const changed = change.added.length || change.removed.length || change.updated.length;
-        records.push(changed ? record : row);
-        if (!changed) continue;
-        change.deleted = record.deleted;
-        if (!record.deleted) {
-          const route = [record.origin, record.destination].filter(Boolean).join(' → ');
-          change.title = [dateLabel(record.departureDate, '-'), record.service, route].filter(Boolean).join(' · ');
-        }
-        changes.push(change);
+        const fields = describeChanges(row, record);
+        records.push(fields.length ? record : row);
+        if (!fields.length) continue;
+        const route = [record.origin, record.destination].filter(Boolean).join(' → ');
+        const title = record.deleted ? `删除标记 ${++deletionCount}` :
+          [dateLabel(record.departureDate, '-'), record.service, route].filter(Boolean).join(' · ') || `第 ${count} 张票据`;
+        changes.push({ title, fields, deleted: record.deleted });
         if (path) rewritten.add(path);
       } catch (error) {
         errors.push({ title: `第 ${count} 条票据`, message: error.message });
@@ -89,24 +88,14 @@ export async function writeArchiveFieldMigration(store, snapshot, plan) {
   return store.write(plan.records, { ...snapshot, records: plan.records, contents }, snapshot.settings, 'Migrate Xingji ticket fields');
 }
 
-const changeCategories = [['removed', '删除字段'], ['added', '补充字段'], ['updated', '调整字段']];
-
-function groupChanges(changes) {
-  const groups = new Map();
-  for (const change of changes) {
-    const fields = changeCategories.filter(([key]) => change[key].length)
-      .map(([key, label]) => [label, [...change[key]].sort()]);
-    const key = JSON.stringify(fields);
-    if (!groups.has(key)) groups.set(key, { fields, items: [] });
-    groups.get(key).items.push(change);
-  }
-  return [...groups.values()].sort((a, b) => b.items.length - a.items.length);
+function fieldValueMarkup(change, side) {
+  if (!Object.hasOwn(change, side)) return '<span class="migration-missing">无此字段</span>';
+  return `<code>${e(JSON.stringify(change[side]) ?? String(change[side]))}</code>`;
 }
 
 export function archiveFieldMigrationMarkup(plan, target) {
   const ticketChanges = plan.changes.filter(change => !change.deleted);
   const deletionChanges = plan.changes.filter(change => change.deleted);
-  const groups = [...groupChanges(ticketChanges), ...groupChanges(deletionChanges)];
   const hasChanges = plan.changes.length > 0;
   const canApply = hasChanges && !plan.errors.length;
   const tickets = ticketChanges.length, deleted = deletionChanges.length;
@@ -121,12 +110,12 @@ export function archiveFieldMigrationMarkup(plan, target) {
       <p class="migration-target">${e(target)}</p>
       ${hasChanges ? `<p><strong>将${affected}</strong></p>` : ''}
       <p>${message}</p>
-      ${hasChanges ? `<ul class="migration-records">${groups.map(({ fields, items }) => `<li>
-        <dl>${fields.map(([label, paths]) =>
-          `<div><dt>${label}</dt><dd>${paths.map(path => `<code>${e(path)}</code>`).join('、')}</dd></div>`).join('')}</dl>
-        ${items[0].deleted ? `<p class="migration-deleted">涉及 ${items.length} 条删除标记</p>` :
-          `<details open><summary>涉及 ${items.length} 张票据</summary>
-            <ul class="migration-ticket-list">${items.map(({ title }) => `<li>${e(title)}</li>`).join('')}</ul></details>`}
+      ${hasChanges ? `<ul class="migration-records">${[...ticketChanges, ...deletionChanges].map(({ title, fields }) => `<li>
+        <strong>${e(title)}</strong>
+        <dl class="migration-fields">${fields.map(change => `<div>
+          <dt><code>${e(change.field)}</code></dt>
+          <dd>${fieldValueMarkup(change, 'before')}<span class="migration-arrow">→</span>${fieldValueMarkup(change, 'after')}</dd>
+        </div>`).join('')}</dl>
       </li>`).join('')}</ul>` : ''}
       ${plan.errors.length ? `<ul class="migration-records">${plan.errors.map(item =>
         `<li><strong>${e(item.title)}</strong><p>${e(item.message)}</p></li>`).join('')}</ul>` : ''}

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { JSDOM } from 'jsdom';
 import * as db from '../src/db.js';
 import { createRecord } from '../src/model.js';
 import { createBoardingCode } from '../src/bcbp.js';
@@ -32,6 +33,12 @@ const oldFlight = {
 };
 delete oldFlight.arrivalTerminal;
 
+function previewValues(ticket, field) {
+  const row = [...ticket.querySelectorAll('.migration-fields > div')]
+    .find(item => item.querySelector('dt').textContent === field);
+  return row && [...row.querySelector('dd').children].map(item => item.textContent);
+}
+
 function replaceOldShard(server) {
   const files = { ...server.trees.get(server.commits.get(server.head).tree) };
   const manifest = JSON.parse(server.blobs.get(files['archive/index.json']));
@@ -61,19 +68,14 @@ test('GitHub migration previews changes, cancels without writing, and updates on
     assert.equal(document.querySelector('.backup-panel').querySelector('[data-action="migrate-fields"]'), null);
     button().click();
     await until(preview);
-    const text = preview().textContent;
-    assert.equal(preview().querySelector('.migration-ticket-list li').textContent, '2025-11-15 · CA181 · 北京首都 → 东京羽田');
-    assert.doesNotMatch(text, /flight-old/);
-    const fieldNames = category => [...preview().querySelectorAll('dl div')]
-      .find(row => row.querySelector('dt').textContent === category)
-      ?.querySelectorAll('code');
-    assert.deepEqual([...fieldNames('删除字段')].map(code => code.textContent),
-      ['fieldSources.flightStops', 'fieldSources.offsetX', 'fieldSources.offsetY', 'fieldSources.orderNumber',
-        'flightStops', 'offsetX', 'offsetY', 'orderNumber']);
-    assert.deepEqual([...fieldNames('补充字段')].map(code => code.textContent), ['arrivalTerminal']);
-    assert.deepEqual([...fieldNames('调整字段')].map(code => code.textContent),
-      ['aircraftRegistration', 'lockedFields', 'lookupValues.aircraftRegistration']);
-    assert.doesNotMatch(text, /TRAVEL-ORDER|订单号|实际登机时间|位置微调/);
+    const ticket = preview().querySelector('.migration-records > li');
+    assert.equal(ticket.querySelector('strong').textContent, '2025-11-15 · CA181 · 北京首都 → 东京羽田');
+    assert.deepEqual(previewValues(ticket, 'aircraftRegistration'), ['"B1234"', '→', '"B-1234"']);
+    assert.deepEqual(previewValues(ticket, 'lookupValues.aircraftRegistration'), ['"B1234"', '→', '"B-1234"']);
+    assert.deepEqual(previewValues(ticket, 'orderNumber'), ['"TRAVEL-ORDER"', '→', '无此字段']);
+    assert.deepEqual(previewValues(ticket, 'arrivalTerminal'), ['无此字段', '→', '""']);
+    assert.deepEqual(previewValues(ticket, 'lockedFields'), ['["orderNumber","offsetX"]', '→', '[]']);
+    assert.doesNotMatch(ticket.querySelector('strong').textContent, /flight-old/);
     preview().querySelector('[data-action="close-modal"]').click();
     await until(() => !preview());
     assert.equal(server.head, previewHead);
@@ -137,21 +139,26 @@ test('a record with an invalid required field is listed and prevents migration',
   await assert.rejects(writeArchiveFieldMigration({}, snapshot, plan), /没有可提交的迁移/);
 });
 
-test('the preview groups matching ticket changes and summarizes previously deleted tickets separately', () => {
-  const second = { ...oldFlight, id: 'second-flight', service: 'CA182',
-    fieldSources: { ...oldFlight.fieldSources, orderNumber: undefined } };
+test('the preview shows different values for the same field on each ticket and shows deletion marker changes', () => {
+  const second = { ...oldFlight, id: 'second-flight', service: 'CA182', aircraftRegistration: 'B5678',
+    lookupValues: { aircraftRegistration: 'B5678' }, obsolete: '<img src=x>' };
   const deleted = createRecord({ ...flight, id: 'previously-deleted', deleted: true });
   const plan = planArchiveFieldMigration({ records: [
     oldFlight, { ...second, flightStops: { ...second.flightStops, fnum: second.service } },
     { ...deleted, offsetX: '0', offsetY: '0' }
   ] });
-  const markup = archiveFieldMigrationMarkup(plan, 'Cloudflare D1 主票库');
-  assert.match(markup, /将整理 2 张票据的字段，并精简 1 条删除标记/);
-  assert.match(markup, /涉及 2 张票据<\/summary>\s*<ul[^>]*>.*CA181.*CA182.*?<\/li><\/ul>/s);
-  assert.equal(markup.match(/<code>orderNumber<\/code>/g)?.length, 1);
-  assert.equal(markup.match(/<code>fieldSources\.orderNumber<\/code>/g)?.length, 1);
-  assert.match(markup, /<code>offsetX<\/code>、<code>offsetY<\/code><\/dd><\/div><\/dl>\s*<p class="migration-deleted">涉及 1 条删除标记<\/p>/);
-  assert.doesNotMatch(markup, /previously-deleted|second-flight/);
+  const preview = JSDOM.fragment(archiveFieldMigrationMarkup(plan, 'Cloudflare D1 主票库'));
+  assert.match(preview.textContent, /将整理 2 张票据的字段，并精简 1 条删除标记/);
+  const [firstTicket, secondTicket, marker] = preview.querySelectorAll('.migration-records > li');
+  assert.match(firstTicket.querySelector('strong').textContent, /CA181/);
+  assert.match(secondTicket.querySelector('strong').textContent, /CA182/);
+  assert.deepEqual(previewValues(firstTicket, 'aircraftRegistration'), ['"B1234"', '→', '"B-1234"']);
+  assert.deepEqual(previewValues(secondTicket, 'aircraftRegistration'), ['"B5678"', '→', '"B-5678"']);
+  assert.deepEqual(previewValues(secondTicket, 'obsolete'), ['"<img src=x>"', '→', '无此字段']);
+  assert.equal(preview.querySelector('img'), null);
+  assert.equal(marker.querySelector('strong').textContent, '删除标记 1');
+  assert.deepEqual(previewValues(marker, 'offsetX'), ['"0"', '→', '无此字段']);
+  assert.doesNotMatch(preview.textContent, /previously-deleted|second-flight/);
   assert.deepEqual(plan.records.at(-1), { id: deleted.id, deleted: true, updatedAt: deleted.updatedAt });
   assert.equal(planArchiveFieldMigration({ records: plan.records }).changes.length, 0);
 });
@@ -161,7 +168,11 @@ test('registration migration only updates B registrations with a valid suffix', 
     createRecord({ ...flight, id: `registration-${index}`, aircraftRegistration }));
   const plan = planArchiveFieldMigration({ records });
   assert.equal(plan.errors.length, 0);
-  assert.deepEqual(plan.changes.map(change => change.updated), Array.from({ length: 3 }, () => ['aircraftRegistration']));
+  assert.deepEqual(plan.changes.map(change => change.fields), [
+    [{ field: 'aircraftRegistration', before: 'b306r', after: 'B-306R' }],
+    [{ field: 'aircraftRegistration', before: 'BHNA', after: 'B-HNA' }],
+    [{ field: 'aircraftRegistration', before: 'B16620', after: 'B-16620' }]
+  ]);
   assert.deepEqual(plan.records.map(record => record.aircraftRegistration),
     ['B-306R', 'B-HNA', 'B-16620', 'N123AB', 'JA123A', '', 'B123456']);
 });
