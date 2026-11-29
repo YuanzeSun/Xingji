@@ -2,6 +2,7 @@ import { dateLabel } from './journey-date.js';
 import { fieldsForTransport, SCHEMA_VERSION, validateRecord, yearOf } from './model.js';
 import { isFieldSourceEntry, normalizeFieldSources } from './field-sources.js';
 import { LOOKUP_FIELDS } from './lookup-values.js';
+import { normalizeAircraftRegistration, setAircraftRegistration } from './aircraft.js';
 import { escape as e } from './html.js';
 
 const plainObject = value => value && typeof value === 'object' && !Array.isArray(value);
@@ -15,6 +16,10 @@ function prepareRecord(row) {
     .filter(([field, source]) => isFieldSourceEntry(field, source, fields)));
   if (plainObject(draft.lookupValues)) {
     draft.lookupValues = Object.fromEntries(Object.entries(draft.lookupValues).filter(([field]) => LOOKUP_FIELDS.includes(field)));
+  }
+  if (draft.type === 'flight') {
+    const registration = normalizeAircraftRegistration(draft.aircraftRegistration);
+    if (registration.startsWith('B-')) setAircraftRegistration(draft, registration);
   }
   return validateRecord(draft);
 }

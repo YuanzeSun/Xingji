@@ -125,7 +125,7 @@ test('manual entry always previews, validates required fields and resolves airpo
   destination.dispatchEvent(new window.KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
   destination.dispatchEvent(new window.Event('change',{bubbles:true}));
   assert.equal(document.querySelector('[name="destinationCode"]').value,'CSG','a selected IATA code must survive a shared English airport name');
-  fill('destination','HND');fill('aircraft','Airbus A330-300');fill('aircraftRegistration','B-0002');
+  fill('destination','HND');fill('aircraft','Airbus A330-300');fill('aircraftRegistration','b0002');
   assert.match(document.querySelector('#editor-preview').textContent,/A330-300/);
   assert.ok(document.querySelector('section[data-boarding-fields="baggage"] [name="baggageTagNumbers"]'));
   assert.equal(document.querySelector('[name="marketingCarrier"], [name="marketingFlightNumber"]'), null);
@@ -142,11 +142,17 @@ test('manual entry always previews, validates required fields and resolves airpo
   fill('ticketNumber', '9990000000002');
   fill('price', '820.50');
   assert.equal(document.querySelector('[name="baggageDestinationCode"]'),null);
+  submit();await wait(()=>!document.querySelector('#editor-error').hidden);
+  assert.match(document.querySelector('#editor-error').textContent, /飞机编号格式不正确/);
+  assert.equal(document.querySelector('[name="aircraftRegistration"]').getAttribute('aria-invalid'), 'true');
+  assert.equal(document.querySelector('[name="aircraftRegistration"]').value, 'B0002');
+  fill('aircraftRegistration', 'B-0002');
   submit();await wait(()=>!document.querySelector('dialog'));
   const flight=(await db.get('records',[])).find(r=>r.type==='flight');
   assert.equal(flight.boardingCode, '');
   assert.equal(flight.boardingCodeOperatingFlight, 'NH964');
   assert.equal(flight.service, 'CA981');
+  assert.equal(flight.aircraftRegistration, 'B-0002');
   assert.equal(flight.originCode,'PEK');assert.equal(flight.destinationCode,'HND');
   assert.equal(flight.identity,'P000001');assert.equal(flight.seat,'24K');assert.equal(flight.seatClass,'M1');
   assert.equal(flight.departureZone,'Asia/Shanghai');assert.equal(flight.arrivalZone,'Asia/Tokyo');

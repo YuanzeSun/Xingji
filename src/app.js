@@ -45,6 +45,7 @@ import { seatClassField, bindSeatClassFields } from './seat-class-field.js';
 import { seatField, bindSeatFields } from './seat-field.js';
 import { bindDatePickers,dateControl,ticketDateField,bindTicketDates,readTicketDate,writeTicketDate,barcodeDateDay } from './date-field.js';
 import { flightLookupMarkup, bindFlightLookup } from './flight-lookup.js';
+import { normalizeAircraftRegistration, setAircraftRegistration } from './aircraft.js';
 import { flightTrackEditorMarkup, bindFlightTrackPreview, loadFlightTrackMap } from './flight-track-preview.js';
 import { flightStopText } from './flight-stop.js';
 import { bindFlightStopEditor, flightStopField } from './flight-stop-editor.js';
@@ -679,7 +680,7 @@ function archiveSyncPanel() {
 }
 function archiveMigrationPanel() {
   return `<section class="panel archive-migration-panel" aria-labelledby="archive-migration-title">
-    <div class="panel-heading"><span class="panel-icon">${icon('database')}</span><div><h2 id="archive-migration-title">数据迁移</h2><p id="archive-migration-description">预览并清理旧字段，补齐当前版本所需字段。</p></div></div>
+    <div class="panel-heading"><span class="panel-icon">${icon('database')}</span><div><h2 id="archive-migration-title">数据迁移</h2><p id="archive-migration-description">预览并清理旧字段、补齐缺项、统一格式。</p></div></div>
     <button class="button secondary" type="button" data-action="migrate-fields" aria-describedby="archive-migration-description" ${canMigrateFields() ? '' : 'disabled'}>迁移数据</button>
   </section>`;
 }
@@ -1049,7 +1050,7 @@ function field(key, r, options = {}) {
   const required = requiredRecordFields(r).includes(key) || ['type', 'template'].includes(key);
   if(JOURNEY_DATE_FIELDS.includes(key))return ticketDateField(key,r,{label:ticketFieldLabel(key,r.type,labels[key]),required});
   const type = ['departureTime', 'arrivalTime', 'boardingTime', 'actualDepartureTime', 'actualArrivalTime'].includes(key) ? 'time' : 'text';
-  const placeholders = { railBureau: '如：上海局', railModel: '如：25T、CR400BF-S', railPowerSupply:'如：DC600V、AC380V', railMileage:'如：1463', origin: r.type === 'rail' ? '如：北京南' : '如：PEK / 北京首都', destination: r.type === 'rail' ? '如：上海虹桥' : '如：HND / 东京羽田', service: r.type === 'rail' ? '如：G103' : '如：CA181', identity: '请输入完整证件号' };
+  const placeholders = { railBureau: '如：上海局', railModel: '如：25T、CR400BF-S', railPowerSupply:'如：DC600V、AC380V', railMileage:'如：1463', origin: r.type === 'rail' ? '如：北京南' : '如：PEK / 北京首都', destination: r.type === 'rail' ? '如：上海虹桥' : '如：HND / 东京羽田', service: r.type === 'rail' ? '如：G103' : '如：CA181', identity: '请输入完整证件号', aircraftRegistration: '如：B-1234' };
   const requiredAttrs = required ? 'required aria-required="true"' : '';
   const decimal = ['price', 'railMileage', 'flightDistance', 'railSupplementFee', 'railSupplementSurcharge', 'checkedBaggageWeight'].includes(key);
   const inputMode = decimal ? 'inputmode="decimal"' : key === 'checkedBaggageCount' ? 'inputmode="numeric"' : '';
@@ -1496,6 +1497,13 @@ function editRecord(record, {
       validateTicketForm(draft);
       flightStopEditor?.commit();
       const saveDraft = flight ? restoreUneditedSharedFields({ ...draft }) : draft;
+      if (flight) {
+        const registration = normalizeAircraftRegistration(saveDraft.aircraftRegistration, { requireBHyphen: true });
+        if (saveDraft.aircraftRegistration.trim() && !registration) {
+          throw Object.assign(new Error('飞机编号格式不正确，如 B-1234。'), { fields: ['aircraftRegistration'] });
+        }
+        setAircraftRegistration(saveDraft, registration);
+      }
       const checked = validateRecord({ ...saveDraft, updatedAt: now(), sources: draft.sources.length ? draft.sources : [{ kind: 'manual', label: '录入', at: now() }] });
       const warnings = flightTimeWarnings(checked);
       release = freezeForm(form, warnings.length ? '核对时间…' : '保存中…');

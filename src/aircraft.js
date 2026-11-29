@@ -7,10 +7,20 @@ const boeingCustomerDesignation = /^(7[34567]7)([1-9])([A-Z0-9]{2})(ER|LR)?$/;
 const seriesPrefixes = [/^(A\d{3}|7\d{2})/, /^(DHC-[678])/, /^(ATR (?:42|72))/, /^(E(?:170|175|190|195))/,
   /^(ERJ|CRJ)-/, /^(SAAB (?:340|2000))/, /^(BAe 146)/, /^((?:MD|DC|IL|TU|AN|YAK)-\d{1,3})(?:-|$)/];
 
-export function normalizeAircraftRegistration(value) {
+export function normalizeAircraftRegistration(value, { requireBHyphen = false } = {}) {
   const text = typeof value === 'string' ? value.normalize('NFKC').replace(/[‐‑‒–—−]/g, '-').replace(/\s+/g, '').toUpperCase() : '';
-  if (!/^(?=.*[A-Z])[A-Z0-9]{1,3}-?[A-Z0-9]{2,5}$/.test(text) || /^(?:UNKNOWN|NONE|NULL|TBD)$/.test(text)) return '';
-  return /^B-?[A-Z0-9]{4}$/.test(text) ? 'B-' + text.slice(-4) : text;
+  const registration = text.startsWith('B') && !text.includes('-') ? 'B-' + text.slice(1) : text;
+  if (requireBHyphen && text !== registration) return '';
+  if (!/^(?=.*[A-Z])[A-Z0-9]{1,3}-?[A-Z0-9]{2,5}$/.test(registration) || /^(?:UNKNOWN|NONE|NULL|TBD)$/.test(registration)) return '';
+  return registration;
+}
+
+export function setAircraftRegistration(record, registration) {
+  if (registration === record.aircraftRegistration) return;
+  if (record.aircraftRegistration && record.lookupValues?.aircraftRegistration === record.aircraftRegistration) {
+    record.lookupValues = { ...record.lookupValues, aircraftRegistration: registration };
+  }
+  record.aircraftRegistration = registration;
 }
 
 function aircraftSeries(model) {

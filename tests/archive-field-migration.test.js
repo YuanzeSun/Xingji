@@ -13,6 +13,8 @@ import { endpoint, memoryD1, token } from './helpers/d1.js';
 const flight = createRecord({
   id: 'flight-old', type: 'flight', template: 'air-boarding-pass', service: 'CA181',
   originCode: 'PEK', destinationCode: 'HND', departureDate: '2025-11-15',
+  aircraftRegistration: 'B-1234', lookupValues: { aircraftRegistration: 'B-1234' },
+  fieldSources: { aircraftRegistration: 'variflight' },
   boardingCode: createBoardingCode({
     passenger: 'DOE/JANE', pnr: 'TESTAA', origin: 'PEK', destination: 'HND', carrier: 'CA',
     flightNumber: '181', date: '2025-11-15', cabin: 'Y', seat: '12A', sequence: '25', status: '1'
@@ -22,7 +24,8 @@ const flight = createRecord({
 const train = createRecord({ id: 'train-current', service: 'G21', departureDate: '2026-01-01', orderNumber: 'E123456',
   ticketMarks: [{ text: '网', shape: 'circle', offsetX: 6, offsetY: -4 }] });
 const oldFlight = {
-  ...structuredClone(flight), orderNumber: 'TRAVEL-ORDER', flightStops: { ...flightQuery(flight), count: 1, airports: ['KIX'] },
+  ...structuredClone(flight), aircraftRegistration: 'B1234', lookupValues: { aircraftRegistration: 'B1234' },
+  orderNumber: 'TRAVEL-ORDER', flightStops: { ...flightQuery(flight), count: 1, airports: ['KIX'] },
   offsetX: '5', offsetY: '0', fieldSources: {
     ...flight.fieldSources, orderNumber: 'manual', flightStops: 'variflight', offsetX: 'manual', offsetY: 'default'
   }, lockedFields: ['orderNumber', 'offsetX']
@@ -50,7 +53,9 @@ test('GitHub migration previews changes, cancels without writing, and updates on
   try {
     await import('../src/app.js');
     await until(() => button()?.disabled === false && document.querySelector('[data-action="import-json"]')?.disabled === false);
-    assert.equal((await db.get('records')).find(row => row.id === flight.id).fieldSources.offsetX, 'manual');
+    const cachedFlight = (await db.get('records')).find(row => row.id === flight.id);
+    assert.equal(cachedFlight.fieldSources.offsetX, 'manual');
+    assert.equal(cachedFlight.aircraftRegistration, 'B1234');
     assert.equal(server.head, previewHead);
     assert.equal(button().closest('section').querySelector('h2').textContent, '数据迁移');
     assert.equal(document.querySelector('.backup-panel').querySelector('[data-action="migrate-fields"]'), null);
@@ -66,7 +71,8 @@ test('GitHub migration previews changes, cancels without writing, and updates on
       ['fieldSources.flightStops', 'fieldSources.offsetX', 'fieldSources.offsetY', 'fieldSources.orderNumber',
         'flightStops', 'offsetX', 'offsetY', 'orderNumber']);
     assert.deepEqual([...fieldNames('补充字段')].map(code => code.textContent), ['arrivalTerminal']);
-    assert.deepEqual([...fieldNames('调整字段')].map(code => code.textContent), ['lockedFields']);
+    assert.deepEqual([...fieldNames('调整字段')].map(code => code.textContent),
+      ['aircraftRegistration', 'lockedFields', 'lookupValues.aircraftRegistration']);
     assert.doesNotMatch(text, /TRAVEL-ORDER|订单号|实际登机时间|位置微调/);
     preview().querySelector('[data-action="close-modal"]').click();
     await until(() => !preview());
@@ -148,4 +154,14 @@ test('the preview groups matching ticket changes and summarizes previously delet
   assert.doesNotMatch(markup, /previously-deleted|second-flight/);
   assert.deepEqual(plan.records.at(-1), { id: deleted.id, deleted: true, updatedAt: deleted.updatedAt });
   assert.equal(planArchiveFieldMigration({ records: plan.records }).changes.length, 0);
+});
+
+test('registration migration only updates B registrations with a valid suffix', () => {
+  const records = ['b306r', 'BHNA', 'B16620', 'N123AB', 'JA123A', '', 'B123456'].map((aircraftRegistration, index) =>
+    createRecord({ ...flight, id: `registration-${index}`, aircraftRegistration }));
+  const plan = planArchiveFieldMigration({ records });
+  assert.equal(plan.errors.length, 0);
+  assert.deepEqual(plan.changes.map(change => change.updated), Array.from({ length: 3 }, () => ['aircraftRegistration']));
+  assert.deepEqual(plan.records.map(record => record.aircraftRegistration),
+    ['B-306R', 'B-HNA', 'B-16620', 'N123AB', 'JA123A', '', 'B123456']);
 });
