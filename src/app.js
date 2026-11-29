@@ -61,7 +61,7 @@ import { bindAirportPicker } from './airport-picker.js';
 import { bindStationPicker } from './station-picker.js';
 import { isRefundReceipt, isJourneyRecord } from './record-kind.js';
 import { bindUppercaseInputs } from './uppercase-input.js';
-import { applyProfileDefaults, applyTicketIdentity, profileMembershipNumber } from './personal-profile.js';
+import { applyProfileDefaults, applyTicketIdentity, matchingMembershipProgram, profileMembershipNumber } from './personal-profile.js';
 import { personalProfilePanel, collectPersonalProfile, bindPersonalProfileForm, personalProfileSummary } from './personal-profile-form.js';
 import { journeyCities } from './locations.js';
 import { DEFAULT_SEARCH, searchOptions, searchTickets, clearSearchField } from './search.js';
@@ -1120,6 +1120,13 @@ function editorSection(title, content) {
 
 const canChooseMembership = record => !BOARDING_LOYALTY_FIELDS.some(key => ticketFieldLocked(record, key));
 
+function refreshMembershipPicker(form, record) {
+  const picker = form.querySelector('[data-profile-loyalty]');
+  if (!picker) return;
+  picker.hidden = !canChooseMembership(record);
+  picker.querySelector('select').value = matchingMembershipProgram(state.settings.profile, record);
+}
+
 function boardingLoyaltyEditor(record) {
   const scanned = hasOriginalBoardingCode(record);
   const keys = scanned ? [...BOARDING_LOYALTY_FIELDS, ...BOARDING_MARKETING_FIELDS] : BOARDING_LOYALTY_FIELDS;
@@ -1129,8 +1136,9 @@ function boardingLoyaltyEditor(record) {
   };
   const plans = (state.settings.profile?.memberships || []).map(({ program }) =>
     [program, [program, airlineNameForCode(program)].filter(Boolean).join(' · ')]);
+  const selected = matchingMembershipProgram(state.settings.profile, record);
   const picker = plans.length ? `<div class="full-field" data-profile-loyalty ${canChooseMembership(record) ? '' : 'hidden'}>
-    <label class="field"><span>已保存的常旅客计划</span><select>${selectOptions([['', '选择计划'], ...plans], '')}</select></label></div>` : '';
+    <label class="field"><span>已保存的常旅客计划</span><select><option value="" disabled ${selected ? '' : 'selected'}>选择计划</option>${selectOptions(plans, selected)}</select></label></div>` : '';
   return `<section class="editor-extra editor-section" data-boarding-fields="loyalty">
     <h3>${scanned ? '常旅客与代码共享' : '常旅客'}</h3>
     <div class="form-grid">${picker}${keys.map(key => field(key, record, { hint: hints[key] })).join('')}</div>
@@ -1308,7 +1316,6 @@ function editRecord(record, {
     const input=event.target;
     if (input.matches('[data-profile-loyalty] select')) {
       const carrier = input.value;
-      input.value = '';
       if (!canChooseMembership(draft)) return;
       const number = profileMembershipNumber(state.settings.profile, carrier);
       if (!number) return;
@@ -1354,10 +1361,7 @@ function editRecord(record, {
       for (const field of scannedFields ?? []) if (FLIGHT_SHARED_FIELDS.includes(field)) sharedEdits.add(field);
       const loyalty = form.querySelector('[data-boarding-fields="loyalty"]');
       if (hasOriginalBoardingCode(draft) !== Boolean(form.elements.marketingFlightNumber)) loyalty.outerHTML = boardingLoyaltyEditor(draft);
-      else {
-        const picker = loyalty.querySelector('[data-profile-loyalty]');
-        if (picker) picker.hidden = !canChooseMembership(draft);
-      }
+      else refreshMembershipPicker(form, draft);
     }
     refreshFieldSources(form,draft);
     refreshTicketFieldLocks(form,draft);
@@ -1436,6 +1440,7 @@ function editRecord(record, {
           markFieldSources(draft, ['frequentFlyerNumber'], 'profile');
         }
       }
+      if (BOARDING_LOYALTY_FIELDS.includes(key)) refreshMembershipPicker(form, draft);
       if (sharedEdits && FLIGHT_SHARED_FIELDS.includes(key)) sharedEdits.add(key);
       if (previousQuery!==lookupContext(draft)) clearEditorLookupValues();
     }

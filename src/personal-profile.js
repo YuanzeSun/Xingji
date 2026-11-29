@@ -13,6 +13,7 @@ export const GENDER_OPTIONS = [['','未设置'],['男','男'],['女','女']];
 export const DOCUMENT_TYPES = { 'national-id':'居民身份证', passport:'护照', 'hk-macau-permit':'港澳通行证', 'taiwan-permit':'台湾通行证', 'residence-permit':'居留证', other:'其他证件' };
 export const MAX_MEMBERSHIPS = 20;
 const membershipProgram = value => value.normalize('NFKC').trim().toUpperCase();
+const membershipNumber = value => value.normalize('NFKC').replace(/\s+/gu, '').toUpperCase();
 const text = (value, label, max = 100) => {
   if (value === undefined) return '';
   if (typeof value !== 'string' || value.length > max) throw new Error(`${label}格式无效或过长`);
@@ -32,7 +33,7 @@ function normalizeMemberships(value = []) {
   for (const entry of value) {
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw new Error('常旅客资料格式无效');
     const program = membershipProgram(text(entry.program, '计划航司代码'));
-    const number = text(entry.number, '会员号', 64).normalize('NFKC').replace(/\s+/gu, '').toUpperCase();
+    const number = membershipNumber(text(entry.number, '会员号', 64));
     if (!program && !number) continue;
     if (!program || !number) throw new Error('请填写计划航司代码和会员号');
     if (!/^(?:[A-Z][A-Z0-9]|\d[A-Z])$/.test(program)) throw new Error('计划航司请填写两位代码，如 CA 或 MF');
@@ -47,9 +48,18 @@ function normalizeMemberships(value = []) {
   return entries;
 }
 
-export function profileMembershipNumber(profile, carrier) {
+function profileMembership(profile, carrier) {
   const program = membershipProgram(carrier);
-  return profile?.memberships?.find(entry => entry.program === program)?.number || '';
+  return profile?.memberships?.find(entry => entry.program === program);
+}
+
+export function profileMembershipNumber(profile, carrier) {
+  return profileMembership(profile, carrier)?.number || '';
+}
+
+export function matchingMembershipProgram(profile, { frequentFlyerCarrier = '', frequentFlyerNumber = '' }) {
+  const entry = profileMembership(profile, frequentFlyerCarrier);
+  return entry && membershipNumber(frequentFlyerNumber) === entry.number ? entry.program : '';
 }
 export function personalProfile(value = {}) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('个人资料格式无效');
