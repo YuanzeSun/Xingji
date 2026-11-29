@@ -46,7 +46,7 @@ test('manual entry always previews, validates required fields and resolves airpo
     assert.equal(input.required,true);
     assert.ok(document.querySelector(`[name="${name}"]`).closest('.field').querySelector('.required-mark'));
   }
-  assert.equal(document.querySelector('.optional-mark'),null);assert.equal(document.querySelector('[name="provenance"]'),null);assert.equal(document.querySelector('[name="arrivalTime"]').type,'time');assert.equal(document.querySelector('[name="arrivalDateYear"]').type,'number');assert.equal(document.querySelector('[data-seat-preset]').required,true);
+  assert.equal(document.querySelector('.optional-mark'),null);assert.equal(document.querySelector('[name="provenance"]'),null);assert.equal(document.querySelector('[name="arrivalTime"]').type,'time');assert.equal(document.querySelector('[name="arrivalDayOffset"]').tagName,'SELECT');assert.equal(document.querySelector('[data-seat-preset]').required,true);
   submit();await wait(()=>document.querySelector('#editor-error').textContent.includes('出发'));
   fill('origin','清河');fill('destination','天津');fill('service','G103');fill('departureDate','2025-02-29');fill('departureTime','08:00');fill('passenger','示例旅客');fill('identity','000000200001011234');fill('carriage','05');fill('seat','08F');fill('seatClass','二等座');
   submit();await wait(()=>document.querySelector('#editor-error').textContent.includes('日期'));

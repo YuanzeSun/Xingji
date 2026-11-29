@@ -46,7 +46,13 @@ test('a boarding day is checked against the first-station date, including an aft
     /上车日为 2025-10-01，未填入/);
   const query=railQuery(ticket,'2026-11-16'), result=railDetails(data,query);
   const completion=railCompletion(ticket,result,'2026-11-16');
-  assert.equal(completion.departureTime,'00:05');assert.equal(calendarDate(completion.arrivalDate),'2026-11-17');assert.equal(completion.arrivalTime,'02:00');
+  assert.equal(completion.departureTime,'00:05');assert.equal(completion.arrivalDayOffset, 0);assert.equal(completion.arrivalTime,'02:00');
+  assert.equal(railCompletion({ ...ticket, arrivalTime: '02:00' }, result, '2026-11-16').arrivalDayOffset, 0);
+  assert.equal(railCompletion({ ...ticket, arrivalTime: '02:15' }, result, '2026-11-16').arrivalDayOffset, undefined);
+  const conflicts = [];
+  const partial = { ...ticket, arrivalTime: '02:15', fieldSources: { arrivalTime: 'manual' } };
+  assert.equal(railCompletion(partial, result, '2026-11-16', conflicts).arrivalDayOffset, undefined);
+  assert.deepEqual(conflicts[0].companion, { arrivalDayOffset: 0 });
   assert.equal(calendarDate(completion.railJourney.query.startDate),'2026-11-16');assert.equal(completion.railBureau,'上海局');assert.equal(completion.railModel,'CR400BF-S');
   const protectedFields=railCompletion({...ticket,railBureau:'北京局',lockedFields:['railModel','departureTime']},result,'2026-11-16');
   assert.equal(protectedFields.railBureau,undefined);assert.equal(protectedFields.railModel,undefined);assert.equal(protectedFields.departureTime,undefined);
@@ -395,7 +401,7 @@ test('an automatic RailGo miss leaves fields blank until the user selects an ava
     assert.match(diagnostics.textContent, /G1 · 查询日期 2026-11-17 · HTTP 200/);
     assert.ok(diagnostics.querySelector('pre').textContent.includes('rundays: ["20261118","20261002","20261131","20261116"]'));
     assert.equal(ticket.railModel, '');
-    assert.equal(ticket.arrivalDate, '');
+    assert.equal(ticket.arrivalDayOffset, '');
     assert.equal(ticket.railJourney, '');
     const date = form.querySelector('[data-rail-query-date]');
     assert.match(form.querySelector('.rail-query-hint').textContent, /原始返回.*开行日期.*或用下方任一服务查询/);
@@ -419,7 +425,7 @@ test('an automatic RailGo miss leaves fields blank until the user selects an ava
     assert.equal(calendarDate(ticket.departureDate), '2026-11-17');
     assert.equal(ticket.departureTime, '07:10');
     assert.equal(ticket.arrivalTime, '05:30');
-    assert.equal(calendarDate(ticket.arrivalDate), '2026-11-18');
+    assert.equal(ticket.arrivalDayOffset, 1);
     assert.equal(ticket.railModel, 'CR400BF-S');
     const backup = archive([ticket]);
     const [saved] = readArchive(backup);
@@ -439,7 +445,7 @@ test('an automatic RailGo miss leaves fields blank until the user selects an ava
     assert.equal(diagnostics.hidden, true);
     assert.equal(results.hidden, true);
     assert.equal(ticket.railModel, '');
-    assert.equal(ticket.arrivalDate, '');
+    assert.equal(ticket.arrivalDayOffset, '');
   } finally { cleanup(); dom.window.close(); }
 });
 
@@ -466,7 +472,7 @@ test('an explicitly selected RailGo start date can fill reference data without a
   assert.deepEqual(calls, ['20251001']);
   assert.equal(start.value, '2025-10-01');
   assert.equal(calendarDate(ticket.departureDate), '2025-09-30');
-  assert.equal(calendarDate(ticket.arrivalDate), '2025-09-30');
+  assert.equal(ticket.arrivalDayOffset, 0);
   assert.equal(ticket.fieldSources.railModel, 'railgo-reference');
   assert.match(form.querySelector('[data-rail-reference]').textContent, /仅供参考.*参考开行日 2025-10-01.*乘车日 2025-09-30/);
   assert.doesNotMatch(form.querySelector('[data-rail-status]').textContent, /后重查/);

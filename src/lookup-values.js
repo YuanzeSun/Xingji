@@ -1,25 +1,21 @@
 import { flightLookupService } from './record-kind.js';
-import {JOURNEY_DATE_FIELDS,journeyDate,storedJourneyDate} from './journey-date.js';
+import {JOURNEY_DATE_FIELDS,journeyDate} from './journey-date.js';
 import {placeIdentity} from './places.js';
 import {hasFieldValue,markFieldSources,importFieldSource,isRailLookupSource,railTimetableSource} from './field-sources.js';
-import {ACTUAL_FLIGHT_FIELDS, FLIGHT_DAY_FIELDS, isFlightDayOffset} from './flight-days.js';
+import {ACTUAL_FLIGHT_FIELDS, DAY_OFFSET_FIELDS, isDayOffset} from './journey-days.js';
 import {ticketFieldLocked} from './barcode-fields.js';
 import { isScannedBoardingDetail } from './boarding-metadata.js';
 
-export const LOOKUP_FIELDS = ['railBureau','railModel','railTrainsets','railPowerSupply','railMileage','railRunner','railCarOwner','railPlatform','departureTime','arrivalDate','arrivalDayOffset','arrivalTime','boardingDayOffset','boardingTime',...ACTUAL_FLIGHT_FIELDS,'flightDistance','aircraft','aircraftRegistration','departureTerminal','arrivalTerminal','gate','origin','destination','originCode','destinationCode'];
+export const LOOKUP_FIELDS = ['railBureau','railModel','railTrainsets','railPowerSupply','railMileage','railRunner','railCarOwner','railPlatform','departureTime','arrivalDayOffset','arrivalTime','boardingDayOffset','boardingTime',...ACTUAL_FLIGHT_FIELDS,'flightDistance','aircraft','aircraftRegistration','departureTerminal','arrivalTerminal','gate','origin','destination','originCode','destinationCode'];
 export const isLookupValue = (record,key) => Object.hasOwn(record.lookupValues || {},key) && JSON.stringify(record.lookupValues[key]) === JSON.stringify(record[key]) && !record.lockedFields?.includes(key);
-export function normalizeLookupValues(input) {
+export function normalizeLookupValues(input, type) {
   if(!input)return {};
   if(typeof input!=='object' || Array.isArray(input))throw new Error('自动补全来源格式不正确');
   const result={};
   for(const key of Object.keys(input).sort()){
     if(!LOOKUP_FIELDS.includes(key))throw new Error('自动补全来源字段不正确');
     const value = input[key];
-    if (JOURNEY_DATE_FIELDS.includes(key)) {
-      result[key] = storedJourneyDate(value);
-      continue;
-    }
-    const valid = FLIGHT_DAY_FIELDS.includes(key) ? isFlightDayOffset(value, key) : typeof value === 'string' && value.length <= 1000;
+    const valid = DAY_OFFSET_FIELDS.includes(key) ? isDayOffset(value, key, type) : typeof value === 'string' && value.length <= 1000;
     if (!valid) throw new Error('自动补全来源字段不正确');
     result[key] = value;
   }
@@ -51,7 +47,7 @@ export function applyLookupValues(record,changes,automatic=true,source) {
   }
   if (isRailLookupSource(kind) && source.dataDate) {
     record.railFieldDates = { ...record.railFieldDates };
-    for (const key of fields) if (changes[key] && LOOKUP_FIELDS.includes(key)) {
+    for (const key of fields) if (hasFieldValue(changes[key]) && LOOKUP_FIELDS.includes(key)) {
       const date = source.fieldDates?.[key] || source.dataDate;
       record.railFieldDates[key] = date;
       if (JOURNEY_DATE_FIELDS.includes(key)) record.railFieldDates[key+'Year'] = date;
@@ -59,7 +55,7 @@ export function applyLookupValues(record,changes,automatic=true,source) {
   }
   for (const [key, value] of Object.entries(changes)) {
     const unlocked = !record.lockedFields?.includes(key);
-    if (!automatic && !value && unlocked) delete record.fieldSources[key];
+    if (!automatic && !hasFieldValue(value) && unlocked) delete record.fieldSources[key];
     if (!LOOKUP_FIELDS.includes(key)) continue;
     if (automatic && hasFieldValue(value) && unlocked) record.lookupValues[key] = value;
     else delete record.lookupValues[key];

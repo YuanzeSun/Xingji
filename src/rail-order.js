@@ -1,3 +1,4 @@
+import { isDayOffset, journeyDayOffset } from './journey-days.js';
 import { createRecord, DEFAULT_RAIL_TEMPLATE, validDate } from './model.js';
 import { STATIONS } from './data/location-reference.js';
 import { railTimeWords, railRouteAreas } from './ocr-layout.js';
@@ -83,19 +84,23 @@ export function parseRailOrder(raw, label = '12306截图', { layout = '' } = {})
   const pair = visualTimes.length === 2 ? visualTimes : times(routeArea);
   if (pair.length === 2) { departureTime ||= pair[0]; arrivalTime ||= pair[1]; }
   const duration = routeArea.match(/(?:历时|运行时间|全程)\s*:?\s*(?:(\d+)天)?\s*(?:(\d+)(?:小时|时|h))?\s*(?:(\d+)(?:分钟|分|m))?/);
-  let arrivalDate = only(dates(labelled(text, '到达日期|到达时间|抵达时间')));
+  const arrivalDate = only(dates(labelled(text, '到达日期|到达时间|抵达时间')));
+  let arrivalDayOffset = journeyDayOffset(departureDate, arrivalDate, 'arrivalDayOffset', 'rail');
   if (duration && departureTime && arrivalTime) {
     const minutes = (+duration[1] || 0) * 1440 + (+duration[2] || 0) * 60 + (+duration[3] || 0), toMinutes = time => +time.slice(0, 2) * 60 + +time.slice(3);
     if (minutes > 0) {
       if ((toMinutes(departureTime) + minutes) % 1440 !== toMinutes(arrivalTime)) arrivalTime = '';
-      else if (!arrivalDate && departureDate) { const date = new Date(departureDate + 'T00:00:00Z'); date.setUTCDate(date.getUTCDate() + Math.floor((toMinutes(departureTime) + minutes) / 1440)); arrivalDate = date.toISOString().slice(0, 10); }
+      else if (!arrivalDate) {
+        const days = Math.floor((toMinutes(departureTime) + minutes) / 1440);
+        if (isDayOffset(days, 'arrivalDayOffset', 'rail')) arrivalDayOffset = days;
+      }
     }
   }
   const gate = labelled(text, '检票口').match(/^[\u3400-\u9fffA-Za-z0-9、或\-/]{1,30}/)?.[0] || '';
   const orderNumber = only([...text.matchAll(/(?:电子订单号|订单编号|订单号)\s*:?\s*([A-Z0-9]{6,30})/gi)].map(match => match[1].toUpperCase()));
   const shared = {
     template: printedRailTemplate(text) || DEFAULT_RAIL_TEMPLATE,
-    service, origin, destination, departureDate, departureTime, arrivalDate, arrivalTime, gate, orderNumber,
+    service, origin, destination, departureDate, departureTime, arrivalDayOffset: arrivalTime ? arrivalDayOffset : '', arrivalTime, gate, orderNumber,
     sources: [{ kind: 'scan', label }], provenance: 'reconstruction'
   };
   return passengerBlocks(text).map(block => createRecord({ ...shared, ...passengerFields(block) }));

@@ -1,5 +1,5 @@
 import {calendarDate} from '../src/journey-date.js';
-import {flightCalendarDate} from '../src/flight-days.js';
+import {journeyCalendarDate} from '../src/journey-days.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {demoRecords} from '../src/demo.js';
@@ -18,7 +18,7 @@ test('recent sample journeys follow the date across month and year boundaries wh
     const rows=demoRecords(today),recent=rows.filter(record=>Date.parse(today)-Date.parse(calendarDate(record.departureDate))>0 && Date.parse(today)-Date.parse(calendarDate(record.departureDate))<=3*86400000);
     assert.equal(rows.length,12);assert.equal(recent.length,5);assert.equal(recent.filter(record=>record.type==='rail').length,2);assert.equal(recent.filter(record=>record.type==='flight').length,3);
     assert.equal(calendarDate(rows.find(record=>record.template==='rail-blue').departureDate),'2018-10-01');assert.equal(calendarDate(rows.find(record=>record.template==='rail-red-classic').departureDate),'2014-07-12');assert.equal(calendarDate(rows.find(record=>record.template==='rail-red').departureDate),'2017-09-10');
-    for(const record of rows){assert.doesNotThrow(()=>validateTicketForm(record));assert.ok(calendarDate(record.departureDate)<=(record.type==='flight' ? flightCalendarDate(record, 'arrivalDayOffset') : calendarDate(record.arrivalDate)));for(const key of ['passenger','identity','origin','destination','departureTime','arrivalTime','price','gate','ticketNumber','departureZone','arrivalZone'])assert.ok(record[key],record.id+' '+key);assert.equal(Object.hasOwn(record, 'orderNumber'),record.type==='rail');}
+    for(const record of rows){assert.doesNotThrow(()=>validateTicketForm(record));assert.ok(calendarDate(record.departureDate)<=journeyCalendarDate(record, 'arrivalDayOffset'));for(const key of ['passenger','identity','origin','destination','departureTime','arrivalTime','price','gate','ticketNumber','departureZone','arrivalZone'])assert.ok(record[key],record.id+' '+key);assert.equal(Object.hasOwn(record, 'orderNumber'),record.type==='rail');}
     const statistics=journeyStatistics(rows,{dateTo:today},today);
     assert.equal(statistics.flight,6);assert.equal(statistics.rail,6);
     assert.equal(statistics.fares.flight.cents, 612000);
@@ -35,7 +35,7 @@ test('every sample train has an offline route with line names, a complete timeta
     assert.ok(record.railRoute.lineLabels?.length || record.railRoute.fullRoute?.lineLabels?.length);
     assert.ok(record.railRoute.elevation.values.length > 1);
     for(const key of ['carriage','seat','seatClass','issuer','saleCode','railBureau','railModel','railPowerSupply','railMileage','railRunner','railCarOwner','railPlatform','ticketCode'])assert.ok(record[key],record.service+' '+key);
-    const range=railJourneyRange(record.railJourney);assert.equal(calendarDate(record.railJourney.stops[range.from].departureDate),calendarDate(record.departureDate));assert.equal(calendarDate(record.railJourney.stops[range.to].arrivalDate),calendarDate(record.arrivalDate));
+    const range=railJourneyRange(record.railJourney);assert.equal(calendarDate(record.railJourney.stops[range.from].departureDate),calendarDate(record.departureDate));assert.equal(calendarDate(record.railJourney.stops[range.to].arrivalDate),journeyCalendarDate(record, 'arrivalDayOffset'));
     assert.match(railJourneyMarkup(record,rows),/列车全程/);
     const access=record.railJourney.access[0];assert.equal(access.station,record.origin);assert.equal(access.platform,record.railPlatform);assert.equal(calendarDate(access.date),calendarDate(record.departureDate));assert.ok(access.gates.length);
     if(record.service!=='Z83'){
@@ -47,7 +47,7 @@ test('every sample train has an offline route with line names, a complete timeta
   try{const network=savedRailwayNetwork(rows);assert.equal(network.routes.length,5);assert.deepEqual(network.unmatched,[]);assert.deepEqual(network.failed,[]);}
   finally{globalThis.fetch=before;}
   const beijing=rows.find(record=>record.service==='G21');assert.ok(beijing.railRoute.fullRoute.stops.length>beijing.railRoute.stops.length);assert.ok(beijing.railRoute.lineLabels.some(label=>/京沪/.test(label.name)));
-  const overnight=rows.find(record=>record.service==='Z83');assert.equal(calendarDate(overnight.arrivalDate),'2014-07-13');
+  const overnight=rows.find(record=>record.service==='Z83');assert.equal(overnight.arrivalDayOffset, 1);assert.equal(journeyCalendarDate(overnight, 'arrivalDayOffset'),'2014-07-13');
   rows[0].railRoute.stops[0].name='Changed';assert.equal(demoRecords('2026-11-17')[0].railRoute.stops[0].name,'北京南');
 });
 

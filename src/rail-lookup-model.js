@@ -1,6 +1,7 @@
-import {calendarDate,journeyDate,sameDate} from './journey-date.js';
+import {calendarDate,journeyDate} from './journey-date.js';
+import { journeyDayOffset } from './journey-days.js';
 import {isLookupValue} from './lookup-values.js';
-import { importFieldSource, isRailLookupSource, railTimetableSource } from './field-sources.js';
+import { hasFieldValue, importFieldSource, isRailLookupSource, railTimetableSource } from './field-sources.js';
 import { ticketFieldLocked } from './barcode-fields.js';
 import { railRouteNeedsSave } from './rail-route-snapshot.js';
 import { validDate } from './model.js';
@@ -75,11 +76,12 @@ export function railDetails(payload, query, queriedAt = new Date().toISOString()
 export const RAIL_LOOKUP_LABELS = {
   railBureau: '担当路局', railRunner: '担当客运段', railCarOwner: '车辆归属单位',
   railModel: '车型', railTrainsets: '车组编号', railPowerSupply: '供电制式', railMileage: '铁路里程',
-  gate: '检票口', railPlatform: '上车站台', departureTime: '出发时间', arrivalDate: '到达日期',
+  gate: '检票口', railPlatform: '上车站台', departureTime: '出发时间', arrivalDayOffset: '到达日期',
   arrivalTime: '到达时间', railJourney: '列车时刻表'
 };
 const railFields = Object.keys(RAIL_LOOKUP_LABELS).filter(field => field !== 'railJourney');
 const invalidatedDetails = new Set(['railMileage', 'railTrainsets', 'gate', 'railPlatform']);
+const arrivalFields = ['arrivalDayOffset', 'arrivalTime'];
 
 export function railLookupDataDate(journey, field) {
   const reference = journey.timetableReference;
@@ -96,7 +98,6 @@ function segmentTimetable(journey) {
 }
 
 function sameRailValue(field, first, second) {
-  if (field === 'arrivalDate') return sameDate(first, second);
   if (field === 'railMileage') return Number(first) === Number(second);
   if (field === 'railBureau') return normalizeRailBureau(first) === normalizeRailBureau(second);
   if (field === 'railTrainsets') return normalizeRailTrainsets(first) === normalizeRailTrainsets(second);
@@ -111,22 +112,21 @@ export function railCompletion(record, result, startDate, conflicts) {
   const fieldSource = importFieldSource(kind);
   const sameDataset = saved && railTimetableSource(saved) === kind && railLookupDataDate(saved) === railLookupDataDate(journey);
   const timetableChanged = sameDataset && !sameRailTimetable(saved, journey);
-  const values = { ...result, railTrainsets: journey.trainsets.map(stock => stock.id).join(' / ') };
-  if (journey.query.referenceFor) {
-    const overnight = (Date.parse(result.arrivalDate) - Date.parse(calendarDate(journey.query.boardingDate))) / 86400000;
-    values.arrivalDate = shiftRailDate(journey.query.referenceFor, overnight);
-  }
-
+  const arrivalDayOffset = journeyDayOffset(calendarDate(journey.query.boardingDate), result.arrivalDate || '', 'arrivalDayOffset', 'rail');
+  const values = { ...result,
+    arrivalDayOffset: result.arrivalTime ? arrivalDayOffset : '', arrivalTime: arrivalDayOffset === '' ? '' : result.arrivalTime,
+    railTrainsets: journey.trainsets.map(stock => stock.id).join(' / ')
+  };
   const changes = {};
   for (const field of railFields) {
     if (ticketFieldLocked(record, field)) continue;
     const current = record[field], next = values[field], previousSource = record.fieldSources?.[field];
     const automatic = isLookupValue(record, field);
-    if (!next) {
+    if (!hasFieldValue(next)) {
       if (automatic && timetableChanged && previousSource === fieldSource && invalidatedDetails.has(field)) changes[field] = '';
       continue;
     }
-    if (!current && !record.lockedFields?.includes(field)) {
+    if (!hasFieldValue(current) && !record.lockedFields?.includes(field)) {
       changes[field] = next;
       continue;
     }
@@ -135,9 +135,16 @@ export function railCompletion(record, result, startDate, conflicts) {
     const differentDate = previousDate && previousDate !== railLookupDataDate(journey, field);
     if (previousSource === fieldSource && automatic && !differentDate) {
       changes[field] = next;
-    } else if (current && (isRailLookupSource(previousSource) || previousSource === 'manual')) {
+    } else if (hasFieldValue(current) && (isRailLookupSource(previousSource) || previousSource === 'manual')) {
       conflicts?.push({ field, current, proposed: next });
     }
+  }
+  for (const [missing, existing] of [arrivalFields, [...arrivalFields].reverse()]) {
+    if (hasFieldValue(record[missing]) || !hasFieldValue(record[existing]) || !hasFieldValue(changes[missing]) ||
+        record[existing] === values[existing] || Object.hasOwn(changes, existing)) continue;
+    const conflict = conflicts?.find(({ field }) => field === existing);
+    if (conflict) conflict.companion = { [missing]: changes[missing] };
+    delete changes[missing];
   }
 
   if (result.railRoute && railRouteNeedsSave(record, result.railRoute)) changes.railRoute = result.railRoute;

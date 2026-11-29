@@ -1,5 +1,5 @@
 import { parseScanText } from '../src/scan-engine.js';
-import {flightCalendarDate} from '../src/flight-days.js';
+import {journeyCalendarDate} from '../src/journey-days.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRecord, archive, readArchive, mergeThreeWay, mergeBackupRecords, validDate, partition } from '../src/model.js';
@@ -11,7 +11,7 @@ test('dates preserve partial history, leap days and local calendar dates', () =>
   for (const date of ['', '2014', '2014-02', '2024-02-29', '2026-11-15']) assert.equal(validDate(date), true);
   for (const date of ['2025-02-29', '2026-13-01', '2026-04-31', '11/15/2026', '2026-00']) assert.equal(validDate(date), false);
   const flight = sample({ type: 'flight', template: 'air-boarding-pass', departureDate: '2026-11-15', arrivalDayOffset: 0, departureZone: 'Asia/Tokyo', arrivalZone: 'America/Los_Angeles' });
-  assert.equal(flightCalendarDate(readArchive(archive([flight]))[0], 'arrivalDayOffset'), '2026-11-15');
+  assert.equal(journeyCalendarDate(readArchive(archive([flight]))[0], 'arrivalDayOffset'), '2026-11-15');
 });
 test('backup roundtrip preserves template, manual locks and unicode', () => {
   const r = sample({ template: 'rail-red', issuer: '北京南站\n第二行', lockedFields: ['seat'], seat: '017号下铺' });

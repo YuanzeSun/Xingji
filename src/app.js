@@ -6,7 +6,7 @@ import {boardingJourneyMarkup} from './boarding-details.js';
 import {calendarDate,JOURNEY_DATE_FIELDS} from './journey-date.js';
 import {ticketFieldLocked,refreshTicketFieldLocks} from './barcode-fields.js';
 import {flightTimeWarnings, flightTimeZoneLabel} from './flight-times.js';
-import {ACTUAL_FLIGHT_TIMES, FLIGHT_DAY_FIELDS, FLIGHT_TIME_PAIRS, flightDayLabel, flightDayOffsets, isFlightDayOffset} from './flight-days.js';
+import {ACTUAL_FLIGHT_TIMES, DAY_OFFSET_FIELDS, FLIGHT_TIME_PAIRS, dayOffsetLabel, dayOffsets, isDayOffset} from './journey-days.js';
 import {boardingGeneratorMarkup,refreshBoardingPassenger} from './boarding-code-generator.js';
 import {fieldSourceBadge,hasFieldValue,isRailPointsRecord,markFieldSources,railImportFieldLocked,refreshFieldSources} from './field-sources.js';
 import { bindIdentityInput, maskIdentity, printedIdentityHint } from './identity.js';
@@ -44,7 +44,7 @@ import {mountTicketSpace} from './ticket-space.js';
 import { requiredRecordFields, ticketRequiredMark, ticketFieldLabel, validateTicketForm, ticketFormFeedback } from './ticket-form.js';
 import { seatClassField, bindSeatClassFields } from './seat-class-field.js';
 import { seatField, bindSeatFields } from './seat-field.js';
-import { bindDatePickers,dateControl,ticketDateField,bindTicketDates,readTicketDate,writeTicketDate,barcodeDateDay,flightDepartureHint } from './date-field.js';
+import { bindDatePickers,dateControl,ticketDateField,bindTicketDates,readTicketDate,writeTicketDate,barcodeDateDay,departureReferenceHint } from './date-field.js';
 import { flightLookupMarkup, bindFlightLookup } from './flight-lookup.js';
 import { normalizeAircraftRegistration, setAircraftRegistration } from './aircraft.js';
 import { flightTrackEditorMarkup, bindFlightTrackPreview, loadFlightTrackMap } from './flight-track-preview.js';
@@ -91,7 +91,7 @@ const icons = {
   chart: '<path d="M4 3v17h17M7 14l4-5 4 3 5-7"/>'
 };
 const icon = (name, cls = '') => `<svg class="icon ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name] || icons.ticket}</svg>`;
-const labels = { ...BOARDING_METADATA_LABELS, flightStop: '经停机场', ...SUPPLEMENT_FIELDS, railPlatform:'上车站台', type: '交通方式', template: '票面样式', origin: '出发站 / 机场', destination: '到达站 / 机场', originCity: '出发城市', destinationCity: '到达城市', originCode: '出发站拼音 / 机场码', destinationCode: '到达站拼音 / 机场码', service: '车次 / 航班号', departureDate: '出发日期', departureTime: '出发时间', arrivalDate: '到达日期', arrivalTime: '到达时间', departureZone: '出发地时区', arrivalZone: '到达地时区', passenger: '旅客姓名', identity: '证件号（身份证 / 护照）', carriage: '车厢', seat: '座位 / 铺位', seatClass: '席别 / 舱位', price: '票价（元）', orderNumber: '订单号', ticketNumber: '票号', saleCode: '底部售票码', issuer: '售票站', gate: '检票口 / 登机口', departureTerminal: '出发航站楼', arrivalTerminal: '到达航站楼', boardingTime: '登机时间', aircraft: '机型', railBureau: '担当路局', railModel: '车型', railTrainsets:'车组编号', railInvoice:'电子报销凭证资料', railPowerSupply:'供电制式', railMileage:'铁路里程（km）', flightTrack: '飞行航迹', flightDistance:'航程距离（km）', railRunner: '担当客运段', railCarOwner: '车辆归属单位', railJourney: '铁路行程资料', aircraftRegistration: '飞机编号', pnr: '订座编号 PNR', provenance: '票面性质', deleted: '删除状态', ticketMarks: '票面标识', ticketCode: '条码', boardingCode: '机票条码' };
+const labels = { ...BOARDING_METADATA_LABELS, flightStop: '经停机场', ...SUPPLEMENT_FIELDS, railPlatform:'上车站台', type: '交通方式', template: '票面样式', origin: '出发站 / 机场', destination: '到达站 / 机场', originCity: '出发城市', destinationCity: '到达城市', originCode: '出发站拼音 / 机场码', destinationCode: '到达站拼音 / 机场码', service: '车次 / 航班号', departureDate: '出发日期', departureTime: '出发时间', arrivalDayOffset: '到达日期', arrivalTime: '到达时间', departureZone: '出发地时区', arrivalZone: '到达地时区', passenger: '旅客姓名', identity: '证件号（身份证 / 护照）', carriage: '车厢', seat: '座位 / 铺位', seatClass: '席别 / 舱位', price: '票价（元）', orderNumber: '订单号', ticketNumber: '票号', saleCode: '底部售票码', issuer: '售票站', gate: '检票口 / 登机口', departureTerminal: '出发航站楼', arrivalTerminal: '到达航站楼', boardingTime: '登机时间', aircraft: '机型', railBureau: '担当路局', railModel: '车型', railTrainsets:'车组编号', railInvoice:'电子报销凭证资料', railPowerSupply:'供电制式', railMileage:'铁路里程（km）', flightTrack: '飞行航迹', flightDistance:'航程距离（km）', railRunner: '担当客运段', railCarOwner: '车辆归属单位', railJourney: '铁路行程资料', aircraftRegistration: '飞机编号', pnr: '订座编号 PNR', provenance: '票面性质', deleted: '删除状态', ticketMarks: '票面标识', ticketCode: '条码', boardingCode: '机票条码' };
 const imports = { task: null, backup: null, railPoints: null };
 let importView = 0;
 const state = { records: [], base: [], settings: sharedSettings(), settingsBase: sharedSettings(), flightKeyDraft: null, settingsError: '', page: 'archive', profileDraft: null, profileBase: null, profileDirty: false, profileError: '', filters: searchOptions(), filterOpen: false, mapView: { layers: ['airway', 'railway'], year: 'all' }, limit: 48, showDemo: false, config: null, syncMeta: { verified: false, pending: false, head: '', revision: 0 }, connectionStatus: 'checking', saving: false, syncing: false, lastSync: null, syncMessage: '', resetRequest: null, resetting: false, flightYear: String(new Date().getFullYear()), flightResultYear: null, flightResult: null };
@@ -967,7 +967,7 @@ function reviewDuplicateTicket(incoming, review) {
     if (field === 'seat' && record.railStanding) return '无座';
     if (field === 'railInvoice') return record.railInvoice?.electronicTicketNumber || '';
     if (JOURNEY_DATE_FIELDS.includes(field)) return formatDate(value);
-    if (FLIGHT_DAY_FIELDS.includes(field)) return isFlightDayOffset(value, field) ? flightDayLabel(value) : '未填写';
+    if (DAY_OFFSET_FIELDS.includes(field)) return isDayOffset(value, field, record.type) ? dayOffsetLabel(value) : '未填写';
     if (value && typeof value === 'object' && !Array.isArray(value)) return '有资料';
     return value === true ? '是' : value || '未填写';
   };
@@ -1049,7 +1049,6 @@ function viewRecord(id) {
   const track = dialog.querySelector('[data-flight-track]');
   if (track) flightTrackCleanup = loadFlightTrackMap(track, record);
 }
-const flightDayOptions = field => [['', '未选择'], ...flightDayOffsets(field).map(day => [day, flightDayLabel(day)])];
 function field(key, r, options = {}) {
   if (key === 'seatClass') return seatClassField(r);
   if (key === 'seat' && r.type === 'rail') return seatField(r);
@@ -1061,9 +1060,9 @@ function field(key, r, options = {}) {
   const decimal = ['price', 'railMileage', 'flightDistance', 'railSupplementFee', 'railSupplementSurcharge', 'checkedBaggageWeight'].includes(key);
   const inputMode = decimal ? 'inputmode="decimal"' : key === 'checkedBaggageCount' ? 'inputmode="numeric"' : '';
   const noSuggestions = key === 'identity' ? 'autocomplete="off" spellcheck="false"' : '';
-  const dayOffset = FLIGHT_DAY_FIELDS.includes(key);
-  const choices = dayOffset ? flightDayOptions(key) : options.options;
-  const hintText = dayOffset ? flightDepartureHint(calendarDate(r.departureDate))
+  const dayOffset = DAY_OFFSET_FIELDS.includes(key);
+  const choices = dayOffset ? [['', '未选择'], ...dayOffsets(key, r.type).map(day => [day, dayOffsetLabel(day)])] : options.options;
+  const hintText = dayOffset ? departureReferenceHint(calendarDate(r.departureDate), r.type)
     : options.hint ?? (r.type === 'flight' ? flightTimeZoneLabel(key) : '');
   const description = hintText ? `aria-describedby="${key}-hint"` : '';
   const control = choices ? `<select name="${key}" ${requiredAttrs} ${description}>${selectOptions(choices, r[key])}</select>` : `<input name="${key}" ${requiredAttrs} type="${type}" value="${e(r[key])}" placeholder="${e(placeholders[key] || '')}" ${inputMode} ${noSuggestions} ${description} />`;
@@ -1071,7 +1070,7 @@ function field(key, r, options = {}) {
   const label = key === 'price' && isRefundReceipt(r) ? '退票费（元）'
     : key === 'issuer' && r.template === 'rail-supplement' ? '出票客运段'
     : ticketFieldLabel(key, r.type, labels[key]);
-  const hint = hintText ? `<small class="field-hint" id="${key}-hint"${dayOffset ? ' data-flight-departure-reference' : ''}>${e(hintText)}</small>` : '';
+  const hint = hintText ? `<small class="field-hint" id="${key}-hint"${dayOffset ? ' data-departure-reference' : ''}>${e(hintText)}</small>` : '';
   return `<label class="field ${options.full ? 'full-field' : ''}"><span>${e(label)}${ticketRequiredMark(r, key, required)}${options.showSource === false ? '' : fieldSourceBadge(key, r)}</span>${content}${hint}</label>`;
 }
 function bindPlaceFields(container) {
@@ -1159,9 +1158,13 @@ function flightNumberField(record) {
     : field('operatingFlightInput', record, { showSource: false });
 }
 
+function journeyTimePair(record, day) {
+  return `<div class="journey-time-pair">${field(day, record)}${field(FLIGHT_TIME_PAIRS[day], record)}</div>`;
+}
+
 function flightEditorSections(record) {
   const fields = (...keys) => keys.map(key => field(key, record)).join('');
-  const timePair = day => `<div class="flight-time-pair">${fields(day, FLIGHT_TIME_PAIRS[day])}</div>`;
+  const timePair = day => journeyTimePair(record, day);
   return [
     `<div data-boarding-journey>${boardingJourneyMarkup(record)}</div>`,
     editorSection('航班行程', fields('origin', 'departureTerminal', 'destination', 'arrivalTerminal', 'service') +
@@ -1190,7 +1193,7 @@ function railEditorSections(record) {
   const invoiceRows = railInvoiceDetails(record.railInvoice);
   return [
     editorSection('乘车行程', fields('origin', 'destination', 'service', 'departureDate') +
-      (lookup ? railLookupMarkup(record) : '') + fields('departureTime', 'arrivalDate', 'arrivalTime')),
+      (lookup ? railLookupMarkup(record) : '') + fields('departureTime') + journeyTimePair(record, 'arrivalDayOffset')),
     editorSection('旅客与座席', fields('passenger', 'identity', 'carriage', 'seatClass',
       ...(record.railStanding ? [] : ['seat']), 'gate', 'railPlatform')),
     editorSection('列车资料', fields('railModel') + (lookup ? railTrainsetField(record) : '') +
@@ -1418,7 +1421,7 @@ function editRecord(record, {
     const data = new FormData(form);
     for (const [key, value] of data) {
       if ((serviceFixed && key === 'service') || !FIELDS.includes(key) || JOURNEY_DATE_FIELDS.includes(key) || ticketFieldLocked(draft, key)) continue;
-      draft[key] = FLIGHT_DAY_FIELDS.includes(key) && value !== '' ? Number(value) : value;
+      draft[key] = DAY_OFFSET_FIELDS.includes(key) && value !== '' ? Number(value) : value;
     }
     for(const key of JOURNEY_DATE_FIELDS)if(form.elements[key+'Year'])draft[key]=readTicketDate(form,key,draft);
     if (!flight) {
@@ -2421,14 +2424,14 @@ async function adoptD1Replacement() {
 function showConflicts(conflicts) {
   state.pendingConflicts = conflicts;
   const valueText = (value, field) => field === 'railJourney' ? value ? `${value.query?.startDate || ''} 始发 · ${value.stops?.length || 0} 个全程站点 · ${(value.trainsets || []).map(stock=>stock.id).join(' / ') || '具体车组未收录'}` : '未收录' : field === 'ticketMarks' ? describeMarks(value) : field === 'deleted' ? value ? '删除票据' : '保留票据' : String(value || '（空白）');
-  const conflictValue = (value, field) => {
-    if (FLIGHT_DAY_FIELDS.includes(field)) return isFlightDayOffset(value, field) ? flightDayLabel(value) : '未收录';
+  const conflictValue = (value, field, type) => {
+    if (DAY_OFFSET_FIELDS.includes(field)) return isDayOffset(value, field, type) ? dayOffsetLabel(value) : '未收录';
     if (field === 'flightStop') return e(flightStopText(value) || '未收录');
     if (field === 'price') return e(fareLabel(value) || '未收录');
     return field === 'connections' ? (value ? '访问凭证已隐藏' : '未收录') : field === 'flightMcpKey' ? e(maskedKey(value)) : field === 'profile' ? `<span class="profile-conflict">${e(personalProfileSummary(value))}</span>` : ['ticketCode', 'boardingCode'].includes(field) ? value ? renderCodeData(value, { className: 'conflict-code' }) : '未收录' : e(valueText(value, field));
   };
   const settingLabels = { profile: '个人常用资料', flightMcpKey: '飞常准 MCP Key', connections: '云端账号设置' };
-  openModal(modalHead('两台设备修改了同一处', '选择你要保留的内容。未选择之前，不会覆盖远端票库。') + `<form id="conflict-form"><div class="conflicts">${conflicts.map((c, i) => { const r = c.context ? (c.local ? c.context.remote : c.context.local) : state.records.find(r => r.id === c.id); return `<fieldset class="conflict"><legend>${c.kind === 'settings' ? settingLabels[c.field] : e(r && ticketService(r)) + ' ' + e(r?.origin) + ' → ' + e(r?.destination) + ' · ' + e(ticketFieldLabel(c.field, r?.type, labels[c.field]))}</legend><label><input type="radio" name="conflict-${i}" value="local" required /><span><small>本机</small>${conflictValue(c.local, c.field)}</span></label><label><input type="radio" name="conflict-${i}" value="remote" required /><span><small>私有仓库</small>${conflictValue(c.remote, c.field)}</span></label></fieldset>`; }).join('')}</div><div class="modal-footer"><button class="button secondary" type="button" data-action="close-modal">稍后处理</button><div class="spacer"></div><button class="button primary" type="submit">保留所选并同步</button></div></form>`);
+  openModal(modalHead('两台设备修改了同一处', '选择你要保留的内容。未选择之前，不会覆盖远端票库。') + `<form id="conflict-form"><div class="conflicts">${conflicts.map((c, i) => { const r = c.context ? (c.local ? c.context.remote : c.context.local) : state.records.find(r => r.id === c.id); return `<fieldset class="conflict"><legend>${c.kind === 'settings' ? settingLabels[c.field] : e(r && ticketService(r)) + ' ' + e(r?.origin) + ' → ' + e(r?.destination) + ' · ' + e(ticketFieldLabel(c.field, r?.type, labels[c.field]))}</legend><label><input type="radio" name="conflict-${i}" value="local" required /><span><small>本机</small>${conflictValue(c.local, c.field, r?.type)}</span></label><label><input type="radio" name="conflict-${i}" value="remote" required /><span><small>私有仓库</small>${conflictValue(c.remote, c.field, r?.type)}</span></label></fieldset>`; }).join('')}</div><div class="modal-footer"><button class="button secondary" type="button" data-action="close-modal">稍后处理</button><div class="spacer"></div><button class="button primary" type="submit">保留所选并同步</button></div></form>`);
   document.querySelector('#conflict-form').addEventListener('submit', event => {
     event.preventDefault(); const data = new FormData(event.target); const resolutions = {};
     conflicts.forEach((c, i) => { resolutions[`${c.id}:${c.field}`] = { choice: data.get(`conflict-${i}`), local: c.local, remote: c.remote, context: c.context }; });

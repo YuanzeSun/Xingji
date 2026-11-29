@@ -1,5 +1,5 @@
 import {calendarDate} from './journey-date.js';
-import {flightCalendarDate} from './flight-days.js';
+import {journeyCalendarDate} from './journey-days.js';
 import {railTrainsetIds} from './rail-journey.js';
 import { TEMPLATES, validDate } from './model.js';
 import { matchesCity, locationWords } from './locations.js';
@@ -26,10 +26,10 @@ function searchTerms(query) {
   return [...text(query).matchAll(/(-?)"([^"]+)"|(-?)([^\s"]+)/g)].map(m => ({ value: m[2] ?? m[4], exclude: !!(m[1] || m[3]), phrase: m[2] !== undefined }));
 }
 function searchable(record) {
-  const fields = ['origin', 'destination', 'originCode', 'destinationCode', 'service', 'marketingFlightNumber', 'departureDate', 'departureTime', 'arrivalDate', 'arrivalTime', 'passenger', 'identity', 'seatClass', 'ticketNumber', 'saleCode', 'issuer', 'gate', 'departureTerminal', 'arrivalTerminal', 'boardingTime', 'aircraft', 'pnr', 'railModel', 'railPowerSupply', 'railBureau', 'railRunner', 'railCarOwner', ...Object.keys(SUPPLEMENT_FIELDS)];
+  const fields = ['origin', 'destination', 'originCode', 'destinationCode', 'service', 'marketingFlightNumber', 'departureTime', 'arrivalTime', 'passenger', 'identity', 'seatClass', 'ticketNumber', 'saleCode', 'issuer', 'gate', 'departureTerminal', 'arrivalTerminal', 'boardingTime', 'aircraft', 'pnr', 'railModel', 'railPowerSupply', 'railBureau', 'railRunner', 'railCarOwner', ...Object.keys(SUPPLEMENT_FIELDS)];
   const aliases = record.type === 'flight' ? '机票 航空 登机牌 飞机 flight' : '火车票 铁路 rail ' + (record.template.startsWith('rail-red') ? '红票 软纸票' : record.template === 'rail-supplement' ? '车补票 补票' : '蓝票') + (record.template === 'rail-receipt' ? ' 报销凭证' : '');
   const trainsets=railTrainsetIds(record);
-  return [...trainsets,...fields.map(k => k === 'arrivalDate' && record.type === 'flight' ? flightCalendarDate(record, 'arrivalDayOffset') : k.endsWith('Date') ? calendarDate(record[k]) : record[k]), ticketAirlineName(record), fareLabel(record.price), ...locationWords(record, 'origin'), ...locationWords(record, 'destination'), TEMPLATES[record.template], aliases, record.provenance === 'reconstruction' ? '依据原票重建' : '纪念票面', ...(record.ticketMarks || []).map(m => m.text)].filter(Boolean).map(value => ({ text: text(value), compact: compact(value) }));
+  return [...trainsets,calendarDate(record.departureDate),journeyCalendarDate(record, 'arrivalDayOffset'),...fields.map(k => record[k]), ticketAirlineName(record), fareLabel(record.price), ...locationWords(record, 'origin'), ...locationWords(record, 'destination'), TEMPLATES[record.template], aliases, record.provenance === 'reconstruction' ? '依据原票重建' : '纪念票面', ...(record.ticketMarks || []).map(m => m.text)].filter(Boolean).map(value => ({ text: text(value), compact: compact(value) }));
 }
 export function dateInterval(value) {
   if(value&&typeof value==='object')value=calendarDate(value);

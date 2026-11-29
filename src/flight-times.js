@@ -1,5 +1,5 @@
 import { flightTiming, localInstant } from './journey-duration.js';
-import { OPTIONAL_FLIGHT_TIMES, flightCalendarDate, isFlightDayOffset } from './flight-days.js';
+import { OPTIONAL_FLIGHT_TIMES, journeyCalendarDate, validateTimePair } from './journey-days.js';
 
 export function flightTimeZoneLabel(field) {
   if (['arrivalTime', 'actualArrivalTime'].includes(field)) return '到达地当地时间';
@@ -16,13 +16,7 @@ const oneDay = 24 * 60 * 60 * 1000;
 export function validateFlightTimes(record) {
   if (record.type !== 'flight') return;
   for (const [day, time] of Object.entries(OPTIONAL_FLIGHT_TIMES)) {
-    const hasDay = isFlightDayOffset(record[day], day);
-    if (hasDay !== Boolean(record[time])) {
-      throw Object.assign(new Error('完整填写或清空全部'), { fields: [hasDay ? time : day] });
-    }
-    if (hasDay && !flightCalendarDate(record, day)) {
-      throw Object.assign(new Error('请核对相对计划起飞日期的天数。'), { fields: [day] });
-    }
+    validateTimePair(record, day, time);
   }
   const { plannedDeparture, plannedArrival, actualDeparture, actualArrival } = flightTiming(record);
   for (const [label, departure, arrival, fields] of [
@@ -39,8 +33,8 @@ export function validateFlightTimes(record) {
   ]) {
     // Both times use the same airport clock. Compare its readings if an instant cannot be resolved.
     const difference = Number.isFinite(elapsed) ? elapsed :
-      localInstant(flightCalendarDate(record, actualDate), record[actualTime], 'UTC') -
-        localInstant(flightCalendarDate(record, plannedDate), record[plannedTime], 'UTC');
+      localInstant(journeyCalendarDate(record, actualDate), record[actualTime], 'UTC') -
+        localInstant(journeyCalendarDate(record, plannedDate), record[plannedTime], 'UTC');
     if (Math.abs(difference) > oneDay) {
       throw Object.assign(new Error(`计划${label}与实际${label}时间相差超过 24 小时，请核对日期和时间。`), {
         fields: [actualDate, actualTime]

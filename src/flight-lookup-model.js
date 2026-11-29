@@ -7,7 +7,7 @@ import { flightNumberKey } from './flight-number.js';
 import { flightLookupService } from './record-kind.js';
 import { normalizeFlightStop } from './flight-stop.js';
 import { ticketFieldLocked } from './barcode-fields.js';
-import { OPTIONAL_FLIGHT_TIMES, FLIGHT_TIME_PAIRS, flightDayOffset, isFlightDayOffset } from './flight-days.js';
+import { OPTIONAL_FLIGHT_TIMES, FLIGHT_TIME_PAIRS, journeyDayOffset, isDayOffset } from './journey-days.js';
 import { hasFieldValue } from './field-sources.js';
 import { BOARDING_CHANGE_FIELDS, isScannedBoardingDetail } from './boarding-metadata.js';
 
@@ -24,7 +24,7 @@ function airportTime(value, zone) {
 }
 
 function optionalFlightTime(departure, event, dayField) {
-  const day = event ? flightDayOffset(departure.date, event.date, dayField) : '';
+  const day = event ? journeyDayOffset(departure.date, event.date, dayField) : '';
   if (day !== '') return { [dayField]: day, [FLIGHT_TIME_PAIRS[dayField]]: event.time };
 }
 
@@ -209,8 +209,8 @@ export function flightCompletion(record, candidate) {
   }
   for (const pair of timePairs) {
     const [day, time] = pair;
-    if (!isFlightDayOffset(candidate[day], day) || !candidate[time]) continue;
-    if ((isFlightDayOffset(record[day], day) && record[day] !== candidate[day]) || (record[time] && record[time] !== candidate[time])) continue;
+    if (!isDayOffset(candidate[day], day) || !candidate[time]) continue;
+    if ((isDayOffset(record[day], day) && record[day] !== candidate[day]) || (record[time] && record[time] !== candidate[time])) continue;
     if (!canCompletePair(record, pair)) continue;
     fill(day);
     fill(time);

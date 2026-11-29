@@ -1,5 +1,5 @@
 import test from 'node:test';
-import {flightCalendarDate} from '../src/flight-days.js';
+import {journeyCalendarDate} from '../src/journey-days.js';
 import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
 import {journeyDate,calendarDate,dateFromMonthDay,dateLabel} from '../src/journey-date.js';
@@ -29,9 +29,9 @@ test('flight offsets and railway ordinal dates retain their format in archive ro
   const saved=JSON.parse(JSON.stringify(archive([record]))).records[0];
   assert.deepEqual(saved.departureDate,{year:2024,dayOfYear:366});
   assert.deepEqual([saved.arrivalDayOffset,saved.actualDepartureDayOffset,saved.actualArrivalDayOffset],[1,1,2]);
-  assert.equal(flightCalendarDate(saved,'actualArrivalDayOffset'),'2025-01-02');
+  assert.equal(journeyCalendarDate(saved,'actualArrivalDayOffset'),'2025-01-02');
   const leap = { ...saved, departureDate: '2028-02-28' };
-  assert.equal(flightCalendarDate(leap,'arrivalDayOffset'),'2028-02-29');
+  assert.equal(journeyCalendarDate(leap,'arrivalDayOffset'),'2028-02-29');
   for (const key of ['arrivalDate','actualDepartureDate','actualArrivalDate']) assert.equal(Object.hasOwn(saved,key),false);
   const restored = readArchive(archive([record]))[0];
   for(const key of ['departureDate','arrivalDayOffset','actualDepartureDayOffset','actualArrivalDayOffset'])assert.deepEqual(restored[key],record[key]);
@@ -70,6 +70,8 @@ test('a railway journey crossing New Year retains each stop calendar year and or
   const record=createRecord({service:'G1',origin:'柳州',destination:'来宾北',departureDate:'2024-12-31'}),query=railQuery(record);
   const result=railDetails({success:true,data:{numberFull:['G1'],rundays:['20241231'],timetable:[{station:'柳州',day:0,depart:'23:50'},{station:'来宾北',day:1,arrive:'00:40'}]}},query);
   const saved=createRecord({...record,...railCompletion(record,result)});
-  assert.deepEqual(saved.departureDate,{year:2024,dayOfYear:366});assert.deepEqual(saved.arrivalDate,{year:2025,dayOfYear:1});
+  assert.deepEqual(saved.departureDate,{year:2024,dayOfYear:366});assert.equal(saved.arrivalDayOffset, 1);
+  assert.equal(journeyCalendarDate(saved, 'arrivalDayOffset'), '2025-01-01');
+  assert.equal(Object.hasOwn(saved, 'arrivalDate'), false);
   assert.deepEqual(saved.railJourney.stops[1].arrivalDate,{year:2025,dayOfYear:1});
 });

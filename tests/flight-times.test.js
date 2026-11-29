@@ -1,4 +1,4 @@
-import {ACTUAL_FLIGHT_FIELDS, flightCalendarDate, flightDayOffset} from '../src/flight-days.js';
+import {ACTUAL_FLIGHT_FIELDS, journeyCalendarDate, journeyDayOffset} from '../src/journey-days.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
@@ -58,9 +58,9 @@ test('flight time warnings compare clocks across dates and use inclusive duratio
 });
 
 test('provider timestamps map to distinct airport-local events, and distance accepts only the documented kilometre value',()=>{
-  const row=provider();assert.equal(row.departureTime,'23:30');assert.equal(row.actualDepartureTime,'00:20');assert.equal(flightCalendarDate(row, 'actualDepartureDayOffset'),'2026-11-17');assert.equal(row.flightDistance,'2100');
+  const row=provider();assert.equal(row.departureTime,'23:30');assert.equal(row.actualDepartureTime,'00:20');assert.equal(journeyCalendarDate(row, 'actualDepartureDayOffset'),'2026-11-17');assert.equal(row.flightDistance,'2100');
   const utc=provider({FlightDeptimeDate:'2026-11-16T16:20:00Z',FlightArrtimeDate:'2026-11-16T19:10:00Z'});
-  assert.equal(flightCalendarDate(utc, 'actualDepartureDayOffset'),'2026-11-17');assert.equal(utc.actualDepartureTime,'00:20');assert.equal(utc.actualArrivalTime,'04:10');
+  assert.equal(journeyCalendarDate(utc, 'actualDepartureDayOffset'),'2026-11-17');assert.equal(utc.actualDepartureTime,'00:20');assert.equal(utc.actualArrivalTime,'04:10');
   const absent=provider({FlightDeptimeDate:'',FlightArrtimeDate:null,FlightDeptimeEstDate:'2026-11-17 01:00:00',FlightArrtimeReadyDate:'2026-11-17 05:00:00'});
   for(const key of ACTUAL_FLIGHT_FIELDS)assert.equal(absent[key],'');
   for(const distance of [null,'',0,-1,'2100 miles','N/A',true,100001])assert.equal(provider({distance}).flightDistance,'');
@@ -108,7 +108,7 @@ test('the connection timeline places each actual layover between flights and ski
   const leg = (service, origin, destination, date, departure, arrivalDate, arrival) => createRecord({
     ...base, service, origin, destination, ticketNumber,
     departureDate: date, departureTime: departure,
-    actualDepartureDayOffset: 0, actualDepartureTime: departure, actualArrivalDayOffset: flightDayOffset(date, arrivalDate), actualArrivalTime: arrival
+    actualDepartureDayOffset: 0, actualDepartureTime: departure, actualArrivalDayOffset: journeyDayOffset(date, arrivalDate), actualArrivalTime: arrival
   });
   const first = leg('CA981', 'PEK', 'JFK', '2026-03-07', '17:00', '2026-03-07', '23:30');
   const second = leg('BA178', 'JFK', 'LHR', '2026-03-08', '04:30', '2026-03-08', '15:40');

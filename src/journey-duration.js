@@ -1,5 +1,5 @@
 import { calendarDate, journeyDate } from './journey-date.js';
-import { flightCalendarDate } from './flight-days.js';
+import { journeyCalendarDate } from './journey-days.js';
 
 const DAY = 86_400_000;
 const MINUTE = 60_000;
@@ -57,9 +57,9 @@ const durationMinutes = (departure, arrival) => arrival > departure ? Math.round
 export function flightTiming(record) {
   const { departureZone, arrivalZone } = record;
   const plannedDeparture = localInstant(record.departureDate, record.departureTime, departureZone);
-  const plannedArrival = localInstant(flightCalendarDate(record, 'arrivalDayOffset'), record.arrivalTime, arrivalZone);
-  const actualDeparture = localInstant(flightCalendarDate(record, 'actualDepartureDayOffset'), record.actualDepartureTime, departureZone);
-  const actualArrival = localInstant(flightCalendarDate(record, 'actualArrivalDayOffset'), record.actualArrivalTime, arrivalZone);
+  const plannedArrival = localInstant(journeyCalendarDate(record, 'arrivalDayOffset'), record.arrivalTime, arrivalZone);
+  const actualDeparture = localInstant(journeyCalendarDate(record, 'actualDepartureDayOffset'), record.actualDepartureTime, departureZone);
+  const actualArrival = localInstant(journeyCalendarDate(record, 'actualArrivalDayOffset'), record.actualArrivalTime, arrivalZone);
   return {
     plannedDeparture, plannedArrival, actualDeparture, actualArrival,
     plannedMinutes: durationMinutes(plannedDeparture, plannedArrival),
@@ -76,6 +76,6 @@ export function journeyTiming(record) {
   }
   const { departureZone, arrivalZone } = record;
   const departure = localInstant(record.departureDate, record.departureTime, departureZone);
-  const arrival = localInstant(record.arrivalDate, record.arrivalTime, arrivalZone);
+  const arrival = localInstant(journeyCalendarDate(record, 'arrivalDayOffset'), record.arrivalTime, arrivalZone);
   return { minutes: durationMinutes(departure, arrival), arrivalDifference: NaN };
 }

@@ -1,5 +1,6 @@
 import {FLIGHT_TIME_LABELS,validateFlightTimes} from './flight-times.js';
 import {JOURNEY_DATE_FIELDS,fullDate,journeyDate} from './journey-date.js';
+import { validateTimePair } from './journey-days.js';
 import { requireCompleteIdentity } from './identity.js';
 import { isAnonymousRedTemplate } from './rail-template.js';
 import { railQRNeedsField } from './rail-ticket-qr.js';
@@ -47,6 +48,7 @@ export function ticketFieldLabel(key, type, fallback = key) {
   const flight = type === 'flight';
   if (flight && FLIGHT_TIME_LABELS[key]) return FLIGHT_TIME_LABELS[key];
   if (flight && key === 'operatingFlightInput') return '实际承运航班号';
+  if (key === 'arrivalDayOffset') return '到达日期';
   return ({ origin: flight ? '出发机场' : '出发站', destination: flight ? '到达机场' : '到达站', service: flight ? '航班号' : '车次', seat: flight ? '座位号' : '座位 / 铺位', seatClass: flight ? '舱位代码' : '席别', gate: flight ? '登机口' : '检票口', carriage: '车厢', passenger: '旅客姓名', identity: '证件号', departureDate: '出发日期', departureTime: '出发时间' })[key] || fallback;
 }
 
@@ -68,7 +70,11 @@ export function validateTicketForm(record) {
   if (record.type === 'flight' && !flightCarrierCode(record.service)) {
     throw Object.assign(new Error('请填写完整航班号，例如 CA181'), { fields: ['service'] });
   }
-  return validateFlightTimes(record);
+  if (record.type === 'flight') return validateFlightTimes(record);
+  validateTimePair(record, 'arrivalDayOffset', 'arrivalTime');
+  if (record.arrivalDayOffset === 0 && record.arrivalTime && record.departureTime && record.arrivalTime < record.departureTime) {
+    throw Object.assign(new Error('到达时间不能早于出发时间。'), { fields: ['arrivalTime'] });
+  }
 }
 
 export function ticketFormFeedback(form, getRecord) {

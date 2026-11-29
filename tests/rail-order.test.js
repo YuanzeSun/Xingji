@@ -22,7 +22,7 @@ test('12306 screenshots prefer the travel date over order timestamps and ignore 
   assert.equal(r.type, 'rail'); assert.equal(r.service, 'G103');
   assert.equal(r.origin, '北京南'); assert.equal(r.destination, '上海虹桥');
   assert.equal(calendarDate(r.departureDate), '2026-11-15'); assert.equal(r.departureTime, '08:00');
-  assert.equal(r.arrivalTime, '13:30'); assert.equal(calendarDate(r.arrivalDate), '2026-11-15');
+  assert.equal(r.arrivalTime, '13:30'); assert.equal(r.arrivalDayOffset, 0);
   assert.equal(r.passenger, '示例旅客'); assert.equal(r.carriage, '05'); assert.equal(r.seat, '08F');
   assert.equal(r.seatClass, '二等座'); assert.equal(r.price, '553.00'); assert.equal(r.ticketNumber, '');
   assert.equal(r.orderNumber, 'E000000001');
@@ -117,7 +117,7 @@ test('overnight durations produce the arrival date only when the recognized time
 21:30 历时11小时16分 08:46
 发车时间:2026-11-15
 硬卧 10车20号上铺 票价:¥261 已支付`);
-  assert.equal(calendarDate(r.departureDate), '2026-11-15'); assert.equal(calendarDate(r.arrivalDate), '2026-11-16');
+  assert.equal(calendarDate(r.departureDate), '2026-11-15'); assert.equal(r.arrivalDayOffset, 1);
   assert.equal(r.seat, '20上铺');
 });
 

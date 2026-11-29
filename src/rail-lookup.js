@@ -1,4 +1,5 @@
 import {calendarDate,sameDate} from './journey-date.js';
+import { dayOffsetLabel } from './journey-days.js';
 import { escape as e } from './html.js';
 import { railQuery, railCompletion, railLookupDataDate, RAIL_LOOKUP_LABELS } from './rail-lookup-model.js';
 import { RAIL_UNIT_FIELDS } from './rail-details.js';
@@ -6,7 +7,7 @@ import { lookupRailDetails, RAIL_DETAILS_SOURCE } from './rail-data.js';
 import { railJourneyMarkup, railReferenceNotice } from './rail-journey-ui.js';
 import { railJourneyMatches, railJourneyRange, RAIL_TIMETABLE_REFERENCES } from './rail-journey.js';
 import { lookupRailTimetableReference } from './rail-timetable-reference.js';
-import {fieldSourceBadge,fieldSourceLabel,railTimetableSource,RAILGO_REFERENCE_SOURCE} from './field-sources.js';
+import {fieldSourceBadge,fieldSourceLabel,hasFieldValue,railTimetableSource,RAILGO_REFERENCE_SOURCE} from './field-sources.js';
 import { ticketFieldLocked } from './barcode-fields.js';
 
 export const railTrainsetField=record=>`<label class="field"><span>车组编号${fieldSourceBadge('railTrainsets',record)}</span><input name="railTrainsets" data-rail-trainsets value="${e(record.railTrainsets || '')}" placeholder="如 CR400BF-B-5099，多组用 / 分隔" /></label>`;
@@ -119,7 +120,7 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
     [stop.station, stop.arrivalTime && `${calendarDate(stop.arrivalDate)} ${stop.arrivalTime} 到`,
       stop.departureTime && `${calendarDate(stop.departureDate)} ${stop.departureTime} 开`].filter(Boolean).join(' ')).join('\n');
   const displayValue = (field, value) => field === 'railJourney' ? timetableText(value) :
-    field === 'arrivalDate' ? calendarDate(value) : value;
+    field === 'arrivalDayOffset' ? dayOffsetLabel(value) : value;
 
   function finishLookup(result, changes, selected = []) {
     const journey = result.railJourney;
@@ -145,10 +146,10 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
     renderResult();
     const changedFields = Object.keys(changes);
     const labelFor = key => key === 'railRoute' ? '铁路线路' : RAIL_LOOKUP_LABELS[key];
-    const updated = changedFields.filter(key => changes[key]).map(labelFor);
+    const updated = changedFields.filter(key => hasFieldValue(changes[key])).map(labelFor);
     const elevation = changes.railRoute?.elevation;
     if (elevation && elevation !== previousElevation) updated.push('沿线地表海拔');
-    const removed = changedFields.filter(key => !changes[key]).map(labelFor);
+    const removed = changedFields.filter(key => !hasFieldValue(changes[key])).map(labelFor);
     const names = [...new Set((result.railRoute?.lineLabels || []).map(item => item.name))];
     const summary = [
       updated.length && `已补全或更新 ${updated.join('、')}`,
@@ -166,12 +167,13 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
     if (!conflicts.length) { finishLookup(result, changes); return; }
     const kind = railTimetableSource(result.railJourney);
     review = { result, changes, conflicts, trigger };
-    reviewBox.innerHTML = `<h3 tabindex="-1">铁路资料有出入</h3>${conflicts.map(({ field, current, proposed }, index) => {
+    reviewBox.innerHTML = `<h3 tabindex="-1">铁路资料有出入</h3>${conflicts.map(({ field, current, proposed, companion }, index) => {
       const existing = field === 'railJourney' ? `${sourceName(railTimetableSource(current))} · ${railLookupDataDate(current)}` : fieldSourceLabel(record, field);
       const incoming = `${sourceName(kind)} · ${railLookupDataDate(result.railJourney, field)}`;
+      const proposal = [displayValue(field, proposed), ...Object.entries(companion || {}).map(([key, value]) => displayValue(key, value))].join(' · ');
       return `<fieldset class="conflict"><legend>${RAIL_LOOKUP_LABELS[field]}</legend>
         <label><input type="radio" name="rail-review-${index}" value="keep" checked /><span><small>保留当前 · ${e(existing)}</small><span>${e(displayValue(field, current))}</span></span></label>
-        <label><input type="radio" name="rail-review-${index}" value="use" /><span><small>采用 ${e(incoming)}</small><span>${e(displayValue(field, proposed))}</span></span></label></fieldset>`;
+        <label><input type="radio" name="rail-review-${index}" value="use" /><span><small>采用 ${e(incoming)}</small><span>${e(proposal)}</span></span></label></fieldset>`;
     }).join('')}<div class="button-row"><button class="button secondary small" type="button" data-rail-review-cancel>取消查询结果</button><button class="button primary small" type="button" data-rail-review-apply>应用所选</button></div>`;
     reviewBox.hidden = false;
     reviewBox.querySelector('h3').focus();
@@ -193,7 +195,7 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
       reviewBox.querySelector(`[name="rail-review-${index}"][value="use"]`).checked);
     const { result, changes, trigger } = clearReview();
     if (button.hasAttribute('data-rail-review-apply')) {
-      for (const { field, proposed } of selected) changes[field] = proposed;
+      for (const { field, proposed, companion } of selected) Object.assign(changes, { [field]: proposed }, companion);
       finishLookup(result, changes, selected.map(item => item.field));
     } else status.textContent = '已取消，保留原有资料。';
     refresh();

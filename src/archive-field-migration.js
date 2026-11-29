@@ -3,7 +3,7 @@ import { isSourceField } from './field-sources.js';
 import { fieldsForTransport, isLockableField, RECORD_METADATA_FIELDS, validateRecord } from './model.js';
 import { dateLabel } from './journey-date.js';
 import { ticketService } from './record-kind.js';
-import { flightDayLabel } from './flight-days.js';
+import { dayOffsetLabel } from './journey-days.js';
 import { escape as e } from './html.js';
 
 function removeFields(record, keep, removed, prefix = '') {
@@ -86,7 +86,7 @@ export function archiveFieldMigrationMarkup({ changes, errors }, target) {
       <p>${message}</p>
       ${changes.length ? `<ul class="migration-records">${changes.map(({ title, removed, added }) => `<li>
         <strong>${e(title)}</strong>
-        ${added ? `<p class="migration-keys">补齐 <code>boardingDayOffset</code> ${flightDayLabel(added.boardingDayOffset)}</p>` : ''}
+        ${added ? `<p class="migration-keys">补齐 <code>boardingDayOffset</code> ${dayOffsetLabel(added.boardingDayOffset)}</p>` : ''}
         ${removed.length ? `<p class="migration-keys">${removed.map(field => `<code>${e(field)}</code>`).join('、')}</p>` : ''}
       </li>`).join('')}</ul>` : ''}
       ${errors.length ? `<ul class="migration-records">${errors.map(({ title, message }) =>

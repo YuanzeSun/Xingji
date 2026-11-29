@@ -70,8 +70,10 @@ test('the rail editor fetches, saves, reopens and counts rail metadata without c
     assert.ok(resultBox.querySelector('.rail-stops'));
     assert.equal(document.querySelector('[name="railBureau"]').value,'上海局');assert.equal(document.querySelector('[name="railModel"]').value,'CR400BF-S');
     assert.equal(document.querySelector('[data-rail-trainsets]').value,'CR400BF-S-0001');assert.equal(document.querySelector('[data-rail-trainsets]').readOnly,false);
-    assert.equal(document.querySelector('[name=arrivalDateYear]').readOnly,false);
-    assert.equal(document.querySelector('[name=arrivalDateDay]').disabled,false);
+    const arrivalDay = document.querySelector('[name=arrivalDayOffset]');
+    assert.equal(arrivalDay.disabled, false);
+    assert.equal(arrivalDay.value, '0');
+    assert.equal(document.querySelector('[data-field-source="arrivalDayOffset"]').textContent, 'RailGo · 2026-11-17');
     assert.equal(queryDate.disabled,false);
     assert.equal(queryDate.value,'');
     assert.equal(queryHint.hidden,true);
@@ -102,6 +104,8 @@ test('the rail editor fetches, saves, reopens and counts rail metadata without c
     const diagnostics = document.querySelector('[data-rail-diagnostics]');
     assert.equal(diagnostics.hidden, false);
     assert.match(diagnostics.textContent, /rundays/);
+    assert.equal(arrivalDay.value, '');
+    fill(arrivalDay, '0');
     document.querySelector('#editor-form').dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));await wait(()=>!document.querySelector('dialog'));
     assert.equal(diagnostics.hidden, true);
     assert.equal(diagnostics.querySelector('[data-rail-responses]').textContent, '');
@@ -183,7 +187,7 @@ test('the rail editor fetches, saves, reopens and counts rail metadata without c
     document.querySelector('#editor-form').dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));
     await wait(()=>!document.querySelector('dialog'));
     assert.equal(calendarDate(server.records()[0].departureDate),'2026-11-18');
-    assert.equal(calendarDate(server.records()[0].arrivalDate),'2026-11-18');
+    assert.equal(server.records()[0].arrivalDayOffset, 0);
     assert.equal(server.records()[0].fieldSources.railModel,'railgo-reference');
     document.querySelector('[data-action="view"][data-id="rail"]').click();
     await wait(()=>document.querySelector('.detail-grid'));

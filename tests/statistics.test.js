@@ -93,7 +93,7 @@ test('rail and flight mileage count recorded values within the date range indepe
 });
 
 test('rail and flight travel times are totaled independently across dates, time zones and clock changes', () => {
-  const overnight = rail({ departureTime: '23:30', arrivalDate: '2024-03-01', arrivalTime: '01:10' });
+  const overnight = rail({ departureTime: '23:30', arrivalDayOffset: 1, arrivalTime: '01:10' });
   const actual = flight({ origin: 'JFK', destination: 'LHR', departureTime: '20:00', arrivalDayOffset: 1, arrivalTime: '09:00',
     actualDepartureDayOffset: 0, actualDepartureTime: '19:00', actualArrivalDayOffset: 1, actualArrivalTime: '07:15' });
   const planned = flight({ origin: 'HND', destination: 'PEK', departureDate: '2024-04-15', departureTime: '10:00', arrivalDayOffset: 0, arrivalTime: '13:00',
@@ -103,8 +103,8 @@ test('rail and flight travel times are totaled independently across dates, time 
   const rows = [overnight, actual, planned, dateLine, clockChange,
     createRecord({ ...clockChange, departureTime: '02:30' }),
     createRecord({ ...clockChange, departureDate: '2024-11-03' }),
-    createRecord({ ...overnight, arrivalDate: '', arrivalTime: '01:10' }),
-    createRecord({ ...overnight, arrivalDate: '2024-02-29' }),
+    createRecord({ ...overnight, arrivalDayOffset: '', arrivalTime: '01:10' }),
+    createRecord({ ...overnight, arrivalDayOffset: 0 }),
     createRecord({ ...overnight, template: 'rail-refund-receipt' }),
     createRecord({ ...planned, deleted: true })];
   const all = journeyStatistics(rows, range);

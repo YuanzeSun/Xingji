@@ -4,7 +4,7 @@ import {JSDOM} from 'jsdom';
 import {indexedDB} from 'fake-indexeddb';
 import {prepareCloud} from './helpers/cloud.js';
 import {calendarDate} from '../src/journey-date.js';
-import {flightCalendarDate} from '../src/flight-days.js';
+import {journeyCalendarDate} from '../src/journey-days.js';
 
 test('archive entries preselect each transport and share a switchable editor',async()=>{
   const dom=new JSDOM('<div id="app"></div><div id="modal-root"></div><div id="toast-root"></div>',{url:'http://localhost/#archive'}),{window}=dom;
@@ -30,11 +30,15 @@ test('archive entries preselect each transport and share a switchable editor',as
     assert.equal(form().elements.type.value,'rail');
     assert.equal(form().elements.departureDateYear.value,'');
     assert.equal(form().elements.departureTime.required,true);
+    assert.equal(form().elements.departureDateMonth.inputMode, 'numeric');
+    assert.equal(form().elements.departureDateDay.tagName, 'INPUT');
+    assert.equal(form().elements.arrivalDayOffset.value, '');
+    assert.ok(form().elements.arrivalDayOffset.closest('.journey-time-pair').contains(form().elements.arrivalTime));
     assert.ok(form().querySelector('[data-rail-photo]'));
     assert.equal(form().elements.offsetX, undefined);
     assert.equal(form().elements.offsetY, undefined);
     const blankRail=controls();
-    fillAll({origin:'北京南',destination:'南京南',service:'G21',departureDate:'2026-11-16',departureTime:'08:00',arrivalDate:'2026-11-16',arrivalTime:'12:00',passenger:'旧姓名',identity:'OLD123',carriage:'03',seat:'08A',seatClass:'二等座',railTrainsets:'CR400BF-B-5099',railBureau:'北京局',railModel:'CR400BF-B',railMileage:'1020',orderNumber:'OLDORDER',gate:'A10',price:'400'});
+    fillAll({origin:'北京南',destination:'南京南',service:'G21',departureDate:'2026-11-16',departureTime:'08:00',arrivalDayOffset:'0',arrivalTime:'12:00',passenger:'旧姓名',identity:'OLD123',carriage:'03',seat:'08A',seatClass:'二等座',railTrainsets:'CR400BF-B-5099',railBureau:'北京局',railModel:'CR400BF-B',railMileage:'1020',orderNumber:'OLDORDER',gate:'A10',price:'400'});
     document.querySelector('[data-mark-add]').click();fill('markText-0','孩');fill('markX-0','4');fill('markY-0','-3');
     fill('type','flight','change');
     assert.equal(form().querySelector('[data-rail-photo]'),null);
@@ -51,8 +55,19 @@ test('archive entries preselect each transport and share a switchable editor',as
     fillAll({origin:'清河',destination:'天津',service:'G103',departureDate:'2026-11-15',departureTime:'08:00',carriage:'05',seat:'08F',seatClass:'二等座',railTrainsets:'cr400af-0001'});
     form().querySelector('[data-rail-standing]').click();
     assert.equal(form().elements.seat,undefined);
+    assert.equal(form().querySelector('[data-departure-reference]').textContent, '相对乘车日期（2026-11-15）');
+    fill('arrivalTime', '00:05');
+    form().dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+    assert.equal(form().querySelector('#editor-error').textContent, '完整填写或清空全部');
+    fill('arrivalDayOffset', '0', 'change');
+    form().dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+    assert.match(form().querySelector('#editor-error').textContent, /到达时间不能早于出发时间/);
+    fill('arrivalDayOffset', '1', 'change');
     await submit();
     const rail=server.records()[0];assert.equal(rail.type,'rail');assert.equal(rail.railTrainsets,'CR400AF-0001');
+    assert.equal(rail.arrivalDayOffset, 1);
+    assert.equal(journeyCalendarDate(rail, 'arrivalDayOffset'), '2026-11-16');
+    assert.equal(Object.hasOwn(rail, 'arrivalDate'), false);
     assert.equal(rail.seatClass,'二等座');assert.equal(rail.railStanding,true);assert.equal(rail.seat,'');
     for(const key of ['actualDepartureTime','actualArrivalTime','flightDistance','aircraft','aircraftRegistration','pnr','departureTerminal','boardingTime','orderNumber','gate','price','boardingCode'])assert.equal(rail[key],'',key);
     assert.deepEqual(rail.ticketMarks,[]);assert.equal(Object.hasOwn(rail, 'airline'), false);
@@ -71,7 +86,7 @@ test('archive entries preselect each transport and share a switchable editor',as
     fill('flightStopAirport','法兰克福机场');
     fillAll({origin:'PEK',destination:'LHR',service:'CA937',departureDateYear:'2026',departureDateMonth:'x０６a',departureDateDay:'30',seat:'20C',seatClass:'Y'});
     assert.equal(form().elements.departureDateMonth.value,'06');
-    const departureHints = () => [...form().querySelectorAll('[data-flight-departure-reference]')].map(hint => hint.textContent);
+    const departureHints = () => [...form().querySelectorAll('[data-departure-reference]')].map(hint => hint.textContent);
     for (const [day, time] of [
       ['arrivalDayOffset', 'arrivalTime'],
       ['actualDepartureDayOffset', 'actualDepartureTime'],
@@ -80,7 +95,7 @@ test('archive entries preselect each transport and share a switchable editor',as
     ]) {
       const control = form().elements[day];
       assert.equal(control.value, '');
-      assert.ok(control.closest('.flight-time-pair').contains(form().elements[time]));
+      assert.ok(control.closest('.journey-time-pair').contains(form().elements[time]));
       assert.equal(control.getAttribute('aria-describedby'), day + '-hint');
       assert.deepEqual([...control.options].map(option => [option.value, option.textContent]), [
         ['', '未选择'], ['-1', '-1 天'], ['0', '+0 天'], ['1', '+1 天'],
@@ -109,11 +124,11 @@ test('archive entries preselect each transport and share a switchable editor',as
     assert.equal(calendarDate(flight.departureDate),'2026-06-30');
     assert.equal(flight.departureTime,'');
     assert.equal(flight.arrivalDayOffset,1);
-    assert.equal(flightCalendarDate(flight,'arrivalDayOffset'),'2026-07-01');
+    assert.equal(journeyCalendarDate(flight,'arrivalDayOffset'),'2026-07-01');
     assert.equal(Object.hasOwn(flight,'arrivalDate'),false);
     assert.equal(flight.arrivalTime,'13:00');
     assert.equal(flight.boardingDayOffset, -1);
-    assert.equal(flightCalendarDate(flight, 'boardingDayOffset'), '2026-06-29');
+    assert.equal(journeyCalendarDate(flight, 'boardingDayOffset'), '2026-06-29');
     for (const key of ['actualDepartureDayOffset','actualDepartureTime','actualArrivalDayOffset','actualArrivalTime']) assert.equal(flight[key],'');
     assert.equal(flight.flightStop.airport,'FRA');
     assert.equal(flight.fieldSources.flightStop,'manual');

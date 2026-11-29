@@ -8,23 +8,21 @@ import { hasOriginalBoardingCode } from './boarding-metadata.js';
 export const barcodeDateDay=(record,key)=>key==='departureDate'&&record.type==='flight'&&hasOriginalBoardingCode(record) &&
   record.fieldSources?.departureDate === 'barcode' ? journeyDate(record.departureDate)?.dayOfYear : null;
 const dateFromBarcodeYear = (value, dayOfYear) => journeyDate({ year: value ? Number(value) : null, dayOfYear });
-export const flightDepartureHint = date => `相对计划起飞时间所在日期${date.length === 10 ? `（${date}）` : ''}`;
+export const departureReferenceHint = (date, type) =>
+  `相对${type === 'rail' ? '乘车日期' : '计划起飞时间所在日期'}${date.length === 10 ? `（${date}）` : ''}`;
 
 function writeDateValue(control, date) {
   control.value = date;
   if (control.name !== 'departureDate' || !control.form) return;
-  const hint = flightDepartureHint(date);
-  for (const reference of control.form.querySelectorAll('[data-flight-departure-reference]')) {
+  const hint = departureReferenceHint(date, control.form.elements.type?.value);
+  for (const reference of control.form.querySelectorAll('[data-departure-reference]')) {
     if (reference.textContent !== hint) reference.textContent = hint;
   }
 }
-const options=(count,current,unit)=>'<option value="">'+unit+'</option>'+Array.from({length:count},(_,i)=>`<option value="${String(i+1).padStart(2,'0')}" ${Number(current)===i+1?'selected':''}>${i+1}${unit}</option>`).join('');
-const daysInMonth = (year, month) => month ? new Date(Date.UTC(Number(year) || 2000, Number(month), 0)).getUTCDate() : 31;
 const monthDayControls = wrapper => wrapper.querySelectorAll('[name$="Month"], [name$="Day"]');
-function writeMonthDay(year, month, day, value) {
+function writeMonthDay(month, day, value) {
   month.value = value.slice(0, 2);
-  if (day.tagName === 'SELECT') day.innerHTML = options(daysInMonth(year, month.value), value.slice(3), '日');
-  else day.value = value.slice(3);
+  day.value = value.slice(3);
 }
 const railQRYear = (record, key) => key === 'departureDate' && railBarcodeFieldLocked(record, key) ? journeyDate(record[key])?.year : null;
 const yearMinimum = qrYear => qrYear ? 1800 + (qrYear - 1800) % RAIL_QR_YEAR_PERIOD : 1800;
@@ -32,11 +30,9 @@ export function ticketDateField(key,record,{label,required=false}={}) {
   const date = journeyDate(record[key]), calendar = calendarDate(date), md = calendar.slice(5);
   const locked = !!barcodeDateDay(record, key) || railBarcodeFieldLocked(record, key) || railImportFieldLocked(record, key);
   const qrYear = railQRYear(record, key);
-  const control = (part, unit, description, value, count) => {
+  const control = (part, unit, description, value) => {
     const attrs = `name="${key + part}" aria-label="${e(label)}${description}"${locked ? ' disabled' : ''}`;
-    return record.type === 'flight'
-      ? `<input ${attrs} type="text" inputmode="numeric" pattern="[0-9]{1,2}" maxlength="2" placeholder="${unit}" value="${e(value)}"/>`
-      : `<select ${attrs}>${options(count, value, unit)}</select>`;
+    return `<input ${attrs} type="text" inputmode="numeric" pattern="[0-9]{1,2}" maxlength="2" placeholder="${unit}" value="${e(value)}"/>`;
   };
   return `<fieldset class="field journey-date-field" data-journey-date="${key}">
     <legend>${e(label)}${ticketRequiredMark(record, key, required)}</legend>
@@ -44,8 +40,8 @@ export function ticketDateField(key,record,{label,required=false}={}) {
     <div class="ticket-date-parts">
       <label><span>年份${fieldSourceBadge(key+'Year',record)}</span><input name="${key}Year" type="number" inputmode="numeric" min="${yearMinimum(qrYear)}" max="2200" step="${qrYear ? RAIL_QR_YEAR_PERIOD : 1}" placeholder="年份" value="${date?.year??''}" aria-label="${e(label)}年份"/></label>
       <div class="month-day-part"><span>月日${fieldSourceBadge(key,record)}</span><div class="month-day-controls">
-        ${control('Month', '月', '月份', md.slice(0, 2), 12)}
-        ${control('Day', '日', '日', md.slice(3), daysInMonth(date?.year, md.slice(0, 2)))}
+        ${control('Month', '月', '月份', md.slice(0, 2))}
+        ${control('Day', '日', '日', md.slice(3))}
       </div></div>
     </div>
   </fieldset>`;
@@ -80,7 +76,7 @@ export function writeTicketDate(root,key,value) {
   year.value=date?.year??'';
   year.setCustomValidity('');
   const [month, day] = monthDayControls(wrapper);
-  writeMonthDay(year.value, month, day, calendar.slice(5));
+  writeMonthDay(month, day, calendar.slice(5));
   writeDateValue(wrapper.querySelector(`[name="${key}"]`), calendar);
 }
 export function refreshTicketDateLocks(root,record) {
@@ -117,17 +113,12 @@ export function bindTicketDates(form,getRecord) {
       try{readTicketDate(form,key,record,{strict:true});year.setCustomValidity('');}
       catch(error){year.setCustomValidity(error.message);}
     }else if(ordinal){
-      try{writeMonthDay(year.value, month, day, monthDay(dateFromBarcodeYear(year.value,ordinal)));year.setCustomValidity('');}
+      try{writeMonthDay(month, day, monthDay(dateFromBarcodeYear(year.value,ordinal)));year.setCustomValidity('');}
       catch(error){month.value='';day.value='';year.setCustomValidity(error.message);}
-    }else{
+    }else if(event.target === month || event.target === day){
       const target = event.target;
-      if ((target === month || target === day) && target.tagName === 'INPUT') {
-        const digits = target.value.normalize('NFKC').replace(/[^0-9]/g, '').slice(0, 2);
-        if (target.value !== digits) target.value = digits;
-      }
-      if ((target === month || target === year) && day.tagName === 'SELECT') {
-        day.innerHTML = options(daysInMonth(year.value, month.value), day.value, '日');
-      }
+      const digits = target.value.normalize('NFKC').replace(/[^0-9]/g, '').slice(0, 2);
+      if (target.value !== digits) target.value = digits;
     }
     writeDateValue(form.elements[key], calendarDate(readTicketDate(form, key, record)));
   },true);
