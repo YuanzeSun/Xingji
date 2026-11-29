@@ -40,9 +40,19 @@ test('a fresh visitor can browse examples without GitHub, then return to the con
     assert.equal(document.querySelector('[name="owner"]').value, 'draft-owner');
     click('[data-action="enter-demo"]');
     await wait(() => renderedTickets() === sampleCount);
-    click('.ticket-stack [data-action="view"][data-id="demo-12"]');await wait(()=>document.querySelector('.detail-grid'));
-    assert.equal(document.querySelector('.heading-service').textContent,'NH108');
-    assert.equal(document.querySelector('#modal-root [data-action="edit"],#modal-root [data-action="delete"]'),null);click('[data-action="close-modal"]');
+    for (const [id, service] of [['demo-12', 'NH108'], ['demo-6', 'CA181']]) {
+      click(`.ticket-stack [data-action="view"][data-id="${id}"]`);
+      await wait(() => document.querySelector('.detail-grid'));
+      assert.equal(document.querySelector('.heading-service').textContent, service);
+      const times = document.querySelector('[data-ticket-detail="actual-times"]');
+      assert.equal(times.querySelectorAll('[data-flight-time-comparison] .flight-timing-axis').length, 2);
+      const connection = times.querySelector('[data-flight-connection-timing]');
+      assert.deepEqual([...connection.querySelectorAll('li > strong')].map(leg => leg.textContent), ['CA181', 'NH108']);
+      assert.equal(connection.querySelectorAll('.flight-timing-range').length, 2);
+      assert.equal(connection.querySelector('dd').textContent, '3 小时 12 分');
+      assert.equal(document.querySelector('#modal-root [data-action="edit"],#modal-root [data-action="delete"]'), null);
+      click('[data-action="close-modal"]');
+    }
     for(const page of ['data','import']){location.hash=page;await wait(()=>location.hash==='#archive');assert.equal(document.querySelector('#github-form,#profile-form,#import-text'),null);}
     assert.deepEqual(await db.get('records',[]),[]);assert.equal(await db.get('github'),undefined);
     click('[data-action="exit-demo"]');await wait(()=>document.querySelector('.cloud-setup #github-form'));

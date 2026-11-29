@@ -1024,7 +1024,7 @@ function viewRecord(id) {
     <div class="detail-body">
       ${reference ? `<div class="code-consistency" data-rail-reference>${reference}</div>` : ''}
       ${barcodePayloadMarkup(railCode)}
-      ${ticketDetailsMarkup(record, labels, hasRailCode)}
+      ${ticketDetailsMarkup(record, labels, hasRailCode, records)}
       ${services}
       ${sources}
     </div>

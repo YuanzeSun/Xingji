@@ -1,7 +1,9 @@
 import {calendarDate} from '../src/journey-date.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { JSDOM } from 'jsdom';
 import {ACTUAL_FLIGHT_FIELDS,flightTimeWarnings,validateFlightTimes} from '../src/flight-times.js';
+import { flightConnectionTimeline } from '../src/flight-time-comparison.js';
 import {flightCandidates,flightCompletion} from '../src/flight-lookup-model.js';
 import {createRecord,archive,readArchive} from '../src/model.js';
 import {mapFlightResult} from '../src/importers.js';
@@ -84,4 +86,27 @@ test('boarding-pass rendering and generated barcode remain based on planned time
   assert.equal(ticketSVG(planned),ticketSVG(actual));assert.match(ticketSVG(actual),/23:30/);assert.doesNotMatch(ticketSVG(actual),/00:20|04:10/);
   const code=record=>createBoardingCode({...boardingCodeDefaults({...record,passenger:'ZHANG/SAN',pnr:'ABC123'}),sequence:'25',status:'1'});
   assert.deepEqual(code(planned),code(actual));
+});
+
+test('the connection timeline adds actual layovers across midnight and a clock change without using planned times', () => {
+  const ticketNumber = '9990000000010';
+  const leg = (service, origin, destination, date, departure, arrivalDate, arrival) => createRecord({
+    ...base, service, origin, destination, ticketNumber,
+    departureDate: date, departureTime: departure,
+    actualDepartureDate: date, actualDepartureTime: departure, actualArrivalDate: arrivalDate, actualArrivalTime: arrival
+  });
+  const first = leg('CA981', 'PEK', 'JFK', '2026-03-07', '17:00', '2026-03-07', '23:30');
+  const second = leg('BA178', 'JFK', 'LHR', '2026-03-08', '04:30', '2026-03-08', '15:40');
+  const last = leg('BA304', 'LHR', 'CDG', '2026-03-08', '18:05', '2026-03-08', '20:20');
+  const plot = JSDOM.fragment(flightConnectionTimeline(last, [last, first, second]));
+  assert.equal(plot.querySelector('dd').textContent, '6 小时 25 分');
+  const ranges = [...plot.querySelectorAll('.flight-timing-range')];
+  assert.equal(ranges.length, 3);
+  assert.equal(ranges[0].style.getPropertyValue('--from'), '0.000%');
+  assert.equal(ranges.at(-1).style.getPropertyValue('--to'), '100.000%');
+  const incomplete = JSDOM.fragment(flightConnectionTimeline(last, [last, first, { ...second, actualDepartureDate: '2026' }]));
+  assert.equal(incomplete.querySelector('.flight-timing-axis'), null);
+  assert.equal(incomplete.querySelectorAll('time').length, 5);
+  assert.equal(incomplete.querySelector('dd').textContent, '—');
+  assert.equal(flightConnectionTimeline(first, [first, { ...second, ticketNumber: '9990000000011' }]), '');
 });

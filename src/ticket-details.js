@@ -17,7 +17,7 @@ import { fareLabel } from './ticket-fare.js';
 import { ticketFieldLabel } from './ticket-form.js';
 import { fieldSourceBadge, isRailLookupSource } from './field-sources.js';
 import { flightStopText } from './flight-stop.js';
-import { flightTimeComparison } from './flight-time-comparison.js';
+import { flightConnectionTimeline, flightTimeComparison } from './flight-time-comparison.js';
 import { airlineNameForLabel } from './airline-codes.js';
 import { flightCarrier } from './flight-carrier.js';
 
@@ -75,7 +75,7 @@ function detailLabel(record, key, labels) {
   return ticketFieldLabel(key, record.type, labels[key]);
 }
 
-export function ticketDetailsMarkup(record, labels, hasRenderedCode) {
+export function ticketDetailsMarkup(record, labels, hasRenderedCode, records = []) {
   const flight = record.type === 'flight';
   const comparison = flight && flightTimeComparison(record);
   const boarding = flight && (readBoardingCode(record.boardingCode, record.boardingLegIndex) || {});
@@ -103,7 +103,8 @@ export function ticketDetailsMarkup(record, labels, hasRenderedCode) {
     ]],
     ...(flight ? [['actual-times', comparison ? '计划与实际起降' : '实际起降',
       comparison ? [] : ACTUAL_FLIGHT_FIELDS.map(key =>
-        [key, record[key] && (key.endsWith('Date') ? formatDate(record[key]) : record[key])]), comparison]] : []),
+        [key, record[key] && (key.endsWith('Date') ? formatDate(record[key]) : record[key])]),
+      comparison + flightConnectionTimeline(record, records)]] : []),
     ['passenger', flight ? '旅客与登机' : '旅客与乘车', [
       ['passenger', passenger],
       ['identity', maskIdentity(record.identity)],
@@ -113,18 +114,18 @@ export function ticketDetailsMarkup(record, labels, hasRenderedCode) {
     ]],
     ...(flight ? flightSections(record, boarding) : railSections(record, hasRenderedCode))
   ];
-  return `<div class="ticket-detail-groups">${sections.map(([name, title, rows, comparison]) => {
+  return `<div class="ticket-detail-groups">${sections.map(([name, title, rows, timeline]) => {
     const fields = rows.filter(([, value]) => value);
-    if (!fields.length && !comparison) return '';
+    if (!fields.length && !timeline) return '';
     const heading = `ticket-detail-${name}`;
     return `<section class="ticket-detail-group" data-ticket-detail="${name}" aria-labelledby="${heading}">
-      <h3 id="${heading}">${title}</h3>${comparison || ''}
+      <h3 id="${heading}">${title}</h3>
       ${fields.length ? `<dl class="detail-grid">${fields.map(([key, value]) => {
         const timeZone = flight && flightTimeZoneLabel(key);
         const payload = key === 'boardingCode' ? barcodePayloadMarkup(record.boardingCode) : '';
         return `<div data-detail-field="${e(key)}"${payload ? ' class="full-field"' : ''}><dt>${e(detailLabel(record, key, labels))}${detailSourceBadge(key, record)}</dt>` +
           `<dd>${e(value)}${timeZone ? ` <small class="flight-local-time">${e(timeZone)}</small>` : ''}${payload}</dd></div>`;
-      }).join('')}</dl>` : ''}
+      }).join('')}</dl>` : ''}${timeline || ''}
     </section>`;
   }).join('')}</div>`;
 }

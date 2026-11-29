@@ -1,6 +1,7 @@
 import { escape as e } from './html.js';
-import { calendarDate } from './journey-date.js';
-import { flightTiming, localInstant } from './journey-duration.js';
+import { calendarDate, fullDate } from './journey-date.js';
+import { flightsInDepartureOrder, flightTiming, localInstant } from './journey-duration.js';
+import { sameTicketFlights } from './flight-ticket-shared.js';
 
 const dayMilliseconds = 86_400_000;
 
@@ -55,4 +56,40 @@ export function flightTimeComparison(record) {
       <div><dt>在途较计划</dt><dd>${difference(actualMinutes - plannedMinutes, '少用', '多用', '与计划相同')}</dd></div>
     </dl>
   </div>`;
+}
+
+function connectionEndpoint(airport, time, date, label) {
+  return `<div class="flight-connection-endpoint"><span>${e(airport)}</span>${time && fullDate(date)
+    ? clock(time, date, label) : '—'}</div>`;
+}
+
+export function flightConnectionTimeline(record, records) {
+  const related = sameTicketFlights(record, records);
+  if (related.length < 2) return '';
+  const legs = flightsInDepartureOrder(related).map(leg => {
+    const { actualDeparture, actualArrival } = flightTiming(leg);
+    return { leg, actualDeparture, actualArrival };
+  });
+  const transfers = legs.slice(1).map(({ actualDeparture }, index) => actualDeparture - legs[index].actualArrival);
+  const hasTransferTimes = transfers.every(gap => Number.isFinite(gap) && gap >= 0);
+  const minutes = hasTransferTimes ? Math.round(transfers.reduce((sum, gap) => sum + gap, 0) / 60_000) : 0;
+  const hours = Math.floor(minutes / 60);
+  const transferLabel = hours ? `${hours} 小时 ${minutes % 60} 分` : `${minutes} 分`;
+
+  const start = legs[0].actualDeparture;
+  const span = legs.at(-1).actualArrival - start;
+  const hasAxis = hasTransferTimes && legs.every(({ actualDeparture, actualArrival }) => actualArrival > actualDeparture);
+  const position = instant => ((instant - start) / span * 100).toFixed(3) + '%';
+  return `<section class="flight-connection-timing" data-flight-connection-timing aria-labelledby="flight-connection-title">
+    <h4 id="flight-connection-title">联程时间轴</h4>
+    ${hasAxis ? `<div class="flight-timing-axis" aria-hidden="true">${legs.map(({ actualDeparture, actualArrival }) =>
+      `<span class="flight-timing-range" style="--from:${position(actualDeparture)};--to:${position(actualArrival)}"></span>`).join('')}</div>` : ''}
+    <ol class="flight-connection-legs" role="list">${legs.map(({ leg }) => `<li>
+      <strong>${e(leg.service)}</strong>
+      ${connectionEndpoint(leg.originCode || leg.origin, leg.actualDepartureTime, leg.actualDepartureDate, '实际起飞')}
+      <span aria-hidden="true">→</span>
+      ${connectionEndpoint(leg.destinationCode || leg.destination, leg.actualArrivalTime, leg.actualArrivalDate, '实际落地')}
+    </li>`).join('')}</ol>
+    <dl class="flight-connection-summary"><div><dt>中转时长</dt><dd>${hasTransferTimes ? transferLabel : '—'}</dd></div></dl>
+  </section>`;
 }
