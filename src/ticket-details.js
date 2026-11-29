@@ -16,7 +16,6 @@ import { isRefundReceipt } from './record-kind.js';
 import { fareLabel } from './ticket-fare.js';
 import { ticketFieldLabel } from './ticket-form.js';
 import { fieldSourceBadge, isRailLookupSource } from './field-sources.js';
-import { flightStopText } from './flight-stop.js';
 import { boardingOnTimeline, flightConnectionTimeline, flightTimeComparison } from './flight-time-comparison.js';
 import { airlineNameForLabel } from './airline-codes.js';
 import { flightCarrier } from './flight-carrier.js';
@@ -79,6 +78,7 @@ export function ticketDetailsMarkup(record, labels, hasRenderedCode, records = [
   const flight = record.type === 'flight';
   const boardingPoint = flight && boardingOnTimeline(record);
   const comparison = flight && flightTimeComparison(record, boardingPoint);
+  const stop = flight && record.flightStop?.airport;
   const boarding = flight && (readBoardingCode(record.boardingCode, record.boardingLegIndex) || {});
   const passenger = flight ? flightPassengerName(record, boarding) : record.passenger;
   const seat = [
@@ -105,7 +105,7 @@ export function ticketDetailsMarkup(record, labels, hasRenderedCode, records = [
         ['boardingTime', !(comparison && boardingPoint) && record.boardingTime]
       ] : []),
       ...values(record, flight ? 'flightDistance' : 'railMileage'),
-      ['flightStop', flight && flightStopText(record.flightStop)]
+      ['flightStop', stop && flightAirport({ type: 'flight', originCode: stop }, 'origin')]
     ]],
     ...(flight ? [['actual-times', comparison ? '计划与实际起降' : '实际起降',
       comparison ? [] : ACTUAL_FLIGHT_FIELDS.map(key =>

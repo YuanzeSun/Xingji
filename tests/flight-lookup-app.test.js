@@ -93,7 +93,7 @@ test('the editor fills a flight through the provider, preserves private input an
     assert.equal(timeline.querySelector('.actual .flight-timing-boarding').textContent, '登机 23:05');
     assert.match(timeline.textContent, /起飞较计划晚 30 分钟[\s\S]*落地较计划晚 25 分钟[\s\S]*在途较计划少用 5 分钟/);
     assert.doesNotMatch(document.querySelector('.detail-preview').textContent,/00:15|04:15/);
-    assert.match(document.querySelector('[data-detail-field=flightStop]').textContent, /经停机场.*KIX/);
+    assert.equal(document.querySelector('[data-detail-field=flightStop] dd').textContent, '关西国际机场（KIX）');
     document.querySelector('[data-action="edit"]').click(); await wait(() => document.querySelector('#editor-form'));
     const airport = document.querySelector('[name=flightStopAirport]');
     assert.equal(airport.value, '关西国际机场');
