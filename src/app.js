@@ -57,7 +57,7 @@ import { openRailCamera } from './rail-camera.js';
 import { parseScanText, railPhotoChanges } from './scan-engine.js';
 import { normalizePlaces, resolvePlace } from './places.js';
 import { flightEntryDraft, flightEntryRecord } from './flight-entry.js';
-import { flightCarrierCode } from './flight-carrier.js';
+import { flightCarrierCode } from './flight-number.js';
 import { airlineNameForCode } from './airline-codes.js';
 import { bindAirportPicker } from './airport-picker.js';
 import { bindStationPicker } from './station-picker.js';

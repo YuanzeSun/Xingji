@@ -5,7 +5,7 @@ import { isAnonymousRedTemplate } from './rail-template.js';
 import { railQRNeedsField } from './rail-ticket-qr.js';
 import { isRailPointsRecord } from './field-sources.js';
 import { RAIL_POINTS_FARE } from './ticket-fare.js';
-import { flightCarrierCode } from './flight-carrier.js';
+import { flightCarrierCode } from './flight-number.js';
 
 export const barcodeRequiredMark = '<b class="required-mark barcode-required-mark" aria-label="生成条码必填">*</b>';
 

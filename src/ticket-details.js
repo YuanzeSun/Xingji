@@ -18,7 +18,7 @@ import { ticketFieldLabel } from './ticket-form.js';
 import { fieldSourceBadge, isRailLookupSource } from './field-sources.js';
 import { boardingOnTimeline, flightConnectionTimeline, flightTimeComparison } from './flight-time-comparison.js';
 import { airlineNameForLabel } from './airline-codes.js';
-import { flightCarrier } from './flight-carrier.js';
+import { flightCarrier } from './flight-number.js';
 
 const values = (record, ...keys) => keys.map(key => [key, record[key]]);
 

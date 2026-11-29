@@ -8,7 +8,7 @@ import {flightEntryDraft,flightEntryRecord} from './flight-entry.js';
 import {normalizePlaces} from './places.js';
 import {railService} from './rail-journey.js';
 import {markManualFields} from './lookup-values.js';
-import {ticketServiceNumber} from './record-kind.js';
+import {flightNumberKey} from './flight-number.js';
 import {copyFieldSource,fieldSourceBadge,fieldSourceKind,markFieldSources,railBarcodeFieldLocked,railCodeEntryLocked,refreshFieldSources} from './field-sources.js';
 import {ticketFieldLocked,refreshTicketFieldLocks} from './barcode-fields.js';
 import { codeCameraMarkup, bindCodeCamera } from './code-camera.js';
@@ -99,8 +99,9 @@ export function bindTicketCodeEditor(form, draft, changed, {
     }
     if(!form.querySelector('[data-bcbp-fields]'))return;
     const settings=readBoardingGenerator(form);
-    const operatingChanged = (draft.operatingFlightInput || '') !== (settings.operatingFlight || '');
-    draft.operatingFlightInput = settings.operatingFlight || '';
+    const operatingFlight = settings.operatingFlight || '';
+    const operatingChanged = (draft.operatingFlightInput || '') !== operatingFlight;
+    draft.operatingFlightInput = operatingFlight;
     let result;
     try { result=automaticBoardingCode(flightEntryRecord(currentRecord()),settings,{profile}); }
     catch { result=null; }
@@ -198,14 +199,13 @@ export function bindTicketCodeEditor(form, draft, changed, {
     if (bookedService) markFieldSources(draft, ['marketingFlightNumber'], fieldSourceKind(beforeScan, 'service') || 'manual');
     else copyFieldSource(draft, beforeScan, 'marketingFlightNumber');
     delete draft.operatingFlightInput;
-    if (form.elements.service) form.elements.service.value = draft.service;
     markManualFields(draft, [field]);
     markFieldSources(draft, [field], 'barcode');
     const filled = Object.keys(values);
     Object.assign(draft, values);
-    const fromCode = [...filled, ...(review?.confirmed || [])];
+    const fromCode = new Set([...filled, ...(review?.confirmed || [])]);
+    if (read && flightNumberKey(draft.service) === flightNumberKey(read.service)) fromCode.add('service');
     markFieldSources(draft, fromCode, 'barcode');
-    if (ticketServiceNumber(draft.service) === ticketServiceNumber(read.service)) markFieldSources(draft, ['service'], 'barcode');
     draft.lockedFields = draft.lockedFields.filter(key => !Object.hasOwn(values, key));
     if (values.identity) {
       draft.lockedFields.push('identity');
@@ -215,7 +215,7 @@ export function bindTicketCodeEditor(form, draft, changed, {
     for (const key of fromCode) delete draft.lookupValues[key];
     if (memberNumber) applyMemberNumber();
     normalizePlaces(draft);
-    for (const key of filled) {
+    for (const key of new Set(['service', ...filled])) {
       if (key === 'departureDate') writeTicketDate(form, key, draft[key]);
       else if (form.elements[key]) form.elements[key].value = draft[key];
     }

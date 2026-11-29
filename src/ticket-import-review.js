@@ -1,7 +1,8 @@
 import { FIELDS, clone, now, validateRecord } from './model.js';
 import { calendarDate, fullDate, JOURNEY_DATE_FIELDS, journeyDate } from './journey-date.js';
 import { placeIdentity } from './places.js';
-import { ticketKind, ticketServiceNumber as serviceNumber } from './record-kind.js';
+import { ticketKind, ticketServiceNumber } from './record-kind.js';
+import { flightNumberKey } from './flight-number.js';
 import { BOARDING_FIELDS, refreshGeneratedCode } from './boarding-code-state.js';
 import { takeBoardingCode, takeField } from './record-merge-metadata.js';
 import { hasFieldValue } from './field-sources.js';
@@ -34,9 +35,12 @@ function importMatch(existing, incoming) {
   const dateConflict = differentKnown(aDate?.year, bDate?.year) || differentKnown(aDate?.dayOfYear, bDate?.dayOfYear);
   const endpoints = ['origin', 'destination'].map(side => [placeIdentity(existing, side), placeIdentity(incoming, side)]);
   const sameRoute = endpoints.every(([a, b]) => sameKnown(a, b));
-  const equivalentService = sameKnown(serviceNumber(existing.service), serviceNumber(incoming.service));
-  const sameFlightNumber = !rail && [existing.service, existing.marketingFlightNumber].some(service =>
-    [incoming.service, incoming.marketingFlightNumber].some(other => sameKnown(serviceNumber(service), serviceNumber(other))));
+  const serviceKey = rail ? ticketServiceNumber : flightNumberKey;
+  const existingService = serviceKey(existing.service), incomingService = serviceKey(incoming.service);
+  const equivalentService = sameKnown(existingService, incomingService);
+  const existingNumbers = [existingService, flightNumberKey(existing.marketingFlightNumber)];
+  const incomingNumbers = [incomingService, flightNumberKey(incoming.marketingFlightNumber)];
+  const sameFlightNumber = !rail && existingNumbers.some(number => number && incomingNumbers.includes(number));
   const matchingCode = sameKnown(originalCode(existing), originalCode(incoming)) && (rail || sameDay);
   const numberMatch = rail ? railNumberMatch(existing, incoming) :
     sameDay && sameRoute && sameKnown(airTicketNumber(existing), airTicketNumber(incoming)) ? '客票号及航段相同' : '';
@@ -60,7 +64,7 @@ function importMatch(existing, incoming) {
   for (const [index, side] of ['origin', 'destination'].entries()) {
     if (differentKnown(...endpoints[index])) conflicts.push(side);
   }
-  if (differentKnown(serviceNumber(existing.service), serviceNumber(incoming.service))) conflicts.push('service');
+  if (differentKnown(existingService, incomingService)) conflicts.push('service');
   if (rail && differentKnown(electronicNumber(existing), electronicNumber(incoming))) conflicts.push('railInvoice');
   if (!strong && differentKnown(existing.departureTime, incoming.departureTime)) conflicts.push('departureTime');
   if (!strong && differentKnown(normalized(existing.seatClass), normalized(incoming.seatClass))) conflicts.push('seatClass');

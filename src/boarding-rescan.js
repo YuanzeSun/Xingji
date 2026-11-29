@@ -1,11 +1,11 @@
 import { readBoardingCode } from './bcbp.js';
 import { BOARDING_METADATA_LABELS, boardingMetadataValues, hasOriginalBoardingCode } from './boarding-metadata.js';
 import { daysInYear, journeyDate, dateLabel } from './journey-date.js';
-import { resolvePlace } from './places.js';
 import { identityPattern, maskIdentity } from './identity.js';
 import { resolveTicketIdentity } from './personal-profile.js';
 import { ticketFieldLocked } from './barcode-fields.js';
-import { flightCarrierCode } from './flight-carrier.js';
+import { flightCarrierCode, flightNumberKey } from './flight-number.js';
+import { flightAirportCode } from './flight-query.js';
 
 const labels = {
   ...BOARDING_METADATA_LABELS, service: '航班号', departureDate: '出发日期',
@@ -15,16 +15,12 @@ const labels = {
 };
 const compact = value => String(value || '').normalize('NFKC').replace(/\s+/gu, '').toUpperCase();
 const nameKey = value => compact(value).replace(/[^\p{L}]/gu, '');
-const serviceKey = value => compact(value).replace(/^([A-Z]{2,3}|[A-Z]\d|\d[A-Z])0+(?=\d)/, '$1');
 const isAirport = key => key === 'origin' || key === 'destination';
-const airportCode = (record, key) => {
-  const place = resolvePlace(record, key);
-  return place.status === 'matched' ? place.code : compact(record[key + 'Code']) || (/^[A-Z]{3}$/.test(compact(record[key])) ? compact(record[key]) : '');
-};
 
 export function boardingScanReview(record, read, rescan, profile) {
+  const sameService = flightNumberKey(record.service) === flightNumberKey(read.service);
   const currentDate = journeyDate(record.departureDate);
-  const year = rescan || read.legCount === 1 || serviceKey(record.service) === serviceKey(read.service) ? currentDate?.year : null;
+  const year = rescan || read.legCount === 1 || sameService ? currentDate?.year : null;
   const date = { year: year && read.dayOfYear <= daysInYear(year) ? year : null, dayOfYear: read.dayOfYear };
   const document = resolveTicketIdentity(read.identityHint, profile, 'national-id');
   const incoming = {
@@ -34,9 +30,10 @@ export function boardingScanReview(record, read, rescan, profile) {
     ticketNumber: read.ticketNumber, gate: read.gate, boardingTime: read.boardingTime,
     identity: document?.identity, ...boardingMetadataValues(read)
   };
-  const previous = rescan && hasOriginalBoardingCode(record) ? readBoardingCode(record.boardingCode, record.boardingLegIndex) : null;
-  const airports = rescan ? { origin: airportCode(record, 'origin'), destination: airportCode(record, 'destination') } : {};
-  const bookedService = rescan && !hasOriginalBoardingCode(record) && !record.marketingFlightNumber &&
+  const original = hasOriginalBoardingCode(record);
+  const previous = rescan && original ? readBoardingCode(record.boardingCode, record.boardingLegIndex) : null;
+  const airports = rescan ? { origin: flightAirportCode(record, 'origin'), destination: flightAirportCode(record, 'destination') } : {};
+  const bookedService = rescan && !original && !record.marketingFlightNumber &&
     read.marketingCarrier && read.marketingCarrier !== read.carrier && read.marketingCarrier === flightCarrierCode(record.service) &&
     currentDate?.dayOfYear === read.dayOfYear && airports.origin === read.originCode && airports.destination === read.destinationCode
     ? record.service : '';
@@ -45,7 +42,7 @@ export function boardingScanReview(record, read, rescan, profile) {
   const same = (key, old, value) => {
     if (key === 'departureDate') return currentDate?.dayOfYear === value.dayOfYear;
     if (isAirport(key)) return airports[key] === value;
-    if (key === 'service') return serviceKey(old) === serviceKey(value);
+    if (key === 'service') return sameService;
     if (key === 'seat') return compact(old).replace(/^0+/, '') === compact(value).replace(/^0+/, '');
     if (key === 'identity') return identityPattern(old) === identityPattern(value);
     if (key === 'passenger') {

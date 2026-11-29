@@ -2,15 +2,15 @@ import {sameDate} from './journey-date.js';
 import { createRecord, validDate } from './model.js';
 import { AIRPORT_TIMEZONES } from './data/airport-timezones.js';
 import { normalizeAircraftRegistration, reconcileAircraft } from './aircraft.js';
-import { flightAirportCode, flightNumber, flightQuery } from './flight-query.js';
+import { flightAirportCode, flightQuery, isAirportCode } from './flight-query.js';
+import { flightNumberKey } from './flight-number.js';
 import { flightLookupService } from './record-kind.js';
-import { airportCode, normalizeFlightStop } from './flight-stop.js';
+import { normalizeFlightStop } from './flight-stop.js';
 import { ticketFieldLocked } from './barcode-fields.js';
 import { OPTIONAL_FLIGHT_TIMES } from './flight-times.js';
 import { BOARDING_CHANGE_FIELDS, isScannedBoardingDetail } from './boarding-metadata.js';
 
 const clean = value => typeof value === 'string' && !/^(?:-+|null|undefined|n\/?a)$/i.test(value.trim()) ? value.trim().slice(0, 1000) : '';
-const flightIdentity = value => flightNumber(value).replace(/^([A-Z0-9]{2})0+(?=\d)/, '$1');
 
 function airportTime(value, zone) {
   const text = clean(value), match = text.match(/^(\d{4}-\d{2}-\d{2})[ T]([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?(?:\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/);
@@ -23,9 +23,9 @@ function airportTime(value, zone) {
 }
 
 function scheduleRow(row, fnum) {
-  if (!row || flightIdentity(row.FlightNo) !== flightIdentity(fnum)) return;
+  if (!row || flightNumberKey(row.FlightNo) !== flightNumberKey(fnum)) return;
   const dep = clean(row.FlightDepcode).toUpperCase(), arr = clean(row.FlightArrcode).toUpperCase();
-  if (!airportCode(dep) || !airportCode(arr)) return;
+  if (!isAirportCode(dep) || !isAirportCode(arr)) return;
   const departure = airportTime(row.FlightDeptimePlanDate, AIRPORT_TIMEZONES[dep]);
   if (!departure) return;
   const arrival = airportTime(row.FlightArrtimePlanDate, AIRPORT_TIMEZONES[arr]);
@@ -53,7 +53,7 @@ function stopEvidenceFor(whole, legs) {
   const { dep, arr, count, airport } = whole;
   if (!whole.scheduled || dep === arr) return;
   if (count === 0 || count > 1) return { count };
-  if (airport && !airportCode(airport)) return;
+  if (airport && !isAirportCode(airport)) return;
   const stop = airport && airport !== dep && airport !== arr ? airport : stopFromLegs(whole, legs);
   if (count === 1 || stop) return { count: 1, airport: stop };
 }
@@ -130,8 +130,9 @@ function plannedBoardingTime(value, departureDate, zone) {
 export function rotationRegistration(result, query) {
   const item = flightPayload(result)?.item;
   const flight = item?.currentFlight;
-  if (!query.dep || !query.arr || flightIdentity(item?.fnum) !== flightIdentity(query.fnum) || item?.date !== query.date ||
-    flightIdentity(flight?.fnum) !== flightIdentity(query.fnum) || flight?.departureCode !== query.dep || flight?.arrivalCode !== query.arr) return '';
+  const key = flightNumberKey(query.fnum);
+  if (!query.dep || !query.arr || flightNumberKey(item?.fnum) !== key || item?.date !== query.date ||
+    flightNumberKey(flight?.fnum) !== key || flight?.departureCode !== query.dep || flight?.arrivalCode !== query.arr) return '';
   const registration = normalizeAircraftRegistration(item.aircraftNumber), current = normalizeAircraftRegistration(flight.aircraftNumber);
   return registration && current && registration !== current ? '' : current || registration;
 }
@@ -164,7 +165,7 @@ export function flightLookupNeeds(record) {
 }
 
 const sameFlight = (record, candidate) => record.type === 'flight' && candidate.type === 'flight' &&
-  flightIdentity(flightLookupService(record)) === flightIdentity(flightLookupService(candidate)) && sameDate(record.departureDate, candidate.departureDate);
+  flightNumberKey(flightLookupService(record)) === flightNumberKey(flightLookupService(candidate)) && sameDate(record.departureDate, candidate.departureDate);
 
 export function scannedBoardingChanges(record, candidate) {
   const fields = BOARDING_CHANGE_FIELDS.filter(key => isScannedBoardingDetail(record, key) && candidate[key]);

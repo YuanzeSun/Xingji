@@ -2,6 +2,7 @@ import {journeyDate} from './journey-date.js';
 import {boardingCodeDefaults,readBoardingCode,createBoardingCode} from './bcbp.js';
 import {hasChineseName} from './flight-passenger.js';
 import {markFieldSources} from './field-sources.js';
+import {flightNumberKey} from './flight-number.js';
 
 export const BOARDING_FIELDS=['boardingCode','boardingCodeSource','boardingLegIndex'];
 export const BOARDING_SHARED_FIELDS=['passenger','pnr','origin','destination','originCode','destinationCode','service','departureDate','seat','seatClass','identity','ticketNumber','gate','boardingTime'];
@@ -39,7 +40,7 @@ export function boardingCodeDifferences(record) {
   const current=boardingCodeDefaults(record,{useSaved:false,decoded:saved}),differences=[];
   for(const [key,label] of [['origin','出发机场'],['destination','到达机场'],['pnr','PNR']])if(current[key] && saved[key] && upper(current[key])!==upper(saved[key]))differences.push(label);
   if(current.seat && saved.seat && seat(current.seat)!==seat(saved.seat))differences.push('座位');
-  if(current.carrier && current.flightNumber && upper(current.carrier)+upper(current.flightNumber).replace(/^0+(?=\d)/,'')!==upper(saved.service))differences.push('航班（请核对是否代码共享）');
+  if(current.carrier && current.flightNumber && flightNumberKey(record.service)!==flightNumberKey(saved.service))differences.push('航班（请核对是否代码共享）');
   if(current.date && journeyDate(current.date).dayOfYear!==saved.dayOfYear)differences.push('出发日期');
   const name=value=>upper(value).replace(/[^A-Z]/g,'');
   if(current.passenger && saved.passenger && !name(current.passenger).startsWith(name(saved.passenger)) && !name(saved.passenger).startsWith(name(current.passenger)))differences.push('英文姓名');

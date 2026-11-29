@@ -21,7 +21,7 @@ import { normalizePlaces } from './places.js';
 import { normalizeRailBureau, splitRailModel, normalizeRailPowerSupply } from './rail-details.js';
 import { cityLabel } from './locations.js';
 import { isStoredTimeZone } from './data/time-zone-ids.js';
-import { flightNumber } from './flight-query.js';
+import { flightCarrierCode, flightNumber, flightNumberKey } from './flight-number.js';
 import { normalizeRailJourney, railJourneyMatches, normalizeRailTrainsets } from './rail-journey.js';
 import { requireCompleteIdentity } from './identity.js';
 import { normalizeRailInvoice } from './rail-invoice.js';
@@ -107,7 +107,7 @@ export function validateRecord(input) {
   if (out.type === 'flight') {
     out.service = flightNumber(out.service);
     out.marketingFlightNumber = flightNumber(out.marketingFlightNumber);
-    if (out.marketingFlightNumber && !/^(?:[A-Z]{2,3}|[A-Z]\d|\d[A-Z])\d{1,5}[A-Z]?$/.test(out.marketingFlightNumber)) {
+    if (out.marketingFlightNumber && !flightCarrierCode(out.marketingFlightNumber)) {
       throw Object.assign(new Error('购票航班号请填完整号码，如 CA7941。'), { fields: ['marketingFlightNumber'] });
     }
     const count = out.checkedBaggageCount.normalize('NFKC').trim();
@@ -215,7 +215,7 @@ export function deduplicateRecords(records) {
 }
 function backupTripKey(record) {
   if (record.deleted || !fullDate(record.departureDate)) return '';
-  const service = ticketServiceNumber(record.service);
+  const service = record.type === 'flight' ? flightNumberKey(record.service) : ticketServiceNumber(record.service);
   return service ? JSON.stringify([record.type, ticketKind(record), service, calendarDate(record.departureDate)]) : '';
 }
 export function mergeBackupRecords(records, backupRecords) {

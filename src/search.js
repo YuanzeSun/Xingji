@@ -4,7 +4,7 @@ import { TEMPLATES, validDate } from './model.js';
 import { matchesCity, locationWords } from './locations.js';
 import { SUPPLEMENT_FIELDS } from './rail-template.js';
 import { cashFare, fareLabel } from './ticket-fare.js';
-import { flightCarrier } from './flight-carrier.js';
+import { flightCarrier } from './flight-number.js';
 import { airlineNameForCode } from './airline-codes.js';
 
 export const ticketAirlineName = record => record.type === 'flight' ? airlineNameForCode(flightCarrier(record)) : '';

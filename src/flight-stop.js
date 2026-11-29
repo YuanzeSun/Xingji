@@ -1,10 +1,8 @@
-import { flightQuery } from './flight-query.js';
+import { flightQuery, isAirportCode } from './flight-query.js';
 import { resolvePlace } from './places.js';
 
-export const airportCode = value => typeof value === 'string' && /^[A-Z]{3}$/.test(value);
-
 export function normalizeFlightStop(record, value) {
-  if (record.type !== 'flight' || record.deleted || !airportCode(value?.airport)) return;
+  if (record.type !== 'flight' || record.deleted || !isAirportCode(value?.airport)) return;
   let query;
   try { query = flightQuery(record); } catch { return; }
   const { fnum, date, dep, arr } = query;

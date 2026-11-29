@@ -160,6 +160,22 @@ test('reading an original barcode fills the generator, carrier and supplied cabi
   }finally{page.dispose();}
 });
 
+test('an uploaded barcode without readable boarding fields is retained without changing hand-entered fields', async () => {
+  const code = normalizeCodeData({ ...createBoardingCode(values), rawBytes: btoa('XINGJI DEMO CODE') });
+  const draft = flight({ fieldSources: { service: 'manual', seat: 'manual' } });
+  const page = savedEditor(draft, { editingSaved: false });
+  try {
+    await page.scan(code);
+    assert.equal(page.form.querySelector('#code-error').textContent, '');
+    assert.match(page.form.querySelector('[data-editor-barcode-payload]').textContent, /XINGJI DEMO CODE/);
+    const [stored] = readArchive(archive([draft]));
+    assert.deepEqual(stored.boardingCode, code);
+    assert.equal(stored.service, 'CA1234');
+    assert.equal(stored.fieldSources.service, 'manual');
+    assert.equal(stored.fieldSources.seat, 'manual');
+  } finally { page.dispose(); }
+});
+
 test('a day-366 scan clears a previously entered common year and keeps the scanned ordinal', async () => {
   const code = createBoardingCode({ ...values, date: '2024-12-31' }, 'QRCode');
   const draft = flight({ departureDate: '2025', fieldSources: { departureDateYear: 'manual' } });

@@ -3,7 +3,7 @@ import { AIRLINES as AIRLINE_DATABASE } from './data/airline-reference.js';
 import {readBoardingCode} from './bcbp.js';
 import {flightPassengerEnglishName,flightPassengerName} from './flight-passenger.js';
 import { airlineNameForLabel } from './airline-codes.js';
-import { flightCarrier } from './flight-carrier.js';
+import { flightCarrier } from './flight-number.js';
 
 const CHINESE_REGIONS = new Set(['CN', 'HK', 'MO', 'TW']);
 const hasChinese = value => /\p{Script=Han}/u.test(value || '');

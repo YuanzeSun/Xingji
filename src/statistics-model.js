@@ -2,7 +2,7 @@ import {calendarDate, compareRecentDepartures, todayDate} from './journey-date.j
 import { resolvePlace } from './places.js';
 import { aircraftClassification, normalizeAircraftRegistration } from './aircraft.js';
 import { airlineNameForCode } from './airline-codes.js';
-import { flightCarrier } from './flight-carrier.js';
+import { flightCarrier } from './flight-number.js';
 import { flightTicketNumber } from './boarding-metadata.js';
 import { dateInterval } from './search.js';
 import { CONTINENT_AIRPORT_CODES } from './data/airport-geography.js';

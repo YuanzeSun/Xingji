@@ -1,7 +1,6 @@
 import { fieldSourceKind, fieldSourceLabel, markFieldSources } from './field-sources.js';
 import { bindAirportPicker } from './airport-picker.js';
-import { flightQuery } from './flight-query.js';
-import { airportCode } from './flight-stop.js';
+import { flightQuery, isAirportCode } from './flight-query.js';
 import { resolvePlace } from './places.js';
 
 export function flightStopField() {
@@ -25,7 +24,7 @@ function readFlightStop(record, input) {
   }
   const place = resolvePlace({ type: 'flight', origin: value }, 'origin');
   const code = place.code || value.toUpperCase();
-  if (!airportCode(code)) throw fieldError('请选择一个经停机场，或填写机场三字码');
+  if (!isAirportCode(code)) throw fieldError('请选择一个经停机场，或填写机场三字码');
   if (code === query.dep || code === query.arr) throw fieldError('经停机场须与出发和到达机场不同');
   return { ...query, airport: code };
 }
