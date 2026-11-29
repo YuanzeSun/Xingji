@@ -11,14 +11,15 @@ function generatorBadge(key,values,record,profile) {
   return fieldSourceBadge(field,{[field]:values[key],fieldSources:{[field]:kind}});
 }
 const englishPassengerField=(values,record,{profile}={})=>`<label class="field" data-bcbp-passenger-field><span>条码英文姓名${barcodeRequiredMark}${generatorBadge('passenger',values,record,profile)}</span><input data-bcbp="passenger" value="${e(values.passenger || '')}" maxlength="20" placeholder="姓/名，如：ZHANG/SAN" autocomplete="off" spellcheck="false" /></label>`;
-export function boardingGeneratorMarkup(record,{profile,settings}={}) {
+export function boardingGeneratorMarkup(record,{profile}={}) {
   if(record.type!=='flight')return '';
-  const values={...boardingCodeDefaults(record,{profile}),...settings};
+  const values=boardingCodeDefaults(record,{profile});
   const scanned=hasOriginalBoardingCode(record);
-
-  const select=(key,label,options,required=false)=>`<label class="field"><span>${label}${required?barcodeRequiredMark:''}${generatorBadge(key,values,record,profile)}</span><select data-bcbp="${key}">${options.map(([value,text])=>`<option value="${e(value)}" ${values[key]===value?'selected':''}>${e(text)}</option>`).join('')}</select></label>`;
+  const formats = BCBP_FORMATS.map(format =>
+    `<option value="${format}"${values.format === format ? ' selected' : ''}>${format === 'QRCode' ? 'QR Code' : format}</option>`).join('');
+  const format = `<label class="field"><span>条码格式${barcodeRequiredMark}${generatorBadge('format',values,record,profile)}</span><select data-bcbp="format">${formats}</select></label>`;
   const input=(key,label,max,placeholder)=>`<label class="field"><span>${label}${barcodeRequiredMark}${generatorBadge(key,values,record,profile)}</span><input data-bcbp="${key}" value="${e(values[key]||'')}" maxlength="${max}" placeholder="${placeholder}" autocomplete="off" spellcheck="false" ${key==='status'?'inputmode="numeric"':''}/></label>`;
-  return `<div class="boarding-generator" data-bcbp-generator><h4>登机牌条码信息</h4><fieldset data-bcbp-fields${scanned ? ' disabled' : ''}><div class="form-grid">${hasChineseName(record.passenger)?englishPassengerField(values,record,{profile}):''}${input('sequence','值机序号（SEQ）',5,'如：25')}${input('status','打印时旅客状态',1,'如：1（已值机）')}${select('format','条码格式',BCBP_FORMATS.map(format=>[format,format==='PDF417'?'PDF417':format==='QRCode'?'QR Code':format]),true)}</div></fieldset></div>`;
+  return `<div class="boarding-generator" data-bcbp-generator><h4>登机牌条码信息</h4><fieldset data-bcbp-fields${scanned ? ' disabled' : ''}><div class="form-grid">${hasChineseName(record.passenger)?englishPassengerField(values,record,{profile}):''}${input('sequence','值机序号（SEQ）',5,'如：25')}${input('status','打印时旅客状态',1,'如：1（已值机）')}${format}</div></fieldset></div>`;
 }
 
 export function readBoardingGenerator(section) {
@@ -39,26 +40,20 @@ export function refreshBoardingPassenger(section,record,{profile,resetName=false
   const panel=section.querySelector('[data-bcbp-generator]');if(!panel)return;
   const previous=panel.querySelector('[data-bcbp-passenger-field]');
   if(!hasChineseName(record.passenger)){previous?.remove();return;}
-  if(resetName && previous)previous.remove();
-  if(resetName || !previous) {
-    const values=boardingCodeDefaults(resetName ? {...record,boardingCode:''} : record,{profile});
-    panel.querySelector('.form-grid').insertAdjacentHTML('afterbegin',englishPassengerField(values,record,{profile}));
-  }
-  setBoardingGeneratorAvailability(section,record);
+  if (previous && !resetName) return;
+  previous?.remove();
+  const values=boardingCodeDefaults(resetName ? {...record,boardingCode:''} : record,{profile});
+  panel.querySelector('.form-grid').insertAdjacentHTML('afterbegin',englishPassengerField(values,record,{profile}));
 }
 export function refreshBoardingGenerator(section,record,{profile}={}) {
+  const fields = section.querySelector('[data-bcbp-fields]');
+  if (!fields) return;
   refreshBoardingPassenger(section,record,{profile});
   const values=boardingCodeDefaults(record,{profile});
-  for(const input of section.querySelectorAll('[data-bcbp]')){
-    const value=values[input.dataset.bcbp] || '';
-    input.value=value;
+  fields.disabled = hasOriginalBoardingCode(record);
+  for(const input of fields.querySelectorAll('[data-bcbp]')){
+    input.value=values[input.dataset.bcbp] || '';
+    input.disabled=fields.disabled;
     const badge=input.closest('.field').querySelector('[data-field-source]');if(badge)badge.outerHTML=generatorBadge(input.dataset.bcbp,values,record,profile);
   }
-  setBoardingGeneratorAvailability(section,record);
-}
-
-export function setBoardingGeneratorAvailability(section,record) {
-  const disabled=hasOriginalBoardingCode(record);
-  const fields=section.querySelector('[data-bcbp-fields]');if(fields)fields.disabled=disabled;
-  for(const input of section.querySelectorAll('[data-bcbp]'))input.disabled=disabled;
 }

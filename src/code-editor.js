@@ -19,7 +19,7 @@ import { hasRailQRCode, isLinearTicketCode, normalizeTicketCode } from './ticket
 import { normalizeBoardingCode } from './boarding-code.js';
 import { DEMO_BOARDING_CODE } from './demo-boarding-code.js';
 import { DEMO_RAIL_LINEAR_CODE, DEMO_RAIL_TICKET_CODE, DEMO_TICKET_CODE } from './demo-code.js';
-import {automaticBoardingCode,editBoardingGeneratorField,readBoardingGenerator,refreshBoardingGenerator,setBoardingGeneratorAvailability} from './boarding-code-generator.js';
+import {automaticBoardingCode,editBoardingGeneratorField,readBoardingGenerator,refreshBoardingGenerator} from './boarding-code-generator.js';
 import {escape as e} from './html.js';
 import {applyTicketIdentity,profileMembershipNumber} from './personal-profile.js';
 
@@ -54,7 +54,7 @@ export function ticketCodeEditor(record, { fromScan = false, editingSaved = fals
 }
 export function bindTicketCodeEditor(form, draft, changed, {
   referenceURL = '', autoRead = false, editingSaved = false, savedService = editingSaved ? draft.service : '',
-  profile, preserveGenerator = false, onCameraStart, isCurrent = () => true,
+  profile, onCameraStart, isCurrent = () => true,
   loadRebuilder = async () => (await import('./code-reader.js')).rebuildCodesFromImage, cameraOptions = {}
 } = {}) {
   const section = form.querySelector('[data-code-editor]'); if (!section) return () => {};
@@ -196,13 +196,8 @@ export function bindTicketCodeEditor(form, draft, changed, {
     draft.boardingCodeSource = 'original';
     draft.boardingLegIndex = index;
     if (discardFlightNumbers) {
-      const fields = ['service', 'marketingFlightNumber', 'marketingCarrier'];
-      for (const key of fields) {
-        draft[key] = '';
-        delete draft.fieldSources[key];
-        delete draft.lookupValues[key];
-      }
-      draft.lockedFields = draft.lockedFields.filter(key => !fields.includes(key));
+      values.marketingFlightNumber = '';
+      values.marketingCarrier ||= '';
     } else {
       draft.service = beforeScan.service;
       draft.marketingFlightNumber = bookedService || beforeScan.marketingFlightNumber || '';
@@ -419,10 +414,8 @@ export function bindTicketCodeEditor(form, draft, changed, {
   if(flight){
     form.addEventListener('input',inputChanged);
     form.addEventListener('change',inputChanged);
-    if(preserveGenerator)setBoardingGeneratorAvailability(form,draft);
-    else refreshBoardingGenerator(form,draft,{profile});
-    if(hasOriginalBoardingCode(draft))showDifferences();
-    else updateGenerated();
+    refreshBoardingGenerator(form,draft,{profile});
+    updateGenerated();
   }
   refreshTicketFieldLocks(form,draft);
   if (autoRead && referenceURL && !draft[field] && !railCodeEntryLocked(draft) && draft.fieldSources?.[field] !== 'manual') readReference('photo');

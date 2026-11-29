@@ -6,7 +6,7 @@ import {boardingJourneyMarkup} from './boarding-details.js';
 import {calendarDate,JOURNEY_DATE_FIELDS} from './journey-date.js';
 import {ticketFieldLocked,refreshTicketFieldLocks} from './barcode-fields.js';
 import {ACTUAL_FLIGHT_FIELDS, FLIGHT_DATE_DEFAULT_ATTR, flightTimeWarnings, flightTimeZoneLabel} from './flight-times.js';
-import {boardingGeneratorMarkup,readBoardingGenerator,refreshBoardingPassenger} from './boarding-code-generator.js';
+import {boardingGeneratorMarkup,refreshBoardingPassenger} from './boarding-code-generator.js';
 import {fieldSourceBadge,hasFieldValue,isRailPointsRecord,markFieldSources,railImportFieldLocked,refreshFieldSources} from './field-sources.js';
 import { bindIdentityInput, maskIdentity, printedIdentityHint } from './identity.js';
 import {markManualFields,applyLookupValues,lookupContext,clearLookupValues} from './lookup-values.js';
@@ -1189,17 +1189,15 @@ function editRecord(record, {
 } = {}) {
   const context = preserve && editor ? editor.context : archiveContext();
   setImportReference(photo);
-  const draft = normalizePlaces(preserve ? clone(record) : flightEntryDraft(clone(record)));
-  const generatorSettings = preserve && draft.type==='flight' ? readBoardingGenerator(modalRoot) : undefined;
-  const flightStopInput = preserve && draft.type === 'flight' ? editor?.flightStopInput : undefined;
+  const draft = normalizePlaces(flightEntryDraft(clone(record)));
   const passengerEdited = preserve ? !!editor?.passengerEdited : !!record.lockedFields?.includes('passenger');
   const editingSaved = state.records.some(record => record.id === draft.id);
   const typeFixed = imported || editingSaved;
   const serviceFixed = editingSaved && Boolean(ticketService(original));
   if (preserve && !typeFixed) Object.assign(draft, applyProfileDefaults(draft, state.settings.profile, { passengerEdited }));
   const flight = draft.type === 'flight';
-  const sharedEdits = flight ? (preserve && editor?.sharedEdits || new Set()) : undefined;
-  editor = { original, draft, imported, editingSaved, serviceFixed, context, dirty: preserve, passengerEdited, photo, flightStopInput, sharedEdits };
+  const sharedEdits = flight ? new Set() : undefined;
+  editor = { original, draft, imported, editingSaved, serviceFixed, context, dirty: preserve, passengerEdited, photo };
   const ticketEntry = field('type', draft, { full: true, options: [['rail', '火车票'], ['flight', '机票']] })
     + (flight
       ? '<input type="hidden" name="template" value="air-boarding-pass" />'
@@ -1214,7 +1212,7 @@ function editRecord(record, {
         <div class="editor-fields">
           <div class="form-grid">${ticketEntry}</div>
           ${flight ? flightEditorSections(draft) : railEditorSections(draft)}
-          ${flight ? boardingGeneratorMarkup(draft, { profile: state.settings.profile, settings: generatorSettings }) : ''}
+          ${flight ? boardingGeneratorMarkup(draft, { profile: state.settings.profile }) : ''}
         </div>
         <aside class="editor-visual">
           <div class="preview-label"><span>票面预览</span></div>
@@ -1280,8 +1278,7 @@ function editRecord(record, {
   form.setAttribute('autocapitalize', 'characters');
   bindUppercaseInputs(form);
   let flightTrackPreview;
-  const flightStopEditor = flight ? bindFlightStopEditor(form, draft, flightStopInput, value => {
-    editor.flightStopInput = value;
+  const flightStopEditor = flight ? bindFlightStopEditor(form, draft, () => {
     editor.dirty = true;
     flightTrackPreview?.refresh();
   }) : null;
@@ -1345,7 +1342,7 @@ function editRecord(record, {
       }
       else clearEditorLookupValues();
     }
-    if (railFields || draft.template !== previousRecord.template) {
+    if (!flight && (railFields || draft.template !== previousRecord.template)) {
       const scannedRailQR = railFields ? { ...railFields, type:'rail' } : undefined;
       editRecord(draft, { imported, preserve: true, original, scannedRailQR });
       document.querySelector('#editor-form #code-status').textContent=codeStatus;
@@ -1369,7 +1366,7 @@ function editRecord(record, {
     refreshPreview();
   }, {
     onCameraStart:stopRailCamera,
-    profile:state.settings.profile, preserveGenerator:!!generatorSettings, referenceURL:localFileURL, editingSaved,
+    profile:state.settings.profile, referenceURL:localFileURL, editingSaved,
     savedService: serviceFixed ? original.service : '',
     isCurrent:() => form.isConnected && !form.dataset.pending && canWrite() && isArchiveContext(context),
     autoRead:draft.type==='rail' && !!localFileURL && !draft.ticketCode
@@ -1445,7 +1442,7 @@ function editRecord(record, {
     }
     if (draft.railJourney && !railJourneyMatches(draft)) draft.railJourney='';
     editor.dirty = true;
-    if (previousRecord.template !== draft.template) { editRecord(draft, { imported, preserve: true, original }); return; }
+    if (!flight && previousRecord.template !== draft.template) { editRecord(draft, { imported, preserve: true, original }); return; }
     if(flight)updatePersonalFields(previousRecord);
     refreshFieldSources(form,draft);
     refreshTicketFieldLocks(form,draft);
@@ -1566,7 +1563,7 @@ function editRecord(record, {
     } finally {lookupApplying=false;}
   }
   if (flight) flightLookupCleanup = bindFlightLookup(form, {
-    getRecord: () => editor.flightStopInput !== undefined ?
+    getRecord: () => flightStopEditor.edited ?
       { ...draft, fieldSources: { ...draft.fieldSources, flightStop: 'manual' } } : draft,
     getKey: flightKey, canQuery: canWrite, desktop: supportsBrowserConnector, apply: applyEditorLookup,
     applyTrack: track => {

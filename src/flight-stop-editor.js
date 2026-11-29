@@ -29,9 +29,10 @@ function readFlightStop(record, input) {
   return { ...query, airport: code };
 }
 
-export function bindFlightStopEditor(form, record, manualInput, onEdit) {
+export function bindFlightStopEditor(form, record, onEdit) {
   const airport = form.elements.flightStopAirport;
   const source = form.querySelector('[data-flight-stop-source]');
+  let manualInput;
 
   function refreshSource() {
     const filled = Boolean(airport.value.trim());
@@ -48,7 +49,7 @@ export function bindFlightStopEditor(form, record, manualInput, onEdit) {
   }
   function setManualInput(value) {
     manualInput = value;
-    onEdit(value);
+    onEdit();
   }
   bindAirportPicker(airport, place => {
     setManualInput(place.code);
@@ -62,6 +63,7 @@ export function bindFlightStopEditor(form, record, manualInput, onEdit) {
   refresh();
 
   return {
+    get edited() { return manualInput !== undefined; },
     refresh,
     preview() {
       if (manualInput === undefined) return record.flightStop;
