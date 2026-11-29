@@ -3,10 +3,12 @@ import {matchedIdentityLocked, railBarcodeFieldLocked, railImportFieldLocked, ra
 import {splitBerth} from './seat-field.js';
 import {refreshRailQRMarks} from './ticket-form.js';
 import {RAIL_POINTS_FARE} from './ticket-fare.js';
-import {BOARDING_BAGGAGE_FIELDS,hasOriginalBoardingCode} from './boarding-metadata.js';
+import {BOARDING_BAGGAGE_FIELDS,BOARDING_CHANGE_FIELDS,hasOriginalBoardingCode} from './boarding-metadata.js';
 export const ticketFieldLocked = (record, key) => (record.type === 'flight' && key === 'marketingCarrier') ||
   matchedIdentityLocked(record,key) || railImportFieldLocked(record,key) || railBarcodeFieldLocked(record,key) ||
-  (key!=='departureDate' && !BOARDING_BAGGAGE_FIELDS.includes(key) && record.type === 'flight' && hasOriginalBoardingCode(record) && (key === 'type' || record.fieldSources?.[key]==='barcode'));
+  (record.type === 'flight' && hasOriginalBoardingCode(record) && key !== 'departureDate' &&
+    !BOARDING_BAGGAGE_FIELDS.includes(key) && !BOARDING_CHANGE_FIELDS.includes(key) &&
+    (key === 'type' || record.fieldSources?.[key] === 'barcode'));
 
 export function refreshTicketFieldLocks(root, record) {
   refreshTicketDateLocks(root,record);

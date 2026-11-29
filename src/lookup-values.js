@@ -29,14 +29,13 @@ export function markManualFields(record,fields) {
   record.lockedFields=[...locked].sort();
 }
 export function applyLookupValues(record,changes,automatic=true,source) {
-  const replace = source?.replace;
-  const canReplaceBarcode = automatic && source?.kind === 'flight-lookup' && replace?.length;
+  const confirmed = automatic && source?.kind === 'flight-lookup' ? source.replace : undefined;
   changes=Object.fromEntries(Object.entries(changes)
-    .filter(([key]) => !ticketFieldLocked(record, key) ||
-      (canReplaceBarcode && replace.includes(key) && isScannedBoardingDetail(record, key)))
+    .filter(([key]) => !ticketFieldLocked(record, key) &&
+      (!automatic || !isScannedBoardingDetail(record, key) || confirmed?.includes(key)))
     .map(([key,value])=>[key,JOURNEY_DATE_FIELDS.includes(key) ? journeyDate(value) : value]));
-  if (replace?.length) record.lockedFields = record.lockedFields.filter(key =>
-    !replace.includes(key) || !Object.hasOwn(changes, key));
+  if (confirmed?.length) record.lockedFields = record.lockedFields.filter(key =>
+    !confirmed.includes(key) || !Object.hasOwn(changes, key));
   record.lookupValues={...record.lookupValues};
   Object.assign(record,changes);
   const fields=Object.keys(changes);

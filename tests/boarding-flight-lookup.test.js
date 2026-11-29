@@ -11,6 +11,8 @@ import {ticketCodeEditor,bindTicketCodeEditor} from '../src/code-editor.js';
 import {boardingGeneratorMarkup} from '../src/boarding-code-generator.js';
 import {flightLookupMarkup,bindFlightLookup} from '../src/flight-lookup.js';
 import {taggedBoardingPayload} from './helpers/tagged-boarding-code.js';
+import {prepareCloud} from './helpers/cloud.js';
+import {browser, until} from './helpers/d1-app.js';
 
 const settle=()=>new Promise(resolve=>setTimeout(resolve,0));
 function code(flightNumber='1234') {
@@ -92,7 +94,7 @@ test('an explicit query reviews both scanned boarding fields and applies only th
     await settle();
     assert.equal(form.elements.gate.value, 'A101');
     assert.equal(form.elements.boardingTime.value, '18:21');
-    assert.equal(form.elements.gate.readOnly, true);
+    assert.equal(form.elements.gate.readOnly, false);
     assert.equal(draft.fieldSources.gate, 'barcode');
 
     page.query();
@@ -102,7 +104,7 @@ test('an explicit query reviews both scanned boarding fields and applies only th
     await settle();
     assert.equal(form.elements.gate.value, 'B2');
     assert.equal(form.elements.gate.readOnly, false);
-    assert.equal(form.elements.boardingTime.readOnly, true);
+    assert.equal(form.elements.boardingTime.readOnly, false);
     assert.equal(form.elements.seat.readOnly, true);
 
     const [saved] = readArchive(archive([createRecord(draft)]));
@@ -115,4 +117,36 @@ test('an explicit query reviews both scanned boarding fields and applies only th
     assert.equal(saved.departureTime, '18:45');
     assert.match(form.querySelector('[data-flight-status]').textContent, /已更新 登机口/);
   } finally { page.dispose(); }
+});
+
+test('editing a scanned flight saves typed gate and boarding time alongside the unchanged barcode', async () => {
+  const window = browser();
+  window.history.replaceState(null, '', '#archive');
+  const original = createRecord({
+    ...schedule(), boardingCode: code(), passenger: '张三', seat: '12A', seatClass: 'Z',
+    gate: 'A101', boardingTime: '18:21', fieldSources: { gate: 'barcode', boardingTime: 'barcode', seat: 'barcode' }
+  });
+  const server = await prepareCloud([original]);
+  try {
+    await import('../src/app.js');
+    await until(() => document.querySelector('[data-action="view"]'));
+    document.querySelector('[data-action="view"]').click();
+    await until(() => document.querySelector('[data-action="edit"]:not(:disabled)'));
+    document.querySelector('[data-action="edit"]').click();
+    await until(() => document.querySelector('#editor-form'));
+    const form = document.querySelector('#editor-form');
+    assert.equal(form.elements.seat.readOnly, true);
+    for (const [key, value] of [['gate', 'B2'], ['boardingTime', '18:35']]) {
+      assert.equal(form.elements[key].readOnly, false);
+      form.elements[key].value = value;
+      form.elements[key].dispatchEvent(new window.Event('input', { bubbles: true }));
+      assert.equal(form.querySelector('[data-field-source="' + key + '"]').textContent, '手动输入');
+    }
+    form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+    await until(() => !document.querySelector('dialog'));
+    const [saved] = server.records();
+    assert.deepEqual([saved.gate, saved.boardingTime], ['B2', '18:35']);
+    assert.deepEqual([saved.fieldSources.gate, saved.fieldSources.boardingTime], ['manual', 'manual']);
+    assert.deepEqual(saved.boardingCode, original.boardingCode);
+  } finally { window.dispatchEvent(new window.Event('offline')); window.close(); }
 });

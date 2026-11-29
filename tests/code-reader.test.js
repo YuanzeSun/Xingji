@@ -240,7 +240,7 @@ test('the QR fills the single boarding time and preserves city tags and unknown 
   const bytes=new TextEncoder().encode(taggedBoardingPayload()+'#95未知字段'),made=await writeBarcode(bytes,{format:'QRCode'}),image=symbolImage(made.symbol,'flight');
   const result=await rebuildCodeSymbols(image,'flight',{boardingPass:true});assert.deepEqual(result.issues,[]);assert.equal(result.codes.length,1);
   const draft=createRecord({type:'flight',template:'air-boarding-pass',boardingTime:'17:30'});
-  const fields=[...BOARDING_SHARED_FIELDS.filter(key=>key!=='seatClass'),'airline'];
+  const fields=BOARDING_SHARED_FIELDS.filter(key=>key!=='seatClass');
   const dom=new JSDOM('<form>'+fields.map(key=>`<input name="${key}" value="${draft[key]}">`).join('')+seatClassField(draft)+ticketCodeEditor(draft)+boardingGeneratorMarkup(draft)+'</form>'),form=dom.window.document.querySelector('form');
   const cleanup=bindTicketCodeEditor(form,draft,()=>{},{loadRebuilder:async()=>async()=>result});
   try{
@@ -260,7 +260,7 @@ test('the QR fills the single boarding time and preserves city tags and unknown 
     assert.deepEqual(displayed.bytes, expected);
     for(const key of ['passenger','service','origin','destination','seat','seatClass','ticketNumber','gate','departureDate'])assert.equal(draft.fieldSources[key],'barcode',key);
     assert.equal(ticketFieldLocked(draft,'seat'),true);
-    assert.equal(ticketFieldLocked(draft,'boardingTime'),true);
+    for (const key of ['gate', 'boardingTime']) assert.equal(form.elements[key].readOnly, false);
   }finally{cleanup();dom.window.close();}
 });
 
