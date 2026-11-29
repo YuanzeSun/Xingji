@@ -126,8 +126,9 @@
       "icao": "CCA",
       "asset": "air-china.svg",
       "type": "icon",
-      "bytes": 1606,
-      "sha256": "0b79c774760c459a82ca85c1d8a44fa17a44bcb203b4374ce3a9bb1494313529"
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf",
+      "bytes": 2225,
+      "sha256": "0fbe36865563fb11f10a330b4c5b90c8f0788aac338f4709e4edafd0e736b321"
     },
     {
       "slug": "air-dolomiti",
@@ -443,8 +444,9 @@
       "icao": "CES",
       "asset": "china-eastern-airlines.svg",
       "type": "icon",
-      "bytes": 1087,
-      "sha256": "3872cb4e3c59ce4765b5e20fc76a0c504b6e6cc7431bf8a585e5b8674e6b5ad6"
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf",
+      "bytes": 1673,
+      "sha256": "91491d20005aaac00e297d4e01db2777c2d994de9b94945872b56fea5286f489"
     },
     {
       "slug": "china-southern-airlines",
@@ -452,8 +454,9 @@
       "icao": "CSN",
       "asset": "china-southern-airlines.svg",
       "type": "icon",
-      "bytes": 2375,
-      "sha256": "7e5cce60336e6121401938b2630a2e23e070d73e5f135d91c17acc48579adca3"
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf",
+      "bytes": 5720,
+      "sha256": "44819d2c0054c19e0d4786c7d008a8f950e946d6a99e1f204543021c021a4891"
     },
     {
       "slug": "condor",
@@ -683,8 +686,9 @@
       "icao": "CHH",
       "asset": "hainan-airlines.svg",
       "type": "icon",
-      "bytes": 3977,
-      "sha256": "7427d377749b2803df3e1e25f10a7caefae813e5c843f84dcbb74bc2c4a33baa"
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf",
+      "bytes": 4202,
+      "sha256": "9918deb97050aba958456ea975b52944de7b2a41a526478a095d5efbb75faa57"
     },
     {
       "slug": "hawaiian-airlines",
@@ -838,8 +842,9 @@
       "icao": "DKH",
       "asset": "juneyao-air.svg",
       "type": "icon",
-      "bytes": 11643,
-      "sha256": "67909348d0a8b14f16aa554599d1f5de66825636caa75d9b07529653d5870af6"
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf",
+      "bytes": 19011,
+      "sha256": "5f22b364d6d96d2a40b69ae57fe6a2e391816719692f2eca72c25ed0fb88760a"
     },
     {
       "slug": "kenya-airways",
@@ -1234,8 +1239,9 @@
       "icao": "CDG",
       "asset": "shandong-airlines.svg",
       "type": "icon",
-      "bytes": 2033,
-      "sha256": "2c515d7368bf2f892dfae8291605c12e1eefe8d831a4e2cae9ff54456ddd9ab0"
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf",
+      "bytes": 1844,
+      "sha256": "57b36ddc76d4300ddc558cb959a0617bd2b1d33725c957fddee27ee97ee639f8"
     },
     {
       "slug": "shenzhen-airlines",
@@ -1243,8 +1249,9 @@
       "icao": "CSZ",
       "asset": "shenzhen-airlines.svg",
       "type": "icon",
-      "bytes": 2564,
-      "sha256": "977f71219a63f85ea0398aeff521e66b7a61ec0422360264d3e7ac20b119a532"
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf",
+      "bytes": 3505,
+      "sha256": "9008d4ec7d46f5742918087771ed71a38cc0269803dc6cd3beebe03f049dbefe"
     },
     {
       "slug": "sichuan-airlines",
@@ -1252,8 +1259,9 @@
       "icao": "CSC",
       "asset": "sichuan-airlines.svg",
       "type": "icon",
-      "bytes": 2420,
-      "sha256": "799362b517df74a4e4bc95b0b6d620e4b7d104cf1cf5a75d25edafd7794f69ac"
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf",
+      "bytes": 5196,
+      "sha256": "96d4f3ababfd78b7f7130a822246ef5979294530e2245c27da1bfc36ad75cb84"
     },
     {
       "slug": "singapore-airlines",
@@ -1552,8 +1560,9 @@
       "icao": "CXA",
       "asset": "xiamenair.svg",
       "type": "icon",
-      "bytes": 526,
-      "sha256": "15fa244fcd8f170fa3bcb72475d5e8e251ae71a5596db1212a0ded364081008c"
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf",
+      "bytes": 1076,
+      "sha256": "fbeef9541b69b9351254d867e42ae42e024891be37d48f105edbc5fcae5b60f2"
     },
     {
       "slug": "9-air",
@@ -1601,9 +1610,9 @@
       "icao": "UEA",
       "asset": "chengdu-airlines.svg",
       "type": "icon",
-      "source": "https://www.cdal.com.cn/stdair/airline/eu/images/logo.png",
-      "bytes": 13018,
-      "sha256": "9fabe1c39fdc217b559070f1b601f09743ffb2667b2ad7696d585e4379394849"
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf",
+      "bytes": 16766,
+      "sha256": "03cee2befc26d9c063d8e4bcec6e45ce40277d0de23ebd0e696375c5321a7df6"
     },
     {
       "slug": "china-express-airlines",
@@ -1611,9 +1620,9 @@
       "icao": "HXA",
       "asset": "china-express-airlines.svg",
       "type": "icon",
-      "source": "https://www.szairport.com/szairport/hkgs/202008/420e7f8a9937442b9b7a12e1575685df/images/7abb76a007e4493c98bf13555cda8475.png",
-      "bytes": 3551,
-      "sha256": "525e4aa1b66d4ff6551a8311cb9f4288038b256381dc1b9542612ea11a1933a0"
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf",
+      "bytes": 2250,
+      "sha256": "7ed10d3a9aee15ff1eb2b189a1f6fb67361b01c99bd67a3b07699af25426274f"
     },
     {
       "slug": "china-united-airlines",
@@ -1631,9 +1640,9 @@
       "icao": "CQN",
       "asset": "chongqing-airlines.svg",
       "type": "icon",
-      "source": "https://www.szairport.com/szairport/hkgs/202008/3442db05553c43208d97ecc315dc7a21/images/0a8ac6996fe64a77beb72f76909d8a20.png",
-      "bytes": 5988,
-      "sha256": "b94e3e75f208c883a232395930b352de3b9e46704f23eecc679985b0e3226508"
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf",
+      "bytes": 897,
+      "sha256": "a73b66c263e395291d8d17c2c0cd614f886fc9f393b12b40c3b78467f21dd329"
     },
     {
       "slug": "colorful-guizhou-airlines",
@@ -1641,9 +1650,9 @@
       "icao": "CGZ",
       "asset": "colorful-guizhou-airlines.svg",
       "type": "icon",
-      "source": "https://www.szairport.com/szairport/hkgs/202208/fbff81efafff465dadda0dfe88cfbd6c/images/107e802a34324673960d9beff4cfbd75.png",
-      "bytes": 18360,
-      "sha256": "df73a408d5a317249338489036c0bd641e8b4d8890cbd731141864dcfdd32da0"
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf",
+      "bytes": 2176,
+      "sha256": "d25d80027b75305421061fda23cdfef6113dea63b80e3613bae23593f651c0fd"
     },
     {
       "slug": "donghai-airlines",
@@ -1651,9 +1660,9 @@
       "icao": "EPA",
       "asset": "donghai-airlines.svg",
       "type": "icon",
-      "source": "https://www.szairport.com/szairport/hkgs/202008/8e529bb400f847b9936ad25250f43405/images/2dee090a955b44889b780de9a45fe882.png",
-      "bytes": 8041,
-      "sha256": "23e94f3d41a24a20193fa9350463a9578da5201260ceb77bac76f6a5d6c61598"
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf",
+      "bytes": 7710,
+      "sha256": "bea858b5b0a1e3691c16975413fdb8ff5a5efe1d647e181ef089f73dc7283438"
     },
     {
       "slug": "fuzhou-airlines",
@@ -1661,9 +1670,9 @@
       "icao": "FZA",
       "asset": "fuzhou-airlines.svg",
       "type": "icon",
-      "source": "https://www.szairport.com/szairport/hkgs/202008/ccc2a811e5f94b629ab7998dab5a49eb/images/52a82d9133bb49f781f7c5216c3c424b.png",
-      "bytes": 12732,
-      "sha256": "3c32809f0b593e92098f2a457fd2997dd5752f937930df71fbab06fddbdb7070"
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf",
+      "bytes": 4472,
+      "sha256": "d16c2565b1c3172b6a34bfd74888d58b142886c8e61c802800ac16eacfd8254b"
     },
     {
       "slug": "gx-airlines",
@@ -1701,9 +1710,9 @@
       "icao": "CJX",
       "asset": "jiangxi-air.svg",
       "type": "icon",
-      "source": "https://www.szairport.com/szairport/hkgs/202008/3da8ffa5286d4ba6b0719e1714033cec/images/c0e77863ab21405c9d7c3450bbbcdfa7.png",
-      "bytes": 4257,
-      "sha256": "6942c6872f88503c282312e1c1fe97951d1a2aa89f049164e7b1f2b02069c662"
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf",
+      "bytes": 2852,
+      "sha256": "7a5b192af1c48bdd7a23c553d1879cec67d8218e1c3be0d8b2fc4ea44d3cff2f"
     },
     {
       "slug": "kunming-airlines",
@@ -1711,9 +1720,9 @@
       "icao": "KNA",
       "asset": "kunming-airlines.svg",
       "type": "icon",
-      "source": "https://www.szairport.com/szairport/hkgs/202008/c4c38d9161d7416792005c2ab74848ce/images/6f536f3b22144b72894fb1c2421c6456.png",
-      "bytes": 4586,
-      "sha256": "f3603e734578a81b1ad7e484e6d483f1579002f4907b7e294635c6bcffb166ee"
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf",
+      "bytes": 19534,
+      "sha256": "7eb0172ffa973e8ec51e836ac4627c1a36997fcc72b5b904ef86adf1a17fedff"
     },
     {
       "slug": "lj-air",
@@ -1731,9 +1740,9 @@
       "icao": "CDC",
       "asset": "loong-air.svg",
       "type": "icon",
-      "source": "https://www.szairport.com/szairport/hkgs/202008/f4dff1615bcb4bb287f938ca692a0482/images/cc4fa1a048b0445c801e787b99de2306.png",
-      "bytes": 4948,
-      "sha256": "9c9e6b2046f73e0c7b98b14f5a2d124a40c50d3679d5634b1eb5c9d2260cf357"
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf",
+      "bytes": 8718,
+      "sha256": "cb7dc6777db842ce5b6ab4eadd39b54e5fa3fc033e54151041a30b4d28b1c96c"
     },
     {
       "slug": "lucky-air",
@@ -1741,9 +1750,9 @@
       "icao": "LKE",
       "asset": "lucky-air.svg",
       "type": "icon",
-      "source": "https://www.luckyair.net/_next/static/media/logo.8L.c23b3b5d.png",
-      "bytes": 23540,
-      "sha256": "c3f81f357d5a547cdbcb1559ecff9edd03dccf5476d33ca69525a2bf01919624"
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf",
+      "bytes": 43093,
+      "sha256": "8ec6e732bcf0714468271a9be38b6dbfb50137b235fe226e7334f35a874fdc60"
     },
     {
       "slug": "okay-airways",
@@ -1751,9 +1760,9 @@
       "icao": "OKA",
       "asset": "okay-airways.svg",
       "type": "icon",
-      "source": "https://www.szairport.com/szairport/hkgs/202008/38c73a555de34f23b68d3dfc1b9e4329/images/165ef70b7bd4413f867f58167340af1e.png",
-      "bytes": 4249,
-      "sha256": "cc3e3fdf9b9be3ef6d3bfc1b71cdde462063c5267a66eb787badb1f4b36c7255"
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf",
+      "bytes": 3607,
+      "sha256": "34053404b9de7e1d28eef8420da9927f91b88cd8cc5229052ffdce3b7cb93250"
     },
     {
       "slug": "qingdao-airlines",
@@ -1761,9 +1770,9 @@
       "icao": "QDA",
       "asset": "qingdao-airlines.svg",
       "type": "icon",
-      "source": "https://www.qdairlines.com/favicon.ico",
-      "bytes": 4140,
-      "sha256": "056b4bbf5bb442aa9430fa2d5d7215004da75b9a0242fe4b8fb4bfe2049a0528"
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf",
+      "bytes": 8144,
+      "sha256": "72b91a809ec067b5c378e2f2b34f27364cd009a4f82b9d2de512d46e21617769"
     },
     {
       "slug": "ruili-airlines",
@@ -1771,9 +1780,9 @@
       "icao": "RLH",
       "asset": "ruili-airlines.svg",
       "type": "icon",
-      "source": "https://www.szairport.com/szairport/hkgs/202403/50e1584e483d43dbae52f324ff553a24/images/48815f340438459484b4d3b1007149a2.jpeg",
-      "bytes": 11671,
-      "sha256": "9431932d94ff9c6b034be11e07f5ab032897ced363e18f3401fdedfca22143e3"
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf",
+      "bytes": 3388,
+      "sha256": "2e56fd7e70562b9d970f5c6248083a1c9907daab8a29d65c5eefd24377c42e6b"
     },
     {
       "slug": "spring-airlines",
@@ -1791,9 +1800,9 @@
       "icao": "YZR",
       "asset": "suparna-airlines.svg",
       "type": "icon",
-      "source": "https://www.szairport.com/szairport/hkgs/202008/e9fa0b6bfb414ecc85a1471a37b22052/images/6b06b0a212bb48579a0bfd10011c04da.png",
-      "bytes": 6388,
-      "sha256": "bf49c310771652b6c7f72f687089dca65cfc9c6ef96ecd375953975c665c9760"
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf",
+      "bytes": 2386,
+      "sha256": "bfb077fd588466b6da34ee909d432b632f98833bef37a9b3bb629b6015f67c83"
     },
     {
       "slug": "tianjin-airlines",
@@ -1801,9 +1810,9 @@
       "icao": "GCR",
       "asset": "tianjin-airlines.svg",
       "type": "icon",
-      "source": "https://www.szairport.com/szairport/hkgs/202008/71e1ebd8a05c40a3ba3a7e1af4ed4c82/images/74c6d95c23d8448488bc1910f41cc248.png",
-      "bytes": 5959,
-      "sha256": "ceff5179e3c23602014277ea843de829ef5a79e18aa41e8e692994e257502af9"
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf",
+      "bytes": 1598,
+      "sha256": "ccd4614a71fee1aeb970304eb9cef71e2f58a32af0ed3b2414647bb624b74c8c"
     },
     {
       "slug": "urumqi-air",
@@ -1831,9 +1840,9 @@
       "icao": "TBA",
       "asset": "xizang-airlines.svg",
       "type": "icon",
-      "source": "https://www.tibetairlines.com.cn/stdair/airline/tv/images/logo.png",
-      "bytes": 4442,
-      "sha256": "9d9338d742c00fc89d75e881e1cc55e41e92f0746376303c0079a2390367a215"
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf",
+      "bytes": 3096,
+      "sha256": "674c638216ab2ef31b1b4edc7aad9397cb6ebcbff2725787b955753ebe12caaf"
     },
     {
       "slug": "shanghai-airlines",
@@ -1841,9 +1850,9 @@
       "icao": "CSH",
       "asset": "shanghai-airlines.svg",
       "type": "icon",
-      "source": "https://www.shanghaiairport.com/uploadfiles/2022/10/20221014170108126.png",
-      "bytes": 5371,
-      "sha256": "09bcc24cd18c23413ac22739d76eb23852257858f0816dda2e76072eee1d9025"
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf",
+      "bytes": 1729,
+      "sha256": "33f8b4ace2c71d0f1ea7692817fa9353afdcd0b881cb195c61be7da1efc9fb5a"
     },
     {
       "slug": "grand-china-air",
@@ -2184,6 +2193,536 @@
       "source": "https://www.shanghaiairport.com/uploadfiles/2024/05/20240523143337317.png?NDhkMTIxZTY2ZWZjNDYwNDkyMjRkODE2YTNmYzg5MS5wbmc=",
       "bytes": 5665,
       "sha256": "3f9cd0148a15c29b86f0a4f22b50b56b01a85f42e9deba3256d4de51cae5c3cc"
+    },
+    {
+      "slug": "air-botswana",
+      "iata": "BP",
+      "icao": "BOT",
+      "asset": "air-botswana.svg",
+      "type": "icon",
+      "source": "https://cdn.jsdelivr.net/npm/soaring-symbols@0.6.1/dist/airlines/air-botswana/icon.svg",
+      "bytes": 1086,
+      "sha256": "8a3e4d670a5f867335287ea6574e7dae3567f23062fdf364363ea36fc9d031e2"
+    },
+    {
+      "slug": "ariana-afghan-airlines",
+      "iata": "FG",
+      "icao": "AFG",
+      "asset": "ariana-afghan-airlines.svg",
+      "type": "icon",
+      "source": "https://cdn.jsdelivr.net/npm/soaring-symbols@0.6.1/dist/airlines/ariana-afghan-airlines/icon.svg",
+      "bytes": 2648,
+      "sha256": "d21d11b58690d674d3ffc0937b063897d0eab2940c71e45d157f36c934cf81d0"
+    },
+    {
+      "slug": "belavia",
+      "iata": "B2",
+      "icao": "BRU",
+      "asset": "belavia.svg",
+      "type": "icon",
+      "source": "https://cdn.jsdelivr.net/npm/soaring-symbols@0.6.1/dist/airlines/belavia/icon.svg",
+      "bytes": 4247,
+      "sha256": "6b47eb86456c9090bfc95330f9d5cb2914b5dd3b26b0e17425c7fbd4b60406c7"
+    },
+    {
+      "slug": "bermudair",
+      "iata": "2T",
+      "icao": "BMA",
+      "asset": "bermudair.svg",
+      "type": "icon",
+      "source": "https://cdn.jsdelivr.net/npm/soaring-symbols@0.6.1/dist/airlines/bermudair/icon.svg",
+      "bytes": 268,
+      "sha256": "48aaf2deaebec8c8dddde70ebd43104d0653800e67046fc53a2577d5a571ec00"
+    },
+    {
+      "slug": "biman-bangladesh-airlines",
+      "iata": "BG",
+      "icao": "BBC",
+      "asset": "biman-bangladesh-airlines.svg",
+      "type": "icon",
+      "source": "https://cdn.jsdelivr.net/npm/soaring-symbols@0.6.1/dist/airlines/biman-bangladesh-airlines/icon.svg",
+      "bytes": 1473,
+      "sha256": "69a4586b7324975a9ac811ddfa4d1698bd061136d50d4e82e08c8ef2c94f7177"
+    },
+    {
+      "slug": "bulgaria-air",
+      "iata": "FB",
+      "icao": "LZB",
+      "asset": "bulgaria-air.svg",
+      "type": "icon",
+      "source": "https://cdn.jsdelivr.net/npm/soaring-symbols@0.6.1/dist/airlines/bulgaria-air/icon.svg",
+      "bytes": 2726,
+      "sha256": "30f1a66f6f2f6c028c1df0e409ed4e9a83286022e429ccb670e91411b9e04ba9"
+    },
+    {
+      "slug": "cargolux",
+      "iata": "CV",
+      "icao": "CLX",
+      "asset": "cargolux.svg",
+      "type": "icon",
+      "source": "https://cdn.jsdelivr.net/npm/soaring-symbols@0.6.1/dist/airlines/cargolux/icon.svg",
+      "bytes": 625,
+      "sha256": "8076161470cb8c5debf477b221fa2b8aefd870264126d4e90be1b297759fe7d6"
+    },
+    {
+      "slug": "cargolux-italia",
+      "iata": "C8",
+      "icao": "ICV",
+      "asset": "cargolux-italia.svg",
+      "type": "icon",
+      "source": "https://cdn.jsdelivr.net/npm/soaring-symbols@0.6.1/dist/airlines/cargolux-italia/icon.svg",
+      "bytes": 632,
+      "sha256": "2ff626ec7e5786fdb4f91b3459973f1c39d216d164f943ba5f64ba71bad72627"
+    },
+    {
+      "slug": "cubana-de-aviacion",
+      "iata": "CU",
+      "icao": "CUB",
+      "asset": "cubana-de-aviacion.svg",
+      "type": "icon",
+      "source": "https://cdn.jsdelivr.net/npm/soaring-symbols@0.6.1/dist/airlines/cubana-de-aviacion/icon.svg",
+      "bytes": 355,
+      "sha256": "afb8d8ca5a86a6178a3ab899703f8825010636d22196ecb03bab80689bf22f3e"
+    },
+    {
+      "slug": "cyprus-airways",
+      "iata": "CY",
+      "icao": "CYP",
+      "asset": "cyprus-airways.svg",
+      "type": "icon",
+      "source": "https://cdn.jsdelivr.net/npm/soaring-symbols@0.6.1/dist/airlines/cyprus-airways/icon.svg",
+      "bytes": 1819,
+      "sha256": "7542d06052610a7eb1b1477efb168c5c8b8a734aa93db8c1f4b9b766f39c0e39"
+    },
+    {
+      "slug": "el-al",
+      "iata": "LY",
+      "icao": "ELY",
+      "asset": "el-al.svg",
+      "type": "icon",
+      "source": "https://cdn.jsdelivr.net/npm/soaring-symbols@0.6.1/dist/airlines/el-al/icon.svg",
+      "bytes": 680,
+      "sha256": "b74785a5d6f17c0c035cbf7b7dec6aaaf2253e552f39036c2b4e28a696fcc93c"
+    },
+    {
+      "slug": "latam-cargo-brasil",
+      "iata": "M3",
+      "icao": "LTG",
+      "asset": "latam-cargo-brasil.svg",
+      "type": "icon",
+      "source": "https://cdn.jsdelivr.net/npm/soaring-symbols@0.6.1/dist/airlines/latam-cargo-brasil/icon.svg",
+      "bytes": 1208,
+      "sha256": "948416cc6c5d94faf95a46a0f0b45d62dc76770e0a84d3442ed87b3eca4814d0"
+    },
+    {
+      "slug": "latam-cargo-chile",
+      "iata": "UC",
+      "icao": "LCO",
+      "asset": "latam-cargo-chile.svg",
+      "type": "icon",
+      "source": "https://cdn.jsdelivr.net/npm/soaring-symbols@0.6.1/dist/airlines/latam-cargo-chile/icon.svg",
+      "bytes": 1207,
+      "sha256": "1c9eb91086ba81457e11c7ecd8bd6b0a6d495f7bd1e67e3ab93619458408566b"
+    },
+    {
+      "slug": "latam-cargo-colombia",
+      "iata": "L7",
+      "icao": "LAE",
+      "asset": "latam-cargo-colombia.svg",
+      "type": "icon",
+      "source": "https://cdn.jsdelivr.net/npm/soaring-symbols@0.6.1/dist/airlines/latam-cargo-colombia/icon.svg",
+      "bytes": 1210,
+      "sha256": "59ad26f753209dc535316cfe4580468819429ca4503e5d2f6b36589709c5023a"
+    },
+    {
+      "slug": "nordwind-airlines",
+      "iata": "N4",
+      "icao": "NWS",
+      "asset": "nordwind-airlines.svg",
+      "type": "icon",
+      "source": "https://cdn.jsdelivr.net/npm/soaring-symbols@0.6.1/dist/airlines/nordwind-airlines/icon.svg",
+      "bytes": 352,
+      "sha256": "00206c690eb9e03e89a9b05ab22863304aba83933464583717d92db660cee8ba"
+    },
+    {
+      "slug": "norwegian-air-sweden",
+      "iata": "D8",
+      "icao": "NSZ",
+      "asset": "norwegian-air-sweden.svg",
+      "type": "icon",
+      "source": "https://cdn.jsdelivr.net/npm/soaring-symbols@0.6.1/dist/airlines/norwegian-air-sweden/icon.svg",
+      "bytes": 863,
+      "sha256": "d8645e45bec261c9b495a22c3a602f96329bf5700adff545a93681d88fb9e023"
+    },
+    {
+      "slug": "parata-air",
+      "iata": "WE",
+      "icao": "PTA",
+      "asset": "parata-air.svg",
+      "type": "icon",
+      "source": "https://cdn.jsdelivr.net/npm/soaring-symbols@0.6.1/dist/airlines/parata-air/icon.svg",
+      "bytes": 889,
+      "sha256": "dbfe9227a3c3b54e93b3519b33bb4a23f822226f0eec6747e1d3c6a3768bcaa5"
+    },
+    {
+      "slug": "taag-angola-airlines",
+      "iata": "DT",
+      "icao": "DTA",
+      "asset": "taag-angola-airlines.svg",
+      "type": "icon",
+      "source": "https://cdn.jsdelivr.net/npm/soaring-symbols@0.6.1/dist/airlines/taag-angola-airlines/icon.svg",
+      "bytes": 1082,
+      "sha256": "f7704907610b56bc616a708d441f98842c9824a23eeea5fad4398d418606d64f"
+    },
+    {
+      "slug": "tui-fly-nordic",
+      "iata": "6B",
+      "icao": "BLX",
+      "asset": "tui-fly-nordic.svg",
+      "type": "icon",
+      "source": "https://cdn.jsdelivr.net/npm/soaring-symbols@0.6.1/dist/airlines/tui-fly-nordic/icon.svg",
+      "bytes": 550,
+      "sha256": "0f71eee2a70968da5836f70678e23f06350e77fce3f5b29e4bc404cbecb9f6e9"
+    },
+    {
+      "slug": "genghis-khan-airlines",
+      "iata": "9D",
+      "icao": "NMG",
+      "asset": "genghis-khan-airlines.svg",
+      "type": "icon",
+      "source": "https://logohub.afengblog.com/logos/library/svglogo/airline/GenghisKhanAirlines.svg",
+      "bytes": 10760,
+      "sha256": "07f43755e9b93c475d90f64ac7bf8bbb0773a3b4e69eeb5788a48fe8c765e872"
+    },
+    {
+      "slug": "salamair",
+      "iata": "OV",
+      "icao": "OMS",
+      "asset": "salamair.svg",
+      "type": "icon",
+      "source": "https://images.kiwi.com/airlines/128/OV.png",
+      "bytes": 7861,
+      "sha256": "d410c930c0df636b70273866fd25e39f0cecfa5643808fd0d7ef92edef3ccd92"
+    },
+    {
+      "slug": "cambodia-airways",
+      "iata": "KR",
+      "icao": "KME",
+      "asset": "cambodia-airways.svg",
+      "type": "icon",
+      "source": "https://images.kiwi.com/airlines/128/KR.png",
+      "bytes": 19399,
+      "sha256": "b3ade572d696d140b18b5c1dcf18f777853022f83b3561225a594c0c2c167ea4"
+    },
+    {
+      "slug": "himalaya-airlines",
+      "iata": "H9",
+      "icao": "HIM",
+      "asset": "himalaya-airlines.svg",
+      "type": "icon",
+      "source": "https://images.kiwi.com/airlines/128/H9.png",
+      "bytes": 32146,
+      "sha256": "68920d681ae4e70ccb33b65112f8b3507f59b26a3ed9a5bb1692b8b33d0aca28"
+    },
+    {
+      "slug": "air-cambodia",
+      "iata": "K6",
+      "icao": "KHV",
+      "asset": "air-cambodia.svg",
+      "type": "icon",
+      "source": "https://cdn.gotest.app/K6-Cambodia/pages/2026/1/28/nQEUSiCompanyLogoEnglish.jpg",
+      "bytes": 14589,
+      "sha256": "36f3c743462195685ece09235d675be55a43421709ca33fa29d80d7c25a943f1"
+    },
+    {
+      "slug": "hunnu-air",
+      "iata": "MR",
+      "icao": "MML",
+      "asset": "hunnu-air.svg",
+      "type": "icon",
+      "source": "https://images.kiwi.com/airlines/128/MR.png",
+      "bytes": 17116,
+      "sha256": "649d811656a5382af6aa1a8a1b6387380d3be11204bad4b7e8c3d905e51182e5"
+    },
+    {
+      "slug": "pakistan-international-airlines",
+      "iata": "PK",
+      "icao": "PIA",
+      "asset": "pakistan-international-airlines.svg",
+      "type": "icon",
+      "source": "https://images.kiwi.com/airlines/128/PK.png",
+      "bytes": 32630,
+      "sha256": "953c771c14d188e50759decb75c1ada2b5a1a259478f185a086bbd19b06e3705"
+    },
+    {
+      "slug": "airlink",
+      "iata": "4Z",
+      "icao": "LNK",
+      "asset": "airlink.svg",
+      "type": "icon",
+      "source": "https://images.kiwi.com/airlines/128/4Z.png",
+      "bytes": 13475,
+      "sha256": "6fbff57c37132c8cf9bab7a61c15d070d1099c81caaa33fa1a47597c30b0e372"
+    },
+    {
+      "slug": "middle-east-airlines",
+      "iata": "ME",
+      "icao": "MEA",
+      "asset": "middle-east-airlines.svg",
+      "type": "icon",
+      "source": "https://images.kiwi.com/airlines/128/ME.png",
+      "bytes": 29799,
+      "sha256": "96473846fdfc843d29af21aafcddec4d1d97a126f360e25823d3ce7ce569c560"
+    },
+    {
+      "slug": "sun-country-airlines",
+      "iata": "SY",
+      "icao": "SCX",
+      "asset": "sun-country-airlines.svg",
+      "type": "icon",
+      "source": "https://images.kiwi.com/airlines/128/SY.png",
+      "bytes": 14710,
+      "sha256": "b4821f7428649db66b70177e48265b73e5134a706425f4877df96e21e20b87f6"
+    },
+    {
+      "slug": "solaseed-air",
+      "iata": "6J",
+      "icao": "SNJ",
+      "asset": "solaseed-air.svg",
+      "type": "icon",
+      "source": "https://images.kiwi.com/airlines/128/6J.png",
+      "bytes": 6073,
+      "sha256": "b1235c267c45265584445f431862d2615bee54643f34c23d8223e426749845f4"
+    },
+    {
+      "slug": "fly-jinnah",
+      "iata": "9P",
+      "icao": "FJL",
+      "asset": "fly-jinnah.svg",
+      "type": "icon",
+      "source": "https://images.kiwi.com/airlines/128/9P.png",
+      "bytes": 11386,
+      "sha256": "b8281aee7699980c80998ca96dce2215424b71bdba02d4fc5e5b1685281d2f44"
+    },
+    {
+      "slug": "intercaribbean-airways",
+      "iata": "JY",
+      "icao": "IWY",
+      "asset": "intercaribbean-airways.svg",
+      "type": "icon",
+      "source": "https://images.kiwi.com/airlines/128/JY.png",
+      "bytes": 19218,
+      "sha256": "444a75c379f7ab31c77f30ffe3bdeceb05a285be8308598c2e1beddc0490cf41"
+    },
+    {
+      "slug": "jetsmart",
+      "iata": "JA",
+      "icao": "JAT",
+      "asset": "jetsmart.svg",
+      "type": "icon",
+      "source": "https://images.kiwi.com/airlines/128/JA.png",
+      "bytes": 3886,
+      "sha256": "3aeb2630153ff8d8a9ef7a85c09efea8163725d92e8892225d66f28bbeee79a9"
+    },
+    {
+      "slug": "iberia-express",
+      "iata": "I2",
+      "icao": "IBS",
+      "asset": "iberia-express.svg",
+      "type": "icon",
+      "source": "https://images.kiwi.com/airlines/128/I2.png",
+      "bytes": 5075,
+      "sha256": "06a54045e5df42df010965d5e6e39cc08fc5c299df31be586583d4315ebff414"
+    },
+    {
+      "slug": "air-seoul",
+      "iata": "RS",
+      "icao": "ASV",
+      "asset": "air-seoul.svg",
+      "type": "icon",
+      "source": "https://images.kiwi.com/airlines/128/RS.png",
+      "bytes": 8333,
+      "sha256": "b3ae3ed238f2da84539e8e90a73078a5cad896a2a4e1920925c0581ef1365b33"
+    },
+    {
+      "slug": "nepal-airlines",
+      "iata": "RA",
+      "icao": "RNA",
+      "asset": "nepal-airlines.svg",
+      "type": "icon",
+      "source": "https://images.kiwi.com/airlines/128/RA.png",
+      "bytes": 22475,
+      "sha256": "7d0627790bbf7fd32e9a6d5cab5bc9968164192b9c3b01811813d7641f8ccb8a"
+    },
+    {
+      "slug": "spring-airlines-japan",
+      "iata": "IJ",
+      "icao": "SJO",
+      "asset": "spring-airlines-japan.svg",
+      "type": "icon",
+      "source": "https://images.kiwi.com/airlines/128/IJ.png",
+      "bytes": 8784,
+      "sha256": "aede32d1f5331de9b6a4771117e2b0fe4fffb22a23e215fadcf8759677ff96d7"
+    },
+    {
+      "slug": "turkmenistan-airlines",
+      "iata": "T5",
+      "icao": "TUA",
+      "asset": "turkmenistan-airlines.svg",
+      "type": "icon",
+      "source": "https://images.kiwi.com/airlines/128/T5.png",
+      "bytes": 28905,
+      "sha256": "09f48d4db722da6e9faf8d1a19f72d26b4f9169da9bb86b980a99df75efa0920"
+    },
+    {
+      "slug": "solomon-airlines",
+      "iata": "IE",
+      "icao": "SOL",
+      "asset": "solomon-airlines.svg",
+      "type": "icon",
+      "source": "https://images.kiwi.com/airlines/128/IE.png",
+      "bytes": 15331,
+      "sha256": "1a4006069e2f4bb43c0b5b61a30fc557566bb9578bd0df5e76b940a4db1c1c6f"
+    },
+    {
+      "slug": "caribbean-airlines",
+      "iata": "BW",
+      "icao": "BWA",
+      "asset": "caribbean-airlines.svg",
+      "type": "icon",
+      "source": "https://images.kiwi.com/airlines/128/BW.png",
+      "bytes": 10052,
+      "sha256": "c8b4586d57ff40308f15de16a2131c7fea194ad1d9a305451e0c5fc4e0b8af68"
+    },
+    {
+      "slug": "aircalin",
+      "iata": "SB",
+      "icao": "ACI",
+      "asset": "aircalin.svg",
+      "type": "icon",
+      "source": "https://images.kiwi.com/airlines/128/SB.png",
+      "bytes": 26585,
+      "sha256": "f8574ce782d3621f5c75fcc11f96d345c2bbea90e524030c82e9bfef23d8b5c9"
+    },
+    {
+      "slug": "croatia-airlines",
+      "iata": "OU",
+      "icao": "CTN",
+      "asset": "croatia-airlines.svg",
+      "type": "icon",
+      "source": "https://images.kiwi.com/airlines/128/OU.png",
+      "bytes": 16651,
+      "sha256": "20546816cd2032a50ebe6f56be94f5648b2587eca0569bbe45ba27c90985483e"
+    },
+    {
+      "slug": "aeroitalia",
+      "iata": "XZ",
+      "icao": "AEZ",
+      "asset": "aeroitalia.svg",
+      "type": "icon",
+      "source": "https://images.kiwi.com/airlines/128/XZ.png",
+      "bytes": 11898,
+      "sha256": "51eb0af16fbc20e4742430241eac0d6d596fe2308341d8ce92eced049cf5706d"
+    },
+    {
+      "slug": "french-bee",
+      "iata": "BF",
+      "icao": "FBU",
+      "asset": "french-bee.svg",
+      "type": "icon",
+      "source": "https://images.kiwi.com/airlines/128/BF.png",
+      "bytes": 3984,
+      "sha256": "5553dde384917b544c1920477a8bbcadbda3ab9a36226646942d5bdde38c997a"
+    },
+    {
+      "slug": "china-cargo-airlines",
+      "iata": "CK",
+      "icao": "CKK",
+      "asset": "china-cargo-airlines.svg",
+      "type": "icon",
+      "source": "https://www.airport.kr/sites/ap_ko/atchmnfl/aamAac/20180111035929810_0.png",
+      "bytes": 4498,
+      "sha256": "f4cc1c61f6854fc69111f9a2655218ef0bcef295c8f63f3674e7820d8aa0236b"
+    },
+    {
+      "slug": "jiangsu-jd-cargo-airlines",
+      "iata": "JG",
+      "icao": "JDL",
+      "asset": "jiangsu-jd-cargo-airlines.svg",
+      "type": "icon",
+      "source": "https://www.airport.kr/sites/ap_ko/atchmnfl/aamAac/20240710165104383_0.PNG",
+      "bytes": 7539,
+      "sha256": "f1f697674ee4151239fe2c6ff3a45308005a615d4169e1c22e9c0fcc647c9408"
+    },
+    {
+      "slug": "central-airlines",
+      "iata": "I9",
+      "icao": "HLF",
+      "asset": "central-airlines.svg",
+      "type": "icon",
+      "source": "https://www.airport.kr/sites/ap_ko/atchmnfl/aamAac/20230511153137165_0.png",
+      "bytes": 10409,
+      "sha256": "6d5894045b028c959362890136fd209771f011de532331e3576c23394dc54c9f"
+    },
+    {
+      "slug": "airasia-x",
+      "iata": "D7",
+      "icao": "XAX",
+      "asset": "airasia-x.svg",
+      "type": "icon",
+      "source": "https://www.hongkongairport.com/iwov-resources/image/flights/airline-information/wmoxax.gif",
+      "bytes": 16255,
+      "sha256": "8ebe4758a76533c489af211445e10e8da9bd5c9f9f562c92d242a84fac5d2b5a"
+    },
+    {
+      "slug": "masair",
+      "iata": "M7",
+      "icao": "MAA",
+      "asset": "masair.svg",
+      "type": "icon",
+      "source": "https://www.airport.kr/sites/ap_ko/atchmnfl/aamAac/1750137822835100.png",
+      "bytes": 12039,
+      "sha256": "504338ebd70121814832dfa3f8f5f932b44d7120a437608b1927f8df037c9123"
+    },
+    {
+      "slug": "allegiant-air",
+      "iata": "G4",
+      "icao": "AAY",
+      "asset": "allegiant-air.svg",
+      "type": "icon",
+      "source": "https://images.kiwi.com/airlines/128/G4.png",
+      "bytes": 5301,
+      "sha256": "9c90103061cdf9f0079fe69ed652ee318d75ef4ca6387989d5e8d4331b9c02b3"
+    },
+    {
+      "slug": "norse-atlantic-airways",
+      "iata": "N0",
+      "icao": "NBT",
+      "asset": "norse-atlantic-airways.svg",
+      "type": "icon",
+      "source": "https://images.kiwi.com/airlines/128/N0.png",
+      "bytes": 5956,
+      "sha256": "a38beb029b82f416006b1814584fd8b324d7589d3a319135a4dca12c14504ff2"
+    },
+    {
+      "slug": "nok-air",
+      "iata": "DD",
+      "icao": "NOK",
+      "asset": "nok-air.svg",
+      "type": "icon",
+      "source": "https://images.kiwi.com/airlines/128/DD.png",
+      "bytes": 9815,
+      "sha256": "009459b3e49ea778f5bfcaf98bc0c0c515f00e2890a5b75f3fb355aa3d17ca3c"
+    },
+    {
+      "slug": "aero-mongolia",
+      "iata": "M0",
+      "icao": "MNG",
+      "asset": "aero-mongolia.svg",
+      "type": "icon",
+      "source": "https://www.airport.kr/sites/ap_ko/atchmnfl/aamAac/20230707085147444_0.png",
+      "bytes": 10808,
+      "sha256": "01da7cdc7f6bdc0d46b10b1ad15daa95e4e44acc607f5a1e55ff8e74e12d4151"
     }
   ]
 }

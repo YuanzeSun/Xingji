@@ -1,6 +1,6 @@
 # 航司 logo 库
 
-`assets/airline-logos/` 收录 [Soaring Symbols](https://github.com/soaring-symbols/soaring-symbols) 和航司、机场官网的标志。独立图标使用透明的 24×24 SVG，完整标识裁掉外围空白，保留文字组合的原始宽高比。
+`assets/airline-logos/` 收录 [Soaring Symbols](https://github.com/soaring-symbols/soaring-symbols)、航司、机场和航旅平台公开的标志。独立图标使用透明的 24×24 SVG，完整标识裁掉外围空白，保留文字组合的原始宽高比。
 
 `src/data/airline-logos.js` 是项目内置副本，按已填写的航司中文名、英文名、别名、IATA 或 ICAO 代码精确匹配。中文别名关联使用已有航司参考库，代码重用产生歧义时不强行匹配；不根据航班号前缀猜测航司。未收录或无法唯一匹配时仍显示航司名称，不展示其他公司的图案。
 

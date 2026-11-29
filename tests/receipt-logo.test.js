@@ -105,7 +105,8 @@ test('the light boarding header places standalone icons directly on the paper an
 test('common Chinese airlines and the new regional marks resolve to standalone watermark icons', () => {
   const airlines = [['吉祥航空','HO'], ['祥鹏航空','8L'], ['长龙航空','GJ'], ['西藏航空','TV'],
     ['中国联航','KN'], ['西部航空','PN'], ['上海航空','FM'], ['桂林航空','GT'], ['北部湾航空','GX'],
-    ['香港航空','HX'], ['大湾区航空','HB'], ['澳门航空','NX'], ['华信航空','AE'], ['立荣航空','B7']];
+    ['香港航空','HX'], ['大湾区航空','HB'], ['澳门航空','NX'], ['华信航空','AE'], ['立荣航空','B7'],
+    ['天骄航空','9D'], ['中国货运航空','CK'], ['中州航空','I9'], ['江苏京东货运航空','JG']];
   for (const [name, code] of airlines) {
     const logo = airlineLogo(name);
     assert.equal(logo?.code, code, name);
@@ -115,7 +116,8 @@ test('common Chinese airlines and the new regional marks resolve to standalone w
 
 test('major overseas carriers use their own standalone marks', () => {
   for (const [airline, code] of [['济州航空','7C'], ['釜山航空','BX'], ['俄罗斯航空','SU'], ['乌兹别克斯坦航空','HY'],
-    ['海湾航空','GF'], ['印度航空快运','IX'], ['Alaska Airlines','AS'], ['Hawaiian Airlines','HA'], ['TUI Airways','BY']]) {
+    ['海湾航空','GF'], ['印度航空快运','IX'], ['Alaska Airlines','AS'], ['Hawaiian Airlines','HA'], ['TUI Airways','BY'],
+    ['首尔航空','RS'], ['柬埔寨吴哥航空','K6'], ['Parata Air','WE']]) {
     assert.equal(airlineLogo(airline)?.code, code, airline);
     assert.ok(airlineLogo(code)?.icon?.image, code);
   }

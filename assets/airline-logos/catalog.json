@@ -126,7 +126,8 @@
       "icao": "CCA",
       "aliases": [],
       "type": "icon",
-      "file": "air-china.svg"
+      "file": "air-china.svg",
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf"
     },
     {
       "name": "Air Dolomiti",
@@ -431,7 +432,8 @@
       "icao": "CES",
       "aliases": [],
       "type": "icon",
-      "file": "china-eastern-airlines.svg"
+      "file": "china-eastern-airlines.svg",
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf"
     },
     {
       "name": "China Southern Airlines",
@@ -440,7 +442,8 @@
       "icao": "CSN",
       "aliases": [],
       "type": "icon",
-      "file": "china-southern-airlines.svg"
+      "file": "china-southern-airlines.svg",
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf"
     },
     {
       "name": "Condor",
@@ -647,7 +650,8 @@
       "icao": "CHH",
       "aliases": [],
       "type": "icon",
-      "file": "hainan-airlines.svg"
+      "file": "hainan-airlines.svg",
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf"
     },
     {
       "name": "Hawaiian Airlines",
@@ -790,7 +794,8 @@
       "icao": "DKH",
       "aliases": [],
       "type": "icon",
-      "file": "juneyao-air.svg"
+      "file": "juneyao-air.svg",
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf"
     },
     {
       "name": "Kenya Airways",
@@ -1144,7 +1149,8 @@
       "icao": "CDG",
       "aliases": [],
       "type": "icon",
-      "file": "shandong-airlines.svg"
+      "file": "shandong-airlines.svg",
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf"
     },
     {
       "name": "Shenzhen Airlines",
@@ -1153,7 +1159,8 @@
       "icao": "CSZ",
       "aliases": [],
       "type": "icon",
-      "file": "shenzhen-airlines.svg"
+      "file": "shenzhen-airlines.svg",
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf"
     },
     {
       "name": "Sichuan Airlines",
@@ -1162,7 +1169,8 @@
       "icao": "CSC",
       "aliases": [],
       "type": "icon",
-      "file": "sichuan-airlines.svg"
+      "file": "sichuan-airlines.svg",
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf"
     },
     {
       "name": "Singapore Airlines",
@@ -1450,7 +1458,8 @@
       "icao": "CXA",
       "aliases": [],
       "type": "icon",
-      "file": "xiamenair.svg"
+      "file": "xiamenair.svg",
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf"
     },
     {
       "name": "9 Air",
@@ -1515,7 +1524,7 @@
       ],
       "type": "icon",
       "file": "chengdu-airlines.svg",
-      "source": "https://www.cdal.com.cn/stdair/airline/eu/images/logo.png"
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf"
     },
     {
       "name": "China Express Airlines",
@@ -1528,7 +1537,7 @@
       ],
       "type": "icon",
       "file": "china-express-airlines.svg",
-      "source": "https://www.szairport.com/szairport/hkgs/202008/420e7f8a9937442b9b7a12e1575685df/images/7abb76a007e4493c98bf13555cda8475.png"
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf"
     },
     {
       "name": "China United Airlines",
@@ -1554,7 +1563,7 @@
       ],
       "type": "icon",
       "file": "chongqing-airlines.svg",
-      "source": "https://www.szairport.com/szairport/hkgs/202008/3442db05553c43208d97ecc315dc7a21/images/0a8ac6996fe64a77beb72f76909d8a20.png"
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf"
     },
     {
       "name": "Colorful Guizhou Airlines",
@@ -1567,7 +1576,7 @@
       ],
       "type": "icon",
       "file": "colorful-guizhou-airlines.svg",
-      "source": "https://www.szairport.com/szairport/hkgs/202208/fbff81efafff465dadda0dfe88cfbd6c/images/107e802a34324673960d9beff4cfbd75.png"
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf"
     },
     {
       "name": "Donghai Airlines",
@@ -1580,7 +1589,7 @@
       ],
       "type": "icon",
       "file": "donghai-airlines.svg",
-      "source": "https://www.szairport.com/szairport/hkgs/202008/8e529bb400f847b9936ad25250f43405/images/2dee090a955b44889b780de9a45fe882.png"
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf"
     },
     {
       "name": "Fuzhou Airlines",
@@ -1593,7 +1602,7 @@
       ],
       "type": "icon",
       "file": "fuzhou-airlines.svg",
-      "source": "https://www.szairport.com/szairport/hkgs/202008/ccc2a811e5f94b629ab7998dab5a49eb/images/52a82d9133bb49f781f7c5216c3c424b.png"
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf"
     },
     {
       "name": "GX Airlines",
@@ -1636,7 +1645,7 @@
       ],
       "type": "icon",
       "file": "jiangxi-air.svg",
-      "source": "https://www.szairport.com/szairport/hkgs/202008/3da8ffa5286d4ba6b0719e1714033cec/images/c0e77863ab21405c9d7c3450bbbcdfa7.png"
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf"
     },
     {
       "name": "Kunming Airlines",
@@ -1649,7 +1658,7 @@
       ],
       "type": "icon",
       "file": "kunming-airlines.svg",
-      "source": "https://www.szairport.com/szairport/hkgs/202008/c4c38d9161d7416792005c2ab74848ce/images/6f536f3b22144b72894fb1c2421c6456.png"
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf"
     },
     {
       "name": "LJ Air",
@@ -1675,7 +1684,7 @@
       ],
       "type": "icon",
       "file": "loong-air.svg",
-      "source": "https://www.szairport.com/szairport/hkgs/202008/f4dff1615bcb4bb287f938ca692a0482/images/cc4fa1a048b0445c801e787b99de2306.png"
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf"
     },
     {
       "name": "Lucky Air",
@@ -1688,7 +1697,7 @@
       ],
       "type": "icon",
       "file": "lucky-air.svg",
-      "source": "https://www.luckyair.net/_next/static/media/logo.8L.c23b3b5d.png"
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf"
     },
     {
       "name": "Okay Airways",
@@ -1701,7 +1710,7 @@
       ],
       "type": "icon",
       "file": "okay-airways.svg",
-      "source": "https://www.szairport.com/szairport/hkgs/202008/38c73a555de34f23b68d3dfc1b9e4329/images/165ef70b7bd4413f867f58167340af1e.png"
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf"
     },
     {
       "name": "Qingdao Airlines",
@@ -1714,7 +1723,7 @@
       ],
       "type": "icon",
       "file": "qingdao-airlines.svg",
-      "source": "https://www.qdairlines.com/favicon.ico"
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf"
     },
     {
       "name": "Ruili Airlines",
@@ -1727,7 +1736,7 @@
       ],
       "type": "icon",
       "file": "ruili-airlines.svg",
-      "source": "https://www.szairport.com/szairport/hkgs/202403/50e1584e483d43dbae52f324ff553a24/images/48815f340438459484b4d3b1007149a2.jpeg"
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf"
     },
     {
       "name": "Spring Airlines",
@@ -1753,7 +1762,7 @@
       ],
       "type": "icon",
       "file": "suparna-airlines.svg",
-      "source": "https://www.szairport.com/szairport/hkgs/202008/e9fa0b6bfb414ecc85a1471a37b22052/images/6b06b0a212bb48579a0bfd10011c04da.png"
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf"
     },
     {
       "name": "Tianjin Airlines",
@@ -1766,7 +1775,7 @@
       ],
       "type": "icon",
       "file": "tianjin-airlines.svg",
-      "source": "https://www.szairport.com/szairport/hkgs/202008/71e1ebd8a05c40a3ba3a7e1af4ed4c82/images/74c6d95c23d8448488bc1910f41cc248.png"
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf"
     },
     {
       "name": "Urumqi Air",
@@ -1807,7 +1816,7 @@
       ],
       "type": "icon",
       "file": "xizang-airlines.svg",
-      "source": "https://www.tibetairlines.com.cn/stdair/airline/tv/images/logo.png"
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf"
     },
     {
       "slug": "shanghai-airlines",
@@ -1820,7 +1829,7 @@
       ],
       "type": "icon",
       "file": "shanghai-airlines.svg",
-      "source": "https://www.shanghaiairport.com/uploadfiles/2022/10/20221014170108126.png"
+      "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf"
     },
     {
       "slug": "grand-china-air",
@@ -2242,6 +2251,608 @@
       "type": "icon",
       "file": "rossiya-airlines.svg",
       "source": "https://www.shanghaiairport.com/uploadfiles/2024/05/20240523143337317.png?NDhkMTIxZTY2ZWZjNDYwNDkyMjRkODE2YTNmYzg5MS5wbmc="
+    },
+    {
+      "name": "Air Botswana",
+      "slug": "air-botswana",
+      "iata": "BP",
+      "icao": "BOT",
+      "aliases": [],
+      "type": "icon",
+      "file": "air-botswana.svg",
+      "source": "https://cdn.jsdelivr.net/npm/soaring-symbols@0.6.1/dist/airlines/air-botswana/icon.svg"
+    },
+    {
+      "name": "Ariana Afghan Airlines",
+      "slug": "ariana-afghan-airlines",
+      "iata": "FG",
+      "icao": "AFG",
+      "aliases": [],
+      "type": "icon",
+      "file": "ariana-afghan-airlines.svg",
+      "source": "https://cdn.jsdelivr.net/npm/soaring-symbols@0.6.1/dist/airlines/ariana-afghan-airlines/icon.svg"
+    },
+    {
+      "name": "Belavia",
+      "slug": "belavia",
+      "iata": "B2",
+      "icao": "BRU",
+      "aliases": [],
+      "type": "icon",
+      "file": "belavia.svg",
+      "source": "https://cdn.jsdelivr.net/npm/soaring-symbols@0.6.1/dist/airlines/belavia/icon.svg"
+    },
+    {
+      "name": "BermudAir",
+      "slug": "bermudair",
+      "iata": "2T",
+      "icao": "BMA",
+      "aliases": [],
+      "type": "icon",
+      "file": "bermudair.svg",
+      "source": "https://cdn.jsdelivr.net/npm/soaring-symbols@0.6.1/dist/airlines/bermudair/icon.svg"
+    },
+    {
+      "name": "Biman Bangladesh Airlines",
+      "slug": "biman-bangladesh-airlines",
+      "iata": "BG",
+      "icao": "BBC",
+      "aliases": [],
+      "type": "icon",
+      "file": "biman-bangladesh-airlines.svg",
+      "source": "https://cdn.jsdelivr.net/npm/soaring-symbols@0.6.1/dist/airlines/biman-bangladesh-airlines/icon.svg"
+    },
+    {
+      "name": "Bulgaria Air",
+      "slug": "bulgaria-air",
+      "iata": "FB",
+      "icao": "LZB",
+      "aliases": [],
+      "type": "icon",
+      "file": "bulgaria-air.svg",
+      "source": "https://cdn.jsdelivr.net/npm/soaring-symbols@0.6.1/dist/airlines/bulgaria-air/icon.svg"
+    },
+    {
+      "name": "Cargolux",
+      "slug": "cargolux",
+      "iata": "CV",
+      "icao": "CLX",
+      "aliases": [],
+      "type": "icon",
+      "file": "cargolux.svg",
+      "source": "https://cdn.jsdelivr.net/npm/soaring-symbols@0.6.1/dist/airlines/cargolux/icon.svg"
+    },
+    {
+      "name": "Cargolux Italia",
+      "slug": "cargolux-italia",
+      "iata": "C8",
+      "icao": "ICV",
+      "aliases": [],
+      "type": "icon",
+      "file": "cargolux-italia.svg",
+      "source": "https://cdn.jsdelivr.net/npm/soaring-symbols@0.6.1/dist/airlines/cargolux-italia/icon.svg"
+    },
+    {
+      "name": "Cubana de Aviación",
+      "slug": "cubana-de-aviacion",
+      "iata": "CU",
+      "icao": "CUB",
+      "aliases": [],
+      "type": "icon",
+      "file": "cubana-de-aviacion.svg",
+      "source": "https://cdn.jsdelivr.net/npm/soaring-symbols@0.6.1/dist/airlines/cubana-de-aviacion/icon.svg"
+    },
+    {
+      "name": "Cyprus Airways",
+      "slug": "cyprus-airways",
+      "iata": "CY",
+      "icao": "CYP",
+      "aliases": [],
+      "type": "icon",
+      "file": "cyprus-airways.svg",
+      "source": "https://cdn.jsdelivr.net/npm/soaring-symbols@0.6.1/dist/airlines/cyprus-airways/icon.svg"
+    },
+    {
+      "name": "El Al",
+      "slug": "el-al",
+      "iata": "LY",
+      "icao": "ELY",
+      "aliases": [],
+      "type": "icon",
+      "file": "el-al.svg",
+      "source": "https://cdn.jsdelivr.net/npm/soaring-symbols@0.6.1/dist/airlines/el-al/icon.svg"
+    },
+    {
+      "name": "LATAM Cargo Brasil",
+      "slug": "latam-cargo-brasil",
+      "iata": "M3",
+      "icao": "LTG",
+      "aliases": [],
+      "type": "icon",
+      "file": "latam-cargo-brasil.svg",
+      "source": "https://cdn.jsdelivr.net/npm/soaring-symbols@0.6.1/dist/airlines/latam-cargo-brasil/icon.svg"
+    },
+    {
+      "name": "LATAM Cargo Chile",
+      "slug": "latam-cargo-chile",
+      "iata": "UC",
+      "icao": "LCO",
+      "aliases": [],
+      "type": "icon",
+      "file": "latam-cargo-chile.svg",
+      "source": "https://cdn.jsdelivr.net/npm/soaring-symbols@0.6.1/dist/airlines/latam-cargo-chile/icon.svg"
+    },
+    {
+      "name": "LATAM Cargo Colombia",
+      "slug": "latam-cargo-colombia",
+      "iata": "L7",
+      "icao": "LAE",
+      "aliases": [],
+      "type": "icon",
+      "file": "latam-cargo-colombia.svg",
+      "source": "https://cdn.jsdelivr.net/npm/soaring-symbols@0.6.1/dist/airlines/latam-cargo-colombia/icon.svg"
+    },
+    {
+      "name": "Nordwind Airlines",
+      "slug": "nordwind-airlines",
+      "iata": "N4",
+      "icao": "NWS",
+      "aliases": [],
+      "type": "icon",
+      "file": "nordwind-airlines.svg",
+      "source": "https://cdn.jsdelivr.net/npm/soaring-symbols@0.6.1/dist/airlines/nordwind-airlines/icon.svg"
+    },
+    {
+      "name": "Norwegian Air Sweden",
+      "slug": "norwegian-air-sweden",
+      "iata": "D8",
+      "icao": "NSZ",
+      "aliases": [],
+      "type": "icon",
+      "file": "norwegian-air-sweden.svg",
+      "source": "https://cdn.jsdelivr.net/npm/soaring-symbols@0.6.1/dist/airlines/norwegian-air-sweden/icon.svg"
+    },
+    {
+      "name": "Parata Air",
+      "slug": "parata-air",
+      "iata": "WE",
+      "icao": "PTA",
+      "aliases": [],
+      "type": "icon",
+      "file": "parata-air.svg",
+      "source": "https://cdn.jsdelivr.net/npm/soaring-symbols@0.6.1/dist/airlines/parata-air/icon.svg"
+    },
+    {
+      "name": "TAAG Angola Airlines",
+      "slug": "taag-angola-airlines",
+      "iata": "DT",
+      "icao": "DTA",
+      "aliases": [],
+      "type": "icon",
+      "file": "taag-angola-airlines.svg",
+      "source": "https://cdn.jsdelivr.net/npm/soaring-symbols@0.6.1/dist/airlines/taag-angola-airlines/icon.svg"
+    },
+    {
+      "name": "TUI fly Nordic",
+      "slug": "tui-fly-nordic",
+      "iata": "6B",
+      "icao": "BLX",
+      "aliases": [],
+      "type": "icon",
+      "file": "tui-fly-nordic.svg",
+      "source": "https://cdn.jsdelivr.net/npm/soaring-symbols@0.6.1/dist/airlines/tui-fly-nordic/icon.svg"
+    },
+    {
+      "name": "Genghis Khan Airlines",
+      "slug": "genghis-khan-airlines",
+      "iata": "9D",
+      "icao": "NMG",
+      "aliases": [
+        "Tianjiao Airlines",
+        "天骄航空",
+        "天驕航空"
+      ],
+      "type": "icon",
+      "file": "genghis-khan-airlines.svg",
+      "source": "https://logohub.afengblog.com/logos/library/svglogo/airline/GenghisKhanAirlines.svg"
+    },
+    {
+      "name": "SalamAir",
+      "slug": "salamair",
+      "iata": "OV",
+      "icao": "OMS",
+      "aliases": [
+        "萨拉姆航空"
+      ],
+      "type": "icon",
+      "file": "salamair.svg",
+      "source": "https://images.kiwi.com/airlines/128/OV.png"
+    },
+    {
+      "name": "Cambodia Airways",
+      "slug": "cambodia-airways",
+      "iata": "KR",
+      "icao": "KME",
+      "aliases": [
+        "柬埔寨航空 (2017年)"
+      ],
+      "type": "icon",
+      "file": "cambodia-airways.svg",
+      "source": "https://images.kiwi.com/airlines/128/KR.png"
+    },
+    {
+      "name": "Himalaya Airlines",
+      "slug": "himalaya-airlines",
+      "iata": "H9",
+      "icao": "HIM",
+      "aliases": [
+        "喜马拉雅航空"
+      ],
+      "type": "icon",
+      "file": "himalaya-airlines.svg",
+      "source": "https://images.kiwi.com/airlines/128/H9.png"
+    },
+    {
+      "name": "Air Cambodia",
+      "slug": "air-cambodia",
+      "iata": "K6",
+      "icao": "KHV",
+      "aliases": [
+        "Cambodia Angkor Air",
+        "柬埔寨吳哥航空",
+        "柬埔寨吴哥航空",
+        "柬埔寨国家航空"
+      ],
+      "type": "icon",
+      "file": "air-cambodia.svg",
+      "source": "https://cdn.gotest.app/K6-Cambodia/pages/2026/1/28/nQEUSiCompanyLogoEnglish.jpg"
+    },
+    {
+      "name": "Hunnu Air",
+      "slug": "hunnu-air",
+      "iata": "MR",
+      "icao": "MML",
+      "aliases": [
+        "匈奴航空"
+      ],
+      "type": "icon",
+      "file": "hunnu-air.svg",
+      "source": "https://images.kiwi.com/airlines/128/MR.png"
+    },
+    {
+      "name": "Pakistan International Airlines",
+      "slug": "pakistan-international-airlines",
+      "iata": "PK",
+      "icao": "PIA",
+      "aliases": [
+        "巴基斯坦国际航空"
+      ],
+      "type": "icon",
+      "file": "pakistan-international-airlines.svg",
+      "source": "https://images.kiwi.com/airlines/128/PK.png"
+    },
+    {
+      "name": "Airlink",
+      "slug": "airlink",
+      "iata": "4Z",
+      "icao": "LNK",
+      "aliases": [
+        "南非航空連結"
+      ],
+      "type": "icon",
+      "file": "airlink.svg",
+      "source": "https://images.kiwi.com/airlines/128/4Z.png"
+    },
+    {
+      "name": "Middle East Airlines",
+      "slug": "middle-east-airlines",
+      "iata": "ME",
+      "icao": "MEA",
+      "aliases": [
+        "Middle East Airlines - Air Liban",
+        "中东航空"
+      ],
+      "type": "icon",
+      "file": "middle-east-airlines.svg",
+      "source": "https://images.kiwi.com/airlines/128/ME.png"
+    },
+    {
+      "name": "Sun Country Airlines",
+      "slug": "sun-country-airlines",
+      "iata": "SY",
+      "icao": "SCX",
+      "aliases": [
+        "太阳国航空"
+      ],
+      "type": "icon",
+      "file": "sun-country-airlines.svg",
+      "source": "https://images.kiwi.com/airlines/128/SY.png"
+    },
+    {
+      "name": "Solaseed Air",
+      "slug": "solaseed-air",
+      "iata": "6J",
+      "icao": "SNJ",
+      "aliases": [
+        "亚洲天网航空"
+      ],
+      "type": "icon",
+      "file": "solaseed-air.svg",
+      "source": "https://images.kiwi.com/airlines/128/6J.png"
+    },
+    {
+      "name": "Fly Jinnah",
+      "slug": "fly-jinnah",
+      "iata": "9P",
+      "icao": "FJL",
+      "aliases": [],
+      "type": "icon",
+      "file": "fly-jinnah.svg",
+      "source": "https://images.kiwi.com/airlines/128/9P.png"
+    },
+    {
+      "name": "interCaribbean Airways",
+      "slug": "intercaribbean-airways",
+      "iata": "JY",
+      "icao": "IWY",
+      "aliases": [
+        "楚克-卡可斯航空"
+      ],
+      "type": "icon",
+      "file": "intercaribbean-airways.svg",
+      "source": "https://images.kiwi.com/airlines/128/JY.png"
+    },
+    {
+      "name": "JetSMART",
+      "slug": "jetsmart",
+      "iata": "JA",
+      "icao": "JAT",
+      "aliases": [
+        "捷聪航空"
+      ],
+      "type": "icon",
+      "file": "jetsmart.svg",
+      "source": "https://images.kiwi.com/airlines/128/JA.png"
+    },
+    {
+      "name": "Iberia Express",
+      "slug": "iberia-express",
+      "iata": "I2",
+      "icao": "IBS",
+      "aliases": [
+        "伊比利亞快運"
+      ],
+      "type": "icon",
+      "file": "iberia-express.svg",
+      "source": "https://images.kiwi.com/airlines/128/I2.png"
+    },
+    {
+      "name": "Air Seoul",
+      "slug": "air-seoul",
+      "iata": "RS",
+      "icao": "ASV",
+      "aliases": [
+        "首爾航空",
+        "首尔航空"
+      ],
+      "type": "icon",
+      "file": "air-seoul.svg",
+      "source": "https://images.kiwi.com/airlines/128/RS.png"
+    },
+    {
+      "name": "Nepal Airlines",
+      "slug": "nepal-airlines",
+      "iata": "RA",
+      "icao": "RNA",
+      "aliases": [
+        "尼泊尔航空"
+      ],
+      "type": "icon",
+      "file": "nepal-airlines.svg",
+      "source": "https://images.kiwi.com/airlines/128/RA.png"
+    },
+    {
+      "name": "Spring Airlines Japan",
+      "slug": "spring-airlines-japan",
+      "iata": "IJ",
+      "icao": "SJO",
+      "aliases": [
+        "Spring Japan",
+        "春秋航空日本"
+      ],
+      "type": "icon",
+      "file": "spring-airlines-japan.svg",
+      "source": "https://images.kiwi.com/airlines/128/IJ.png"
+    },
+    {
+      "name": "Turkmenistan Airlines",
+      "slug": "turkmenistan-airlines",
+      "iata": "T5",
+      "icao": "TUA",
+      "aliases": [
+        "土库曼斯坦航空"
+      ],
+      "type": "icon",
+      "file": "turkmenistan-airlines.svg",
+      "source": "https://images.kiwi.com/airlines/128/T5.png"
+    },
+    {
+      "name": "Solomon Airlines",
+      "slug": "solomon-airlines",
+      "iata": "IE",
+      "icao": "SOL",
+      "aliases": [
+        "所羅門航空"
+      ],
+      "type": "icon",
+      "file": "solomon-airlines.svg",
+      "source": "https://images.kiwi.com/airlines/128/IE.png"
+    },
+    {
+      "name": "Caribbean Airlines",
+      "slug": "caribbean-airlines",
+      "iata": "BW",
+      "icao": "BWA",
+      "aliases": [],
+      "type": "icon",
+      "file": "caribbean-airlines.svg",
+      "source": "https://images.kiwi.com/airlines/128/BW.png"
+    },
+    {
+      "name": "Aircalin",
+      "slug": "aircalin",
+      "iata": "SB",
+      "icao": "ACI",
+      "aliases": [
+        "喀里多尼亞航空"
+      ],
+      "type": "icon",
+      "file": "aircalin.svg",
+      "source": "https://images.kiwi.com/airlines/128/SB.png"
+    },
+    {
+      "name": "Croatia Airlines",
+      "slug": "croatia-airlines",
+      "iata": "OU",
+      "icao": "CTN",
+      "aliases": [
+        "克罗地亚航空"
+      ],
+      "type": "icon",
+      "file": "croatia-airlines.svg",
+      "source": "https://images.kiwi.com/airlines/128/OU.png"
+    },
+    {
+      "name": "Aeroitalia",
+      "slug": "aeroitalia",
+      "iata": "XZ",
+      "icao": "AEZ",
+      "aliases": [],
+      "type": "icon",
+      "file": "aeroitalia.svg",
+      "source": "https://images.kiwi.com/airlines/128/XZ.png"
+    },
+    {
+      "name": "French Bee",
+      "slug": "french-bee",
+      "iata": "BF",
+      "icao": "FBU",
+      "aliases": [
+        "法國蜜蜂航空"
+      ],
+      "type": "icon",
+      "file": "french-bee.svg",
+      "source": "https://images.kiwi.com/airlines/128/BF.png"
+    },
+    {
+      "name": "China Cargo Airlines",
+      "slug": "china-cargo-airlines",
+      "iata": "CK",
+      "icao": "CKK",
+      "aliases": [
+        "中國貨運航空"
+      ],
+      "type": "icon",
+      "file": "china-cargo-airlines.svg",
+      "source": "https://www.airport.kr/sites/ap_ko/atchmnfl/aamAac/20180111035929810_0.png"
+    },
+    {
+      "name": "Jiangsu JD Cargo Airlines",
+      "slug": "jiangsu-jd-cargo-airlines",
+      "iata": "JG",
+      "icao": "JDL",
+      "aliases": [
+        "JD Airlines",
+        "江苏京东货运航空"
+      ],
+      "type": "icon",
+      "file": "jiangsu-jd-cargo-airlines.svg",
+      "source": "https://www.airport.kr/sites/ap_ko/atchmnfl/aamAac/20240710165104383_0.PNG"
+    },
+    {
+      "name": "Central Airlines",
+      "slug": "central-airlines",
+      "iata": "I9",
+      "icao": "HLF",
+      "aliases": [
+        "中州航空"
+      ],
+      "type": "icon",
+      "file": "central-airlines.svg",
+      "source": "https://www.airport.kr/sites/ap_ko/atchmnfl/aamAac/20230511153137165_0.png"
+    },
+    {
+      "name": "AirAsia X",
+      "slug": "airasia-x",
+      "iata": "D7",
+      "icao": "XAX",
+      "aliases": [
+        "亞洲航空長途"
+      ],
+      "type": "icon",
+      "file": "airasia-x.svg",
+      "source": "https://www.hongkongairport.com/iwov-resources/image/flights/airline-information/wmoxax.gif"
+    },
+    {
+      "name": "MasAir",
+      "slug": "masair",
+      "iata": "M7",
+      "icao": "MAA",
+      "aliases": [
+        "MasAir Cargo Mexico",
+        "马斯航空"
+      ],
+      "type": "icon",
+      "file": "masair.svg",
+      "source": "https://www.airport.kr/sites/ap_ko/atchmnfl/aamAac/1750137822835100.png"
+    },
+    {
+      "name": "Allegiant Air",
+      "slug": "allegiant-air",
+      "iata": "G4",
+      "icao": "AAY",
+      "aliases": [
+        "忠实航空"
+      ],
+      "type": "icon",
+      "file": "allegiant-air.svg",
+      "source": "https://images.kiwi.com/airlines/128/G4.png"
+    },
+    {
+      "name": "Norse Atlantic Airways",
+      "slug": "norse-atlantic-airways",
+      "iata": "N0",
+      "icao": "NBT",
+      "aliases": [
+        "挪威大西洋航空"
+      ],
+      "type": "icon",
+      "file": "norse-atlantic-airways.svg",
+      "source": "https://images.kiwi.com/airlines/128/N0.png"
+    },
+    {
+      "name": "Nok Air",
+      "slug": "nok-air",
+      "iata": "DD",
+      "icao": "NOK",
+      "aliases": [
+        "飞鸟航空"
+      ],
+      "type": "icon",
+      "file": "nok-air.svg",
+      "source": "https://images.kiwi.com/airlines/128/DD.png"
+    },
+    {
+      "name": "Aero Mongolia",
+      "slug": "aero-mongolia",
+      "iata": "M0",
+      "icao": "MNG",
+      "aliases": [
+        "蒙古航空"
+      ],
+      "type": "icon",
+      "file": "aero-mongolia.svg",
+      "source": "https://www.airport.kr/sites/ap_ko/atchmnfl/aamAac/20230707085147444_0.png"
     }
   ]
 }
