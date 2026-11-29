@@ -117,10 +117,13 @@ test('common Chinese airlines and the new regional marks resolve to standalone w
 test('major overseas carriers use their own standalone marks', () => {
   for (const [airline, code] of [['济州航空','7C'], ['釜山航空','BX'], ['俄罗斯航空','SU'], ['乌兹别克斯坦航空','HY'],
     ['海湾航空','GF'], ['印度航空快运','IX'], ['Alaska Airlines','AS'], ['Hawaiian Airlines','HA'], ['TUI Airways','BY'],
-    ['首尔航空','RS'], ['柬埔寨吴哥航空','K6'], ['Parata Air','WE']]) {
+    ['首尔航空','RS'], ['柬埔寨吴哥航空','K6'], ['Parata Air','WE'], ['SunExpress','XQ'], ['加拿大波特航空','PD'],
+    ['老挝航空','QV'], ['印度靛蓝航空','6E'], ['韩国易斯达','ZE'], ['KLM Royal Dutch Airlines','KL'],
+    ['泰国亚洲航空长途','XJ'], ['亚洲航空','AK'], ['酷航','TR'], ['威兹航空','W6']]) {
     assert.equal(airlineLogo(airline)?.code, code, airline);
     assert.ok(airlineLogo(code)?.icon?.image, code);
   }
+  assert.equal(airlineLogo('泰国狮航').id, airlineLogo('TLM').id);
   assert.notEqual(airlineLogo('AS').icon.image, airlineLogo('HA').icon.image);
 });
 

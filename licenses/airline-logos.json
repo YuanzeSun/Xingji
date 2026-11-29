@@ -212,6 +212,16 @@
       "sha256": "29083cdea9c48178e974cbadb010a8e511000fe6d9fd9feaab300f90a002498a"
     },
     {
+      "slug": "airasia",
+      "iata": "AK",
+      "icao": "AXM",
+      "asset": "airasia-icon.svg",
+      "type": "icon",
+      "source": "https://images.squarespace-cdn.com/content/v1/5a5dbe4632601eb31977f947/54d0bf42-f39d-40df-be37-88f01c8cdb5e/AirAsia+Logo.png",
+      "bytes": 3939,
+      "sha256": "20a52601cbf5f7c5adb03426f429f4a8d4756d8b3442797bfdf7dc91239385e1"
+    },
+    {
       "slug": "airasia-cambodia",
       "iata": "KT",
       "icao": "KTC",
@@ -221,6 +231,16 @@
       "sha256": "29083cdea9c48178e974cbadb010a8e511000fe6d9fd9feaab300f90a002498a"
     },
     {
+      "slug": "airasia-cambodia",
+      "iata": "KT",
+      "icao": "KTC",
+      "asset": "airasia-icon.svg",
+      "type": "icon",
+      "source": "https://images.squarespace-cdn.com/content/v1/5a5dbe4632601eb31977f947/54d0bf42-f39d-40df-be37-88f01c8cdb5e/AirAsia+Logo.png",
+      "bytes": 3939,
+      "sha256": "20a52601cbf5f7c5adb03426f429f4a8d4756d8b3442797bfdf7dc91239385e1"
+    },
+    {
       "slug": "airbaltic",
       "iata": "BT",
       "icao": "BTI",
@@ -228,6 +248,16 @@
       "type": "logo",
       "bytes": 2111,
       "sha256": "5467be0c69dba1a48bfcf411fe00689fa342fc6cf2648dd9766c5810e0f26d76"
+    },
+    {
+      "slug": "airbaltic",
+      "iata": "BT",
+      "icao": "BTI",
+      "asset": "airbaltic-icon.svg",
+      "type": "icon",
+      "source": "https://www.airbaltic.com/favicon.ico",
+      "bytes": 2891,
+      "sha256": "33717edfd958d3101bc12b0e8ea2a2ba32b3a2389024fc41b71cc9687a22a86f"
     },
     {
       "slug": "akasa-air",
@@ -745,6 +775,16 @@
       "sha256": "29083cdea9c48178e974cbadb010a8e511000fe6d9fd9feaab300f90a002498a"
     },
     {
+      "slug": "indonesia-airasia",
+      "iata": "QZ",
+      "icao": "AWQ",
+      "asset": "airasia-icon.svg",
+      "type": "icon",
+      "source": "https://images.squarespace-cdn.com/content/v1/5a5dbe4632601eb31977f947/54d0bf42-f39d-40df-be37-88f01c8cdb5e/AirAsia+Logo.png",
+      "bytes": 3939,
+      "sha256": "20a52601cbf5f7c5adb03426f429f4a8d4756d8b3442797bfdf7dc91239385e1"
+    },
+    {
       "slug": "ita-airways",
       "iata": "AZ",
       "icao": "ITY",
@@ -1104,6 +1144,16 @@
       "sha256": "29083cdea9c48178e974cbadb010a8e511000fe6d9fd9feaab300f90a002498a"
     },
     {
+      "slug": "philippines-airasia",
+      "iata": "Z2",
+      "icao": "APG",
+      "asset": "airasia-icon.svg",
+      "type": "icon",
+      "source": "https://images.squarespace-cdn.com/content/v1/5a5dbe4632601eb31977f947/54d0bf42-f39d-40df-be37-88f01c8cdb5e/AirAsia+Logo.png",
+      "bytes": 3939,
+      "sha256": "20a52601cbf5f7c5adb03426f429f4a8d4756d8b3442797bfdf7dc91239385e1"
+    },
+    {
       "slug": "qantas",
       "iata": "QF",
       "icao": "QFA",
@@ -1234,6 +1284,16 @@
       "sha256": "b8f0e184fcb25cbdf4950b34a7d752c7d4e8ec042755254509c14c37360dc139"
     },
     {
+      "slug": "scoot",
+      "iata": "TR",
+      "icao": "TGW",
+      "asset": "scoot-icon.svg",
+      "type": "icon",
+      "source": "https://images.kiwi.com/airlines/128/TR.png",
+      "bytes": 8191,
+      "sha256": "b73311f6010323146fb2177cff9802dc0874fa0545fce50c238408b93a4e08ab"
+    },
+    {
       "slug": "shandong-airlines",
       "iata": "SC",
       "icao": "CDG",
@@ -1352,6 +1412,16 @@
       "type": "logo",
       "bytes": 4480,
       "sha256": "29083cdea9c48178e974cbadb010a8e511000fe6d9fd9feaab300f90a002498a"
+    },
+    {
+      "slug": "thai-airasia",
+      "iata": "FD",
+      "icao": "AIQ",
+      "asset": "airasia-icon.svg",
+      "type": "icon",
+      "source": "https://images.squarespace-cdn.com/content/v1/5a5dbe4632601eb31977f947/54d0bf42-f39d-40df-be37-88f01c8cdb5e/AirAsia+Logo.png",
+      "bytes": 3939,
+      "sha256": "20a52601cbf5f7c5adb03426f429f4a8d4756d8b3442797bfdf7dc91239385e1"
     },
     {
       "slug": "thai-airways",
@@ -1537,6 +1607,16 @@
       "sha256": "a1b38dc91a28d8a6832dd101abf33b2bf5d678986b82e164eb6dc25ae5f887a6"
     },
     {
+      "slug": "wizz-air",
+      "iata": "W6",
+      "icao": "WZZ",
+      "asset": "wizz-air-icon.svg",
+      "type": "icon",
+      "source": "https://cdn-sites-assets.mziq.com/wp-content/uploads/sites/1562/2026/01/180x180_6967b11307237.png",
+      "bytes": 13749,
+      "sha256": "3c41a92550959d8db5d718203612920eec11dc76b0c4d9076787c8fbadf9e437"
+    },
+    {
       "slug": "wizz-air-abu-dhabi",
       "iata": "5W",
       "icao": "WAZ",
@@ -1546,6 +1626,16 @@
       "sha256": "a1b38dc91a28d8a6832dd101abf33b2bf5d678986b82e164eb6dc25ae5f887a6"
     },
     {
+      "slug": "wizz-air-abu-dhabi",
+      "iata": "5W",
+      "icao": "WAZ",
+      "asset": "wizz-air-icon.svg",
+      "type": "icon",
+      "source": "https://cdn-sites-assets.mziq.com/wp-content/uploads/sites/1562/2026/01/180x180_6967b11307237.png",
+      "bytes": 13749,
+      "sha256": "3c41a92550959d8db5d718203612920eec11dc76b0c4d9076787c8fbadf9e437"
+    },
+    {
       "slug": "wizz-air-uk",
       "iata": "W9",
       "icao": "WUK",
@@ -1553,6 +1643,16 @@
       "type": "logo",
       "bytes": 2675,
       "sha256": "a1b38dc91a28d8a6832dd101abf33b2bf5d678986b82e164eb6dc25ae5f887a6"
+    },
+    {
+      "slug": "wizz-air-uk",
+      "iata": "W9",
+      "icao": "WUK",
+      "asset": "wizz-air-icon.svg",
+      "type": "icon",
+      "source": "https://cdn-sites-assets.mziq.com/wp-content/uploads/sites/1562/2026/01/180x180_6967b11307237.png",
+      "bytes": 13749,
+      "sha256": "3c41a92550959d8db5d718203612920eec11dc76b0c4d9076787c8fbadf9e437"
     },
     {
       "slug": "xiamenair",
@@ -2723,6 +2823,186 @@
       "source": "https://www.airport.kr/sites/ap_ko/atchmnfl/aamAac/20230707085147444_0.png",
       "bytes": 10808,
       "sha256": "01da7cdc7f6bdc0d46b10b1ad15daa95e4e44acc607f5a1e55ff8e74e12d4151"
+    },
+    {
+      "slug": "vietjet-thailand",
+      "iata": "VZ",
+      "icao": "TVJ",
+      "asset": "vietjet-thailand.svg",
+      "type": "logo",
+      "source": "https://apps.apple.com/th/app/vietjet-thailand/id6447502216",
+      "bytes": 6987,
+      "sha256": "e649953bed27fa0a60f1f1ab840b7ec8d40349ac4632815d0186f2dce0d3c93d"
+    },
+    {
+      "slug": "air-premia",
+      "iata": "YP",
+      "icao": "APZ",
+      "asset": "air-premia.svg",
+      "type": "icon",
+      "source": "https://com.airpremiacdn.net/resources/onepoint/images/logo/airpremia_og.png",
+      "bytes": 2114,
+      "sha256": "de841aa492858f37ee252e033ea8e3fbf19711ab8697b6b92e8d9a883cf89dcc"
+    },
+    {
+      "slug": "zipair",
+      "iata": "ZG",
+      "icao": "TZP",
+      "asset": "zipair.svg",
+      "type": "logo",
+      "source": "https://www.corporate.zipair.net/ja/assets/img/logo_zipair.svg",
+      "bytes": 2596,
+      "sha256": "7906e1ae70a37753821eca69acb27a9f012b32ecd6b9b2f7cb8543306a452f33"
+    },
+    {
+      "slug": "lao-airlines",
+      "iata": "QV",
+      "icao": "LAO",
+      "asset": "lao-airlines.svg",
+      "type": "icon",
+      "source": "https://images.kiwi.com/airlines/128/QV.png",
+      "bytes": 12628,
+      "sha256": "2cfa3fb81d853de9b8cfb89108fd62b84f41974ee7a015be96384b08e6acd39b"
+    },
+    {
+      "slug": "ural-airlines",
+      "iata": "U6",
+      "icao": "SVR",
+      "asset": "ural-airlines.svg",
+      "type": "icon",
+      "source": "https://images.kiwi.com/airlines/128/U6.png",
+      "bytes": 11705,
+      "sha256": "cea5e9ac92489993f31e4854ff896cf0ee91a6427c327ac9e5ce5c3ae8720237"
+    },
+    {
+      "slug": "aurora-airlines",
+      "iata": "HZ",
+      "icao": "SHU",
+      "asset": "aurora-airlines.svg",
+      "type": "icon",
+      "source": "https://images.kiwi.com/airlines/128/HZ.png",
+      "bytes": 21784,
+      "sha256": "7db12bfcad709306dc500a56f8cfc92abfa27f3469f75a0b29d8f978ea36dfa6"
+    },
+    {
+      "slug": "aero-k",
+      "iata": "RF",
+      "icao": "EOK",
+      "asset": "aero-k.svg",
+      "type": "icon",
+      "source": "https://images.kiwi.com/airlines/128/RF.png",
+      "bytes": 2999,
+      "sha256": "a54d87e97673d370f6251187037fb7c1a02d677aef2a218abe208a7a3d25f0d2"
+    },
+    {
+      "slug": "air-niugini",
+      "iata": "PX",
+      "icao": "ANG",
+      "asset": "air-niugini.svg",
+      "type": "icon",
+      "source": "https://www.airniugini.com.pg/wp-content/uploads/2024/09/ang-footer-logo.svg",
+      "bytes": 3196,
+      "sha256": "9888d15c1f4357dcbf3a8058b2b4603365fea179be4d3aa0bd0fb983b1e5827c"
+    },
+    {
+      "slug": "air-tahiti-nui",
+      "iata": "TN",
+      "icao": "THT",
+      "asset": "air-tahiti-nui.svg",
+      "type": "icon",
+      "source": "https://www.airtahitinui.com/sites/default/files/medias/files/2024-10/CLUB%20TIARE%20GENERAL%20TERMS%20%26%20CONDITIONS_C%26M_03OCT24-ENG_0.pdf",
+      "bytes": 10239,
+      "sha256": "029341a2f0085d307311f29043b19ee0f62f23e5c4cf0ad29b04f93ff7636c46"
+    },
+    {
+      "slug": "thai-airasia-x",
+      "iata": "XJ",
+      "icao": "TAX",
+      "asset": "thai-airasia-x.svg",
+      "type": "icon",
+      "source": "https://images.squarespace-cdn.com/content/v1/5a5dbe4632601eb31977f947/1671769512767-0NFZTG7EO28QS8K8J5V3/AirAsiaX-2022-NEW-LOGO.jpg",
+      "bytes": 7186,
+      "sha256": "9ee407b8fa542e91a3dd114ab68b367431eb9120b59750f306327c1f92a18733"
+    },
+    {
+      "slug": "sunexpress",
+      "iata": "XQ",
+      "icao": "SXS",
+      "asset": "sunexpress.svg",
+      "type": "icon",
+      "source": "https://static.sunexpress.com/media/rf5ax5v1/pressemitteilung_sunexpress-verstaerkt-flotte-mit-zwei-neuen-boeing-737-8.pdf",
+      "bytes": 8365,
+      "sha256": "7d157f3225e333ffdf54fc2f9ba2bbae419c1d8f92a2e99c41f45afb943afa9f"
+    },
+    {
+      "slug": "wideroe",
+      "iata": "WF",
+      "icao": "WIF",
+      "asset": "wideroe.svg",
+      "type": "icon",
+      "source": "https://images.kiwi.com/airlines/128/WF.png",
+      "bytes": 2161,
+      "sha256": "7f856d7f16cec289f30cc8f6214964a147438a4f9ec50b04f0c231a475df78f7"
+    },
+    {
+      "slug": "air-nostrum",
+      "iata": "YW",
+      "icao": "ANE",
+      "asset": "air-nostrum.svg",
+      "type": "icon",
+      "source": "https://www.airnostrum.es/export/sites/airnostrum/.documents/Compliance/Politica-Anticorrupcion.pdf",
+      "bytes": 6681,
+      "sha256": "2248400cbb5ee6d3665e76350cc9864129d8d6191306c8d6ace9cf4e3c0f5560"
+    },
+    {
+      "slug": "porter-airlines",
+      "iata": "PD",
+      "icao": "POE",
+      "asset": "porter-airlines.svg",
+      "type": "logo",
+      "source": "https://www.flyporter.com/Content/Images/New_Header_2023/PorterlogoFill.svg?version=10.1.4.1",
+      "bytes": 15647,
+      "sha256": "f9830d930387faebde91a79b9672492022bf47f5ec03226bec0b95e04b6e03e5"
+    },
+    {
+      "slug": "porter-airlines",
+      "iata": "PD",
+      "icao": "POE",
+      "asset": "porter-airlines-icon.svg",
+      "type": "icon",
+      "source": "https://drwwsefjjs85w.cloudfront.net/57.pdf",
+      "bytes": 8169,
+      "sha256": "237986d7e6905c043bea79624f4fda8c9e54332e6e6fbabfe01700cd51e6da74"
+    },
+    {
+      "slug": "flair-airlines",
+      "iata": "F8",
+      "icao": "FLE",
+      "asset": "flair-airlines.svg",
+      "type": "icon",
+      "source": "https://images.kiwi.com/airlines/128/F8.png",
+      "bytes": 157,
+      "sha256": "f1ff91ebb703a042326ae6f7766185a2f34d1e668a7f94167805543233d1e0d4"
+    },
+    {
+      "slug": "azores-airlines",
+      "iata": "S4",
+      "icao": "RZO",
+      "asset": "azores-airlines.svg",
+      "type": "icon",
+      "source": "https://images.kiwi.com/airlines/128/S4.png",
+      "bytes": 12089,
+      "sha256": "a32faa1a9f1cc1ca27ee78e8698d4e1ef2ea59170c4526469e4563d2af3bab04"
+    },
+    {
+      "slug": "arajet",
+      "iata": "DM",
+      "icao": "DWI",
+      "asset": "arajet.svg",
+      "type": "icon",
+      "source": "https://images.kiwi.com/airlines/128/DM.png",
+      "bytes": 13581,
+      "sha256": "c46e7b401416fdc5d72473fe811ecb0d83a07a6785209731e3296ccf2561839a"
     }
   ]
 }

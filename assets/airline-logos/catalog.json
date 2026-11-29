@@ -97,7 +97,9 @@
       "slug": "air-astana",
       "iata": "KC",
       "icao": "KZR",
-      "aliases": [],
+      "aliases": [
+        "哈萨克斯坦阿斯塔纳航空"
+      ],
       "type": "icon",
       "file": "air-astana.svg"
     },
@@ -208,7 +210,11 @@
       "icao": "AXM",
       "aliases": [],
       "type": "logo",
-      "file": "airasia.svg"
+      "file": "airasia.svg",
+      "icon": {
+        "file": "airasia-icon.svg",
+        "source": "https://images.squarespace-cdn.com/content/v1/5a5dbe4632601eb31977f947/54d0bf42-f39d-40df-be37-88f01c8cdb5e/AirAsia+Logo.png"
+      }
     },
     {
       "name": "AirAsia Cambodia",
@@ -217,7 +223,11 @@
       "icao": "KTC",
       "aliases": [],
       "type": "logo",
-      "file": "airasia-cambodia.svg"
+      "file": "airasia-cambodia.svg",
+      "icon": {
+        "file": "airasia-icon.svg",
+        "source": "https://images.squarespace-cdn.com/content/v1/5a5dbe4632601eb31977f947/54d0bf42-f39d-40df-be37-88f01c8cdb5e/AirAsia+Logo.png"
+      }
     },
     {
       "name": "airBaltic",
@@ -226,7 +236,11 @@
       "icao": "BTI",
       "aliases": [],
       "type": "logo",
-      "file": "airbaltic.svg"
+      "file": "airbaltic.svg",
+      "icon": {
+        "file": "airbaltic-icon.svg",
+        "source": "https://www.airbaltic.com/favicon.ico"
+      }
     },
     {
       "name": "Akasa Air",
@@ -416,7 +430,10 @@
       "slug": "cebu-pacific",
       "iata": "5J",
       "icao": "CEB",
-      "aliases": [],
+      "aliases": [
+        "Cebu Pacific Air",
+        "Cebu Air Inc."
+      ],
       "type": "icon",
       "file": "cebu-pacific.svg"
     },
@@ -549,7 +566,10 @@
       "slug": "eva-air",
       "iata": "BR",
       "icao": "EVA",
-      "aliases": [],
+      "aliases": [
+        "EVA Airways",
+        "台湾长荣航空公司"
+      ],
       "type": "icon",
       "file": "eva-air.svg"
     },
@@ -671,7 +691,10 @@
       "slug": "hk-express",
       "iata": "UO",
       "icao": "HKE",
-      "aliases": [],
+      "aliases": [
+        "香港快运",
+        "Hong Kong Express Airways"
+      ],
       "type": "icon",
       "file": "hk-express.svg"
     },
@@ -698,7 +721,10 @@
       "slug": "indigo",
       "iata": "6E",
       "icao": "IGO",
-      "aliases": [],
+      "aliases": [
+        "印度靛蓝航空",
+        "印度靛藍航空"
+      ],
       "type": "icon",
       "file": "indigo.svg"
     },
@@ -709,7 +735,11 @@
       "icao": "AWQ",
       "aliases": [],
       "type": "logo",
-      "file": "indonesia-airasia.svg"
+      "file": "indonesia-airasia.svg",
+      "icon": {
+        "file": "airasia-icon.svg",
+        "source": "https://images.squarespace-cdn.com/content/v1/5a5dbe4632601eb31977f947/54d0bf42-f39d-40df-be37-88f01c8cdb5e/AirAsia+Logo.png"
+      }
     },
     {
       "name": "ITA Airways",
@@ -796,7 +826,10 @@
       "slug": "juneyao-air",
       "iata": "HO",
       "icao": "DKH",
-      "aliases": [],
+      "aliases": [
+        "Juneyao Airlines",
+        "上海吉祥航空股份有限公司"
+      ],
       "type": "icon",
       "file": "juneyao-air.svg",
       "source": "https://www.szairport.com/szairport/fjxzzylm/202603/c8b45961fef24690a2fa6823ad07046d/files/ee05e769727f4512a7b259b9e38fef0f.pdf"
@@ -815,7 +848,9 @@
       "slug": "klm",
       "iata": "KL",
       "icao": "KLM",
-      "aliases": [],
+      "aliases": [
+        "KLM Royal Dutch Airlines"
+      ],
       "type": "icon",
       "file": "klm.svg"
     },
@@ -937,7 +972,10 @@
       "slug": "lufthansa",
       "iata": "LH",
       "icao": "DLH",
-      "aliases": [],
+      "aliases": [
+        "Lufthansa German Airlines",
+        "德国汉莎航空公司"
+      ],
       "type": "icon",
       "file": "lufthansa.svg"
     },
@@ -1038,14 +1076,20 @@
       "icao": "APG",
       "aliases": [],
       "type": "logo",
-      "file": "philippines-airasia.svg"
+      "file": "philippines-airasia.svg",
+      "icon": {
+        "file": "airasia-icon.svg",
+        "source": "https://images.squarespace-cdn.com/content/v1/5a5dbe4632601eb31977f947/54d0bf42-f39d-40df-be37-88f01c8cdb5e/AirAsia+Logo.png"
+      }
     },
     {
       "name": "Qantas",
       "slug": "qantas",
       "iata": "QF",
       "icao": "QFA",
-      "aliases": [],
+      "aliases": [
+        "Qantas Airways"
+      ],
       "type": "logo",
       "file": "qantas.svg",
       "icon": {
@@ -1144,7 +1188,11 @@
       "icao": "TGW",
       "aliases": [],
       "type": "logo",
-      "file": "scoot.svg"
+      "file": "scoot.svg",
+      "icon": {
+        "file": "scoot-icon.svg",
+        "source": "https://images.kiwi.com/airlines/128/TR.png"
+      }
     },
     {
       "name": "Shandong Airlines",
@@ -1164,7 +1212,8 @@
       "iata": "ZH",
       "icao": "CSZ",
       "aliases": [
-        "深航"
+        "深航",
+        "深圳航空有限责任公司"
       ],
       "type": "icon",
       "file": "shenzhen-airlines.svg",
@@ -1230,7 +1279,9 @@
       "slug": "sun-phuquoc-airways",
       "iata": "9G",
       "icao": "SPQ",
-      "aliases": [],
+      "aliases": [
+        "太阳富国航空"
+      ],
       "type": "icon",
       "file": "sun-phuquoc-airways.svg"
     },
@@ -1239,7 +1290,10 @@
       "slug": "swiss",
       "iata": "LX",
       "icao": "SWR",
-      "aliases": [],
+      "aliases": [
+        "SWISS International Air Lines",
+        "瑞士国际航空公司"
+      ],
       "type": "icon",
       "file": "swiss.svg"
     },
@@ -1268,14 +1322,21 @@
       "icao": "AIQ",
       "aliases": [],
       "type": "logo",
-      "file": "thai-airasia.svg"
+      "file": "thai-airasia.svg",
+      "icon": {
+        "file": "airasia-icon.svg",
+        "source": "https://images.squarespace-cdn.com/content/v1/5a5dbe4632601eb31977f947/54d0bf42-f39d-40df-be37-88f01c8cdb5e/AirAsia+Logo.png"
+      }
     },
     {
       "name": "Thai Airways",
       "slug": "thai-airways",
       "iata": "TG",
       "icao": "THA",
-      "aliases": [],
+      "aliases": [
+        "Thai Airways International",
+        "泰国航空公司"
+      ],
       "type": "icon",
       "file": "thai-airways.svg"
     },
@@ -1284,7 +1345,12 @@
       "slug": "thai-lion-air",
       "iata": "SL",
       "icao": "TLM",
-      "aliases": [],
+      "aliases": [
+        "泰国狮航",
+        "泰国狮航空",
+        "泰国狮子航空",
+        "泰國獅航"
+      ],
       "type": "icon",
       "file": "thai-lion-air.svg"
     },
@@ -1334,7 +1400,9 @@
       "slug": "vietjet-air",
       "iata": "VJ",
       "icao": "VJC",
-      "aliases": [],
+      "aliases": [
+        "越南越捷航空"
+      ],
       "type": "logo",
       "file": "vietjet-air.svg",
       "icon": {
@@ -1439,7 +1507,11 @@
       "icao": "WZZ",
       "aliases": [],
       "type": "logo",
-      "file": "wizz-air.svg"
+      "file": "wizz-air.svg",
+      "icon": {
+        "file": "wizz-air-icon.svg",
+        "source": "https://cdn-sites-assets.mziq.com/wp-content/uploads/sites/1562/2026/01/180x180_6967b11307237.png"
+      }
     },
     {
       "name": "Wizz Air Abu Dhabi",
@@ -1448,7 +1520,11 @@
       "icao": "WAZ",
       "aliases": [],
       "type": "logo",
-      "file": "wizz-air-abu-dhabi.svg"
+      "file": "wizz-air-abu-dhabi.svg",
+      "icon": {
+        "file": "wizz-air-icon.svg",
+        "source": "https://cdn-sites-assets.mziq.com/wp-content/uploads/sites/1562/2026/01/180x180_6967b11307237.png"
+      }
     },
     {
       "name": "Wizz Air UK",
@@ -1457,7 +1533,11 @@
       "icao": "WUK",
       "aliases": [],
       "type": "logo",
-      "file": "wizz-air-uk.svg"
+      "file": "wizz-air-uk.svg",
+      "icon": {
+        "file": "wizz-air-icon.svg",
+        "source": "https://cdn-sites-assets.mziq.com/wp-content/uploads/sites/1562/2026/01/180x180_6967b11307237.png"
+      }
     },
     {
       "name": "XiamenAir",
@@ -1466,7 +1546,8 @@
       "icao": "CXA",
       "aliases": [
         "厦航",
-        "厦门航空"
+        "厦门航空",
+        "Xiamen Airlines"
       ],
       "type": "icon",
       "file": "xiamenair.svg",
@@ -1609,7 +1690,8 @@
       "icao": "FZA",
       "aliases": [
         "福州航空",
-        "福州航"
+        "福州航",
+        "福州航空有限责任公司"
       ],
       "type": "icon",
       "file": "fuzhou-airlines.svg",
@@ -1622,7 +1704,8 @@
       "icao": "CBG",
       "aliases": [
         "北部湾航空",
-        "广西北部湾航空"
+        "广西北部湾航空",
+        "广西北部湾航空有限责任公司"
       ],
       "type": "logo",
       "file": "gx-airlines.svg",
@@ -1704,7 +1787,8 @@
       "icao": "LKE",
       "aliases": [
         "祥鹏航空",
-        "祥鹏航"
+        "祥鹏航",
+        "云南祥鹏航空有限责任公司"
       ],
       "type": "icon",
       "file": "lucky-air.svg",
@@ -1769,7 +1853,8 @@
       "icao": "YZR",
       "aliases": [
         "金鹏航空",
-        "金鹏航"
+        "金鹏航",
+        "金鹏航空有限责任公司"
       ],
       "type": "icon",
       "file": "suparna-airlines.svg",
@@ -1795,7 +1880,8 @@
       "icao": "CUH",
       "aliases": [
         "乌鲁木齐航空",
-        "乌鲁木齐航"
+        "乌鲁木齐航",
+        "乌鲁木齐航空有限责任公司"
       ],
       "type": "icon",
       "file": "urumqi-air.svg",
@@ -1908,7 +1994,8 @@
       "iata": "JR",
       "icao": "JOY",
       "aliases": [
-        "幸福航空"
+        "幸福航空",
+        "幸福航空有限责任公司"
       ],
       "type": "icon",
       "file": "joy-air.svg",
@@ -1974,7 +2061,9 @@
       "icao": "AFL",
       "aliases": [
         "俄罗斯航空",
-        "俄航"
+        "俄航",
+        "Aeroflot Russian Airlines",
+        "俄罗斯航空公司"
       ],
       "type": "icon",
       "file": "aeroflot.svg",
@@ -2012,7 +2101,10 @@
       "icao": "ESR",
       "aliases": [
         "易斯达航空",
-        "伊斯达航空"
+        "伊斯达航空",
+        "韩国易斯达",
+        "韩国易斯达航空",
+        "韓國易斯達"
       ],
       "type": "icon",
       "file": "eastar-jet.svg",
@@ -2062,7 +2154,8 @@
       "icao": "VSV",
       "aliases": [
         "斯卡特航空",
-        "SCAT航空"
+        "SCAT航空",
+        "哈萨克斯坦斯卡特航空公司"
       ],
       "type": "icon",
       "file": "scat-airlines.svg",
@@ -2798,7 +2891,8 @@
       "iata": "D7",
       "icao": "XAX",
       "aliases": [
-        "亞洲航空長途"
+        "亞洲航空長途",
+        "亚洲航空（长途）"
       ],
       "type": "icon",
       "file": "airasia-x.svg",
@@ -2864,6 +2958,255 @@
       "type": "icon",
       "file": "aero-mongolia.svg",
       "source": "https://www.airport.kr/sites/ap_ko/atchmnfl/aamAac/20230707085147444_0.png"
+    },
+    {
+      "name": "Vietjet Thailand",
+      "slug": "vietjet-thailand",
+      "iata": "VZ",
+      "icao": "TVJ",
+      "aliases": [
+        "Thai VietJet Air",
+        "泰国越捷航空",
+        "泰国越捷",
+        "泰國越捷航空"
+      ],
+      "type": "logo",
+      "file": "vietjet-thailand.svg",
+      "source": "https://apps.apple.com/th/app/vietjet-thailand/id6447502216"
+    },
+    {
+      "name": "Air Premia",
+      "slug": "air-premia",
+      "iata": "YP",
+      "icao": "APZ",
+      "aliases": [
+        "Air Premia Inc.",
+        "韩国普莱米娅航空",
+        "普莱米娅航空"
+      ],
+      "type": "icon",
+      "file": "air-premia.svg",
+      "source": "https://com.airpremiacdn.net/resources/onepoint/images/logo/airpremia_og.png"
+    },
+    {
+      "name": "ZIPAIR",
+      "slug": "zipair",
+      "iata": "ZG",
+      "icao": "TZP",
+      "aliases": [
+        "ZIPAIR Tokyo",
+        "ZIPAIR Tokyo Inc.",
+        "捷翼航空"
+      ],
+      "type": "logo",
+      "file": "zipair.svg",
+      "source": "https://www.corporate.zipair.net/ja/assets/img/logo_zipair.svg"
+    },
+    {
+      "name": "Lao Airlines",
+      "slug": "lao-airlines",
+      "iata": "QV",
+      "icao": "LAO",
+      "aliases": [
+        "老挝航空",
+        "老撾航空",
+        "老挝国家航空"
+      ],
+      "type": "icon",
+      "file": "lao-airlines.svg",
+      "source": "https://images.kiwi.com/airlines/128/QV.png"
+    },
+    {
+      "name": "Ural Airlines",
+      "slug": "ural-airlines",
+      "iata": "U6",
+      "icao": "SVR",
+      "aliases": [
+        "乌拉尔航空",
+        "烏拉爾航空",
+        "俄罗斯乌拉尔航空"
+      ],
+      "type": "icon",
+      "file": "ural-airlines.svg",
+      "source": "https://images.kiwi.com/airlines/128/U6.png"
+    },
+    {
+      "name": "Aurora Airlines",
+      "slug": "aurora-airlines",
+      "iata": "HZ",
+      "icao": "SHU",
+      "aliases": [
+        "Aurora",
+        "俄罗斯奥罗拉航空",
+        "奥罗拉航空",
+        "阿芙罗拉航空",
+        "阿芙羅拉航空"
+      ],
+      "type": "icon",
+      "file": "aurora-airlines.svg",
+      "source": "https://images.kiwi.com/airlines/128/HZ.png"
+    },
+    {
+      "name": "Aero K Airlines",
+      "slug": "aero-k",
+      "iata": "RF",
+      "icao": "EOK",
+      "aliases": [
+        "Aero K",
+        "Aero K 航空"
+      ],
+      "type": "icon",
+      "file": "aero-k.svg",
+      "source": "https://images.kiwi.com/airlines/128/RF.png"
+    },
+    {
+      "name": "Air Niugini",
+      "slug": "air-niugini",
+      "iata": "PX",
+      "icao": "ANG",
+      "aliases": [
+        "新几内亚航空",
+        "巴布亚新几内亚航空",
+        "巴布亞新幾內亞航空"
+      ],
+      "type": "icon",
+      "file": "air-niugini.svg",
+      "source": "https://www.airniugini.com.pg/wp-content/uploads/2024/09/ang-footer-logo.svg"
+    },
+    {
+      "name": "Air Tahiti Nui",
+      "slug": "air-tahiti-nui",
+      "iata": "TN",
+      "icao": "THT",
+      "aliases": [
+        "大溪地努伊航空",
+        "塔希提努伊航空"
+      ],
+      "type": "icon",
+      "file": "air-tahiti-nui.svg",
+      "source": "https://www.airtahitinui.com/sites/default/files/medias/files/2024-10/CLUB%20TIARE%20GENERAL%20TERMS%20%26%20CONDITIONS_C%26M_03OCT24-ENG_0.pdf"
+    },
+    {
+      "name": "Thai AirAsia X",
+      "slug": "thai-airasia-x",
+      "iata": "XJ",
+      "icao": "TAX",
+      "aliases": [
+        "泰国亚洲航空长途",
+        "泰国亚洲航空X",
+        "泰国亚航长途",
+        "泰国亚航X",
+        "泰國亞洲航空長途"
+      ],
+      "type": "icon",
+      "file": "thai-airasia-x.svg",
+      "source": "https://images.squarespace-cdn.com/content/v1/5a5dbe4632601eb31977f947/1671769512767-0NFZTG7EO28QS8K8J5V3/AirAsiaX-2022-NEW-LOGO.jpg"
+    },
+    {
+      "name": "SunExpress",
+      "slug": "sunexpress",
+      "iata": "XQ",
+      "icao": "SXS",
+      "aliases": [
+        "Sun Express",
+        "SunExpress Airlines",
+        "太阳快运航空",
+        "太阳快运",
+        "土耳其太阳快运航空"
+      ],
+      "type": "icon",
+      "file": "sunexpress.svg",
+      "source": "https://static.sunexpress.com/media/rf5ax5v1/pressemitteilung_sunexpress-verstaerkt-flotte-mit-zwei-neuen-boeing-737-8.pdf"
+    },
+    {
+      "name": "Widerøe",
+      "slug": "wideroe",
+      "iata": "WF",
+      "icao": "WIF",
+      "aliases": [
+        "Wideroe Airlines",
+        "Widerøe Flyveselskap",
+        "维德勒航空",
+        "維德勒航空"
+      ],
+      "type": "icon",
+      "file": "wideroe.svg",
+      "source": "https://images.kiwi.com/airlines/128/WF.png"
+    },
+    {
+      "name": "Air Nostrum",
+      "slug": "air-nostrum",
+      "iata": "YW",
+      "icao": "ANE",
+      "aliases": [
+        "Air Nostrum Líneas Aéreas",
+        "Iberia Regional",
+        "Iberia Regional Air Nostrum",
+        "诺斯特姆航空"
+      ],
+      "type": "icon",
+      "file": "air-nostrum.svg",
+      "source": "https://www.airnostrum.es/export/sites/airnostrum/.documents/Compliance/Politica-Anticorrupcion.pdf"
+    },
+    {
+      "name": "Porter Airlines",
+      "slug": "porter-airlines",
+      "iata": "PD",
+      "icao": "POE",
+      "aliases": [
+        "Porter",
+        "波特航空",
+        "加拿大波特航空"
+      ],
+      "type": "logo",
+      "file": "porter-airlines.svg",
+      "source": "https://www.flyporter.com/Content/Images/New_Header_2023/PorterlogoFill.svg?version=10.1.4.1",
+      "icon": {
+        "file": "porter-airlines-icon.svg",
+        "source": "https://drwwsefjjs85w.cloudfront.net/57.pdf"
+      }
+    },
+    {
+      "name": "Flair Airlines",
+      "slug": "flair-airlines",
+      "iata": "F8",
+      "icao": "FLE",
+      "aliases": [
+        "Flair",
+        "加拿大Flair航空",
+        "弗莱尔航空"
+      ],
+      "type": "icon",
+      "file": "flair-airlines.svg",
+      "source": "https://images.kiwi.com/airlines/128/F8.png"
+    },
+    {
+      "name": "Azores Airlines",
+      "slug": "azores-airlines",
+      "iata": "S4",
+      "icao": "RZO",
+      "aliases": [
+        "Azores",
+        "SATA Internacional",
+        "亚速尔航空",
+        "亞速爾航空"
+      ],
+      "type": "icon",
+      "file": "azores-airlines.svg",
+      "source": "https://images.kiwi.com/airlines/128/S4.png"
+    },
+    {
+      "name": "Arajet",
+      "slug": "arajet",
+      "iata": "DM",
+      "icao": "DWI",
+      "aliases": [
+        "Arajet Airlines",
+        "阿拉捷航空"
+      ],
+      "type": "icon",
+      "file": "arajet.svg",
+      "source": "https://images.kiwi.com/airlines/128/DM.png"
     }
   ]
 }
