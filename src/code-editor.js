@@ -3,7 +3,7 @@ import {JOURNEY_DATE_FIELDS,journeyDate} from './journey-date.js';
 import {readTicketDate,writeTicketDate} from './date-field.js';
 import {readBoardingCode} from './bcbp.js';
 import {boardingScanReview} from './boarding-rescan.js';
-import {hasOriginalBoardingCode} from './boarding-metadata.js';
+import {BOARDING_LOYALTY_FIELDS,hasOriginalBoardingCode} from './boarding-metadata.js';
 import {flightEntryDraft,flightEntryRecord} from './flight-entry.js';
 import {normalizePlaces} from './places.js';
 import {railService} from './rail-journey.js';
@@ -21,7 +21,7 @@ import { DEMO_BOARDING_CODE } from './demo-boarding-code.js';
 import { DEMO_RAIL_LINEAR_CODE, DEMO_RAIL_TICKET_CODE, DEMO_TICKET_CODE } from './demo-code.js';
 import {automaticBoardingCode,editBoardingGeneratorField,readBoardingGenerator,refreshBoardingGenerator} from './boarding-code-generator.js';
 import {escape as e} from './html.js';
-import {applyTicketIdentity,profileMembershipNumber} from './personal-profile.js';
+import {applyFlightMembership,applyTicketIdentity} from './personal-profile.js';
 
 const configuration = record => record.type === 'flight' ? { field: 'boardingCode', normalize: normalizeBoardingCode } : { field: 'ticketCode', normalize: normalizeTicketCode };
 const codeRemovalLocked = (record, editingSaved) => editingSaved && (record.type === 'flight' || hasRailQRCode(record));
@@ -168,27 +168,19 @@ export function bindTicketCodeEditor(form, draft, changed, {
     const values = Object.assign({}, review?.values, ...adopted.map(({ update }) => update));
     const added = review?.added || 0;
     const replaceCode = !draft.boardingCode || !rescan || added || values.identity || adopted.length;
-    const carrier = read?.frequentFlyerCarrier;
     const keptOtherCarrier = review?.conflicts.some(({ key }) => key === 'frequentFlyerCarrier') && !values.frequentFlyerCarrier;
-    const clearedOtherMembership = values.frequentFlyerCarrier && values.frequentFlyerNumber === '';
-    const memberNumber = carrier && !read.frequentFlyerNumber && !keptOtherCarrier &&
-      (clearedOtherMembership || (!draft.frequentFlyerNumber?.trim() && !ticketFieldLocked(draft, 'frequentFlyerNumber'))) &&
-      profileMembershipNumber(profile, carrier);
-    const applyMemberNumber = () => {
-      draft.frequentFlyerNumber = memberNumber;
-      if (form.elements.frequentFlyerNumber) form.elements.frequentFlyerNumber.value = memberNumber;
-      markFieldSources(draft, ['frequentFlyerNumber'], 'profile');
-      status.textContent += ' · 已从个人资料填入会员号';
+    const fillMembership = () => {
+      if (keptOtherCarrier || !applyFlightMembership(draft, profile)) return false;
+      for (const key of BOARDING_LOYALTY_FIELDS) if (form.elements[key]) form.elements[key].value = draft[key];
+      if (draft.frequentFlyerNumber) status.textContent += ' · 已从个人资料填入会员号';
+      return true;
     };
     reset();
     status.textContent = !rescan ? '已读取并重建 ' + code.format :
       added ? `已补充 ${added} 项资料` : review?.conflicts.length ? '已按选择核对扫码资料' : '扫码资料一致';
     error.textContent = '';
     if (!replaceCode) {
-      if (memberNumber) {
-        applyMemberNumber();
-        changed({ previousRecord, rescan });
-      }
+      if (fillMembership()) changed({ previousRecord, rescan });
       return;
     }
 
@@ -220,7 +212,7 @@ export function bindTicketCodeEditor(form, draft, changed, {
       markFieldSources(draft, ['identity'], review.identitySource);
     }
     for (const key of fromCode) delete draft.lookupValues[key];
-    if (memberNumber) applyMemberNumber();
+    fillMembership();
     normalizePlaces(draft);
     for (const key of new Set(['service', ...filled])) {
       if (key === 'departureDate') writeTicketDate(form, key, draft[key]);

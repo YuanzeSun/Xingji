@@ -117,7 +117,7 @@ test('ticket edits, duplicate review and backup restore work across the archive'
   assert.deepEqual(records[0].ticketCode, rebuiltCode);
   assert.deepEqual(records[0].ticketMarks, []);
   click('[data-action="new"]'); await waitFor(() => document.querySelector('#editor-form'));
-  fill('type', 'flight'); await waitFor(() => document.querySelector('[name="airline"]'));
+  fill('type', 'flight'); await waitFor(() => document.querySelector('[name="operatingFlightInput"]'));
   fill('origin', '北京首都'); fill('destination', '东京羽田'); fill('service', 'CA181'); fill('departureDate', '2026-11-16');fill('departureTime','12:00');fill('passenger','示例旅客');fill('identity','P000001');fill('seat','24K');fill('seatClass','Y');
   document.querySelector('#editor-form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
   await waitFor(() => !document.querySelector('dialog'));

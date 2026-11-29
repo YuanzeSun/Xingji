@@ -91,6 +91,18 @@ test('optional profile saves partially, pre-fills new forms, preserves manual ch
   assert.deepEqual([...document.querySelector(savedPlans).options].map(option => option.value), ['', 'CA', 'MF']);
   assert.equal(currentNumber(), '');
   assert.equal(selectedPlan(), '');
+  fill('#editor-form [name=service]', 'NH520');
+  fill('#editor-form [name=operatingFlightInput]', 'MF8100');
+  assert.equal(selectedPlan(), 'MF');
+  assert.equal(currentNumber(), '0000987654');
+  fill('#editor-form [name=service]', 'CA9380');
+  assert.equal(selectedPlan(), 'CA');
+  assert.equal(currentNumber(), '0000AB2345');
+  fill('#editor-form [name=service]', 'NH520');
+  assert.equal(selectedPlan(), 'MF');
+  fill('#editor-form [name=operatingFlightInput]', '');
+  assert.equal(selectedPlan(), '');
+  assert.equal(currentNumber(), '');
   fill(loyaltyProgram, ' ｃａ ');
   assert.equal(currentNumber(), '0000AB2345');
   assert.equal(selectedPlan(), 'CA');

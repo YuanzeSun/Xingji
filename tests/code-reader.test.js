@@ -264,7 +264,7 @@ test('the QR fills the single boarding time and preserves city tags and unknown 
   }finally{cleanup();dom.window.close();}
 });
 
-test('a boarding QR fills metadata and uses a saved membership only when its number is missing', async () => {
+test('a boarding QR keeps scanned membership and otherwise prefers the marketing airline when filling a saved membership', async () => {
   const payload = multilegPayload({ count: 1 });
   const withMetadata = payload.replace('>8', '>6').replace('0123456789002', '0123456789000').replace('20K', '40l');
   const withoutMetadata = payload.slice(0, 58) + '00';
@@ -272,12 +272,14 @@ test('a boarding QR fills metadata and uses a saved membership only when its num
     baggageTagNumbers: '0123456789', checkedBaggageCount: '1',
     frequentFlyerCarrier: 'CA', frequentFlyerNumber: '00000123456789', marketingCarrier: 'LH'
   };
-  const profileNumber = '0000100010';
+  const profileNumber = '0000100010', marketingNumber = '0000200020';
   const carrierOnly = withMetadata.replace(metadata.frequentFlyerNumber, ' '.repeat(metadata.frequentFlyerNumber.length));
+  const marketingOnly = carrierOnly.replace('LH CA ', 'LH    ');
   const cases = [
     [withMetadata, metadata],
-    [withoutMetadata, {}],
+    [withoutMetadata, { frequentFlyerCarrier: 'CA', frequentFlyerNumber: profileNumber }, 'profile'],
     [carrierOnly, { ...metadata, frequentFlyerNumber: profileNumber }, 'profile'],
+    [marketingOnly, { ...metadata, frequentFlyerCarrier: 'LH', frequentFlyerNumber: marketingNumber }, 'profile'],
     [carrierOnly, { ...metadata, frequentFlyerNumber: '0000123400' }, 'manual']
   ];
   for (const [text, expected, memberSource = 'barcode'] of cases) {
@@ -296,7 +298,7 @@ test('a boarding QR fills metadata and uses a saved membership only when its num
       draft.fieldSources.frequentFlyerNumber = 'manual';
     }
     const dispose = bindTicketCodeEditor(form, draft, () => {}, {
-      profile: { memberships: [{ program: 'CA', number: profileNumber }] },
+      profile: { memberships: [{ program: 'CA', number: profileNumber }, { program: 'LH', number: marketingNumber }] },
       loadRebuilder: async () => async () => result
     });
     try {
@@ -306,10 +308,12 @@ test('a boarding QR fills metadata and uses a saved membership only when its num
       await new Promise(resolve => setImmediate(resolve));
       assert.equal(draft.service, 'CA1234');
       const saved = createRecord(draft);
+      const scannedPlan = readBoardingCode(draft.boardingCode).frequentFlyerCarrier;
       for (const key of BOARDING_METADATA_FIELDS) {
         assert.equal(form.elements[key].value, expected[key] ?? '', key);
         const locked = key === 'marketingCarrier' || key in expected && key !== 'baggageTagNumbers' && key !== 'checkedBaggageCount' &&
-          (key !== 'frequentFlyerNumber' || memberSource === 'barcode');
+          (key !== 'frequentFlyerNumber' || memberSource === 'barcode') &&
+          (key !== 'frequentFlyerCarrier' || Boolean(scannedPlan));
         assert.equal(form.elements[key].readOnly, locked, key);
         assert.equal(saved[key], expected[key] ?? (key === 'marketingFlightNumber' ? undefined : ''), key);
       }
@@ -321,7 +325,7 @@ test('a boarding QR fills metadata and uses a saved membership only when its num
         delete draft.fieldSources.frequentFlyerNumber;
         input.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
         await new Promise(resolve => setImmediate(resolve));
-        assert.equal(draft.frequentFlyerNumber, profileNumber);
+        assert.equal(draft.frequentFlyerNumber, expected.frequentFlyerNumber);
         assert.equal(draft.boardingCode, original);
       }
     } finally { dispose(); dom.window.close(); }

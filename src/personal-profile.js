@@ -4,6 +4,8 @@ import {ticketFieldLocked} from './barcode-fields.js';
 import { identityPattern, requireCompleteIdentity } from './identity.js';
 import { calendarDate } from './journey-date.js';
 import { resolvePlace } from './places.js';
+import { flightEntryRecord } from './flight-entry.js';
+import { flightCarrier } from './flight-number.js';
 
 export const PROFILE_FIELDS = [
   ['chineseName','中文姓名','text',100], ['firstName','英文名（First name）','text',150], ['lastName','英文姓（Last name）','text',100],
@@ -61,6 +63,29 @@ export function matchingMembershipProgram(profile, { frequentFlyerCarrier = '', 
   const entry = profileMembership(profile, frequentFlyerCarrier);
   return entry && membershipNumber(frequentFlyerNumber) === entry.number ? entry.program : '';
 }
+export function applyFlightMembership(record, profile, { planEdited = false } = {}) {
+  if (record.type !== 'flight' || ticketFieldLocked(record, 'frequentFlyerNumber')) return false;
+  const { frequentFlyerCarrier = '', frequentFlyerNumber, fieldSources, lockedFields } = record;
+  if (fieldSources?.frequentFlyerNumber !== 'profile' &&
+      (frequentFlyerNumber || (!planEdited && lockedFields?.includes('frequentFlyerNumber')))) return false;
+
+  const inferPlan = !ticketFieldLocked(record, 'frequentFlyerCarrier') && !lockedFields?.includes('frequentFlyerCarrier') &&
+    (!frequentFlyerCarrier || fieldSources?.frequentFlyerCarrier === 'profile');
+  const flight = flightEntryRecord(record);
+  const membership = inferPlan
+    ? profileMembership(profile, flightCarrier(flight, { marketing: true })) || profileMembership(profile, flightCarrier(flight))
+    : profileMembership(profile, frequentFlyerCarrier);
+  const values = {
+    frequentFlyerCarrier: inferPlan ? membership?.program || '' : frequentFlyerCarrier,
+    frequentFlyerNumber: membership?.number || ''
+  };
+  const changed = Object.keys(values).filter(field => (record[field] || '') !== values[field]);
+  if (!changed.length) return false;
+  for (const field of changed) record[field] = values[field];
+  markFieldSources(record, changed, 'profile');
+  return true;
+}
+
 export function personalProfile(value = {}) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('个人资料格式无效');
   const profile = {};

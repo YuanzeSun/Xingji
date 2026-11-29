@@ -133,7 +133,6 @@ test('manual entry always previews, validates required fields and resolves airpo
   assert.equal(program.closest('[data-boarding-fields="loyalty"]').tagName, 'SECTION');
   assert.match(document.getElementById(program.getAttribute('aria-describedby')).textContent, /凤凰知音 CA（国航、深航共用）、厦航白鹭 MF、汉莎 LH/);
   fill('operatingFlightInput', 'nh 964');
-  await wait(() => document.querySelector('[name="airline"]').value === '全日空航空');
   fill('baggageTagNumbers', '0123456789');
   fill('checkedBaggageCount', '01');
   fill('checkedBaggageWeight', '9');
@@ -195,7 +194,7 @@ test('manual entry always previews, validates required fields and resolves airpo
   click('[data-action="edit"]');await wait(()=>document.querySelector('#editor-form'));
   assert.equal(document.querySelector('[name="service"]').value, 'CA981');
   assert.equal(document.querySelector('[name="operatingFlightInput"]').value, 'NH964');
-  assert.equal(document.querySelector('[name="airline"]').readOnly, true);
+  assert.equal(document.querySelector('#editor-form [name="airline"]'), null);
   assert.deepEqual(values(), ['0123456789', '2', '12', '950']);
   fill('checkedBaggageWeight','');fill('price','0');
   submit();await wait(()=>!document.querySelector('dialog'));

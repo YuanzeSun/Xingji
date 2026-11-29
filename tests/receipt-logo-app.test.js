@@ -91,7 +91,7 @@ test('the editor saves refund fees with matching validation and restricts transp
     assert.equal(document.querySelector('[data-rail-show-issuer]'), null);
     assert.equal(document.querySelector('[name="seat"]').required,true);
     fill('service','CA181');
-    assert.equal(document.querySelector('[name="airline"]').readOnly, true);
+    assert.equal(document.querySelector('#editor-form [name="airline"]'), null);
     assert.ok(document.querySelector('#editor-preview [data-airline-logo="CA"]'));
   } finally { window.dispatchEvent(new window.Event('offline')); dom.window.close(); }
 });
