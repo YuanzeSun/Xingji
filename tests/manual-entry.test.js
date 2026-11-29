@@ -194,7 +194,7 @@ test('manual entry always previews, validates required fields and resolves airpo
   face(flight.id).click();await wait(()=>document.querySelector('[data-action="edit"]:not(:disabled)'));
   click('[data-action="edit"]');await wait(()=>document.querySelector('#editor-form'));
   assert.equal(document.querySelector('[name="service"]').value, 'CA981');
-  assert.equal(document.querySelector('[data-bcbp="operatingFlight"]').value, 'NH964');
+  assert.equal(document.querySelector('[name="operatingFlightInput"]').value, 'NH964');
   assert.equal(document.querySelector('[name="airline"]').readOnly, true);
   assert.deepEqual(values(), ['0123456789', '2', '12', '950']);
   fill('checkedBaggageWeight','');fill('price','0');

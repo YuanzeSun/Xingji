@@ -78,6 +78,7 @@ export function bindTicketCodeEditor(form, draft, changed, {
   }
   function currentRecord() {
     const record={...draft};
+    if (form.elements.operatingFlightInput) record.operatingFlightInput = form.elements.operatingFlightInput.value;
     for (const key of BOARDING_SHARED_FIELDS) {
       const input = form.elements[key];
       if (!input || (key === 'service' && savedService) || ticketFieldLocked(draft, key)) continue;
@@ -99,11 +100,10 @@ export function bindTicketCodeEditor(form, draft, changed, {
     }
     if(!form.querySelector('[data-bcbp-fields]'))return;
     const settings=readBoardingGenerator(form);
-    const operatingFlight = settings.operatingFlight || '';
-    const operatingChanged = (draft.operatingFlightInput || '') !== operatingFlight;
-    draft.operatingFlightInput = operatingFlight;
+    const record = currentRecord();
+    draft.operatingFlightInput = record.operatingFlightInput || '';
     let result;
-    try { result=automaticBoardingCode(flightEntryRecord(currentRecord()),settings,{profile}); }
+    try { result=automaticBoardingCode(flightEntryRecord(record),settings,{profile}); }
     catch { result=null; }
     const previous=draft.boardingCodeSource==='generated' ? draft.boardingCode : null;
     if(result && (previous?.rawBytes!==result.rawBytes || previous?.format!==result.format)){
@@ -113,7 +113,7 @@ export function bindTicketCodeEditor(form, draft, changed, {
       markFieldSources(draft,[field],'generated');
     } else if(!result && previous){
       clearGeneratedCode(draft);
-    } else if (!operatingChanged) {
+    } else {
       return;
     }
     showSaved();
@@ -125,8 +125,9 @@ export function bindTicketCodeEditor(form, draft, changed, {
     const data = normalize(code.data), index = String(code.legIndex ?? 0);
     const read = code.boarding;
     const rescan = editingSaved || hasOriginalBoardingCode(draft);
+    const discardFlightNumbers = read && !rescan;
     const previousRecord = currentRecord();
-    const beforeScan = flightEntryRecord({ ...previousRecord, operatingFlightInput: form.querySelector('[data-bcbp="operatingFlight"]')?.value || '' });
+    const beforeScan = discardFlightNumbers ? previousRecord : flightEntryRecord(previousRecord);
     const review = read ? boardingScanReview(beforeScan, read, rescan, profile) : null;
     const mismatchedService = savedService && !review?.bookedService && review?.conflicts.some(({ key }) => key === 'service');
     if (rescan && (!review || review.rejected || mismatchedService)) {
@@ -194,11 +195,22 @@ export function bindTicketCodeEditor(form, draft, changed, {
     draft.boardingCode = data;
     draft.boardingCodeSource = 'original';
     draft.boardingLegIndex = index;
-    draft.service = beforeScan.service;
-    draft.marketingFlightNumber = bookedService || beforeScan.marketingFlightNumber || '';
-    if (bookedService) markFieldSources(draft, ['marketingFlightNumber'], fieldSourceKind(beforeScan, 'service') || 'manual');
-    else copyFieldSource(draft, beforeScan, 'marketingFlightNumber');
+    if (discardFlightNumbers) {
+      const fields = ['service', 'marketingFlightNumber', 'marketingCarrier'];
+      for (const key of fields) {
+        draft[key] = '';
+        delete draft.fieldSources[key];
+        delete draft.lookupValues[key];
+      }
+      draft.lockedFields = draft.lockedFields.filter(key => !fields.includes(key));
+    } else {
+      draft.service = beforeScan.service;
+      draft.marketingFlightNumber = bookedService || beforeScan.marketingFlightNumber || '';
+      if (bookedService) markFieldSources(draft, ['marketingFlightNumber'], fieldSourceKind(beforeScan, 'service') || 'manual');
+      else copyFieldSource(draft, beforeScan, 'marketingFlightNumber');
+    }
     delete draft.operatingFlightInput;
+    if (form.elements.operatingFlightInput) form.elements.operatingFlightInput.value = '';
     markManualFields(draft, [field]);
     markFieldSources(draft, [field], 'barcode');
     const filled = Object.keys(values);
@@ -371,6 +383,7 @@ export function bindTicketCodeEditor(form, draft, changed, {
       }
       Object.assign(draft, flightEntryDraft(draft));
       if (form.elements.service) form.elements.service.value = draft.service;
+      if (form.elements.operatingFlightInput) form.elements.operatingFlightInput.value = draft.operatingFlightInput || '';
       refreshBoardingGenerator(form,draft,{profile});
     }
     markManualFields(draft,[field]);
@@ -387,7 +400,8 @@ export function bindTicketCodeEditor(form, draft, changed, {
     } else {
       if(input.closest('[data-code-editor]'))return;
       if(ticketFieldLocked(draft,input.name)){refreshTicketFieldLocks(form,draft);return;}
-      if(!BOARDING_SHARED_FIELDS.includes(input.closest('[data-journey-date]')?.dataset.journeyDate || input.name))return;
+      if (input.name === 'operatingFlightInput') draft.operatingFlightInput = input.value;
+      else if(!BOARDING_SHARED_FIELDS.includes(input.closest('[data-journey-date]')?.dataset.journeyDate || input.name))return;
     }
     clearTimeout(updateTimer);
     updateTimer=setTimeout(()=>{if(section.isConnected)updateGenerated();},150);

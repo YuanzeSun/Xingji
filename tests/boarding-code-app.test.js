@@ -1,11 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import {JSDOM} from 'jsdom';
 import {indexedDB} from 'fake-indexeddb';
 import {createRecord} from '../src/model.js';
 import {createBoardingCode,readBoardingCode} from '../src/bcbp.js';
 import { searchTickets } from '../src/search.js';
 import {prepareCloud} from './helpers/cloud.js';
+import { prepareCodeReader } from '../src/code-reader.js';
+import { symbolFromCodeData } from '../src/barcode-data.js';
+import { symbolImage } from '../src/barcode-symbols.js';
+import { multilegCode } from './helpers/multileg-boarding-code.js';
 
 test('the app saves generated code edits immediately, persists provenance, and keeps an original code when its seat changes',async()=>{
   const dom=new JSDOM('<div id="app"></div><div id="modal-root"></div><div id="toast-root"></div>',{url:'http://localhost/#archive'}),{window}=dom;
@@ -20,6 +25,7 @@ test('the app saves generated code edits immediately, persists provenance, and k
   const open=async (id, inspect)=>{document.querySelector(`[data-action="view"][data-id="${id}"]`).click();await wait(()=>document.querySelector('[data-action="edit"]:not(:disabled)'));inspect?.();document.querySelector('[data-action="edit"]').click();await wait(()=>document.querySelector('#editor-form'));};
   const fill=(key,value)=>{const input=document.querySelector(`[name="${key}"]`);input.value=value;input.dispatchEvent(new window.Event('input',{bubbles:true}));};
   const fillExtra=(key,value)=>{const input=document.querySelector(`[data-bcbp="${key}"]`);input.value=value;input.dispatchEvent(new window.Event('input',{bubbles:true}));};
+  const serviceField = () => document.querySelector('[name="service"]').closest('.field');
   const submit=()=>document.querySelector('#editor-form').dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));
   try{
     await import('../src/app.js');await wait(()=>document.querySelector('[data-action="view"][data-id="generated"]'));
@@ -32,7 +38,11 @@ test('the app saves generated code edits immediately, persists provenance, and k
     assert.ok(document.querySelector('[data-code-editor]').compareDocumentPosition(document.querySelector('[name="origin"]')) & window.Node.DOCUMENT_POSITION_FOLLOWING);
     assert.ok(document.querySelector('[name="pnr"]').compareDocumentPosition(document.querySelector('[data-bcbp-generator]')) & window.Node.DOCUMENT_POSITION_FOLLOWING);
     assert.equal(document.querySelector('[name="marketingCarrier"], [name="marketingFlightNumber"]'), null);
-    assert.equal(document.querySelector('[data-bcbp="operatingFlight"]').disabled, false);
+    const operating = document.querySelector('[name="operatingFlightInput"]');
+    assert.ok(serviceField().nextElementSibling.contains(operating));
+    assert.match(operating.closest('.field').textContent, /实际承运航班号/);
+    assert.equal(operating.closest('[data-bcbp-generator]'), null);
+    assert.equal(operating.disabled, false);
     fill('seat','20C');fill('seatClass','J');submit();await wait(()=>!document.querySelector('dialog'));
     let saved=server.records().find(record=>record.id==='generated');assert.equal(saved.seat,'20C');assert.equal(saved.boardingCodeSource,'generated');assert.equal(readBoardingCode(saved.boardingCode).seat,'20C');
     assert.equal(saved.seatClass,'J');assert.equal(readBoardingCode(saved.boardingCode).cabin,'J');
@@ -51,12 +61,13 @@ test('the app saves generated code edits immediately, persists provenance, and k
     await open('original');
     assert.equal(document.querySelector('[data-bcbp-fields]').disabled,true);
     const purchase = document.querySelector('[name="marketingFlightNumber"]');
-    assert.equal(purchase.closest('[data-boarding-fields="loyalty"]').tagName, 'SECTION');
+    assert.ok(serviceField().nextElementSibling.contains(purchase));
+    assert.match(purchase.closest('.field').textContent, /营销航班号/);
     assert.equal(purchase.readOnly, false);
     assert.equal(purchase.value, '');
-    assert.equal(purchase.closest('.field').previousElementSibling.querySelector('input').name, 'marketingCarrier');
+    assert.equal(document.querySelector('[name="operatingFlightInput"]'), null);
     assert.equal(document.querySelector('[name="marketingCarrier"]').readOnly, true);
-    assert.match(document.getElementById(purchase.getAttribute('aria-describedby')).textContent, /购票订单.*CA7941/);
+    assert.match(document.getElementById(purchase.getAttribute('aria-describedby')).textContent, /购票航班号与扫码识别的航班号不同时填写/);
     fill('marketingFlightNumber','7941');submit();await wait(()=>/完整号码/.test(document.querySelector('#editor-error').textContent));
     fill('marketingFlightNumber','mu 7941');
     fill('marketingCarrier','AA');
@@ -83,5 +94,37 @@ test('the app saves generated code edits immediately, persists provenance, and k
     assert.ok(document.querySelector('[data-code-upload]:not(:disabled)'));
     assert.equal(document.querySelector('[data-code-examples]').hidden, true);
     fill('seat','30C');fill('seatClass','J');submit();await wait(()=>!document.querySelector('dialog'));saved=server.records().find(record=>record.id==='original');assert.equal(saved.seat,'12A');assert.equal(saved.seatClass,'Y');assert.deepEqual(saved.boardingCode,original.boardingCode);
+
+    await prepareCodeReader({ wasmBinary: await readFile('node_modules/zxing-wasm/dist/reader/zxing_reader.wasm') });
+    const scanned = multilegCode({ count: 1 });
+    const image = symbolImage(symbolFromCodeData(scanned), 'flight');
+    const file = {
+      width: image.width,
+      height: image.height,
+      getContext: () => ({ getContextAttributes: () => ({ alpha: false }), getImageData: () => image })
+    };
+    document.querySelector('[data-action="new"][data-type="flight"]').click();
+    await wait(() => document.querySelector('#editor-form'));
+    fill('service', 'DL1111');
+    fill('operatingFlightInput', 'UA2222');
+    fill('departureDate', '2024-01-01');
+    fill('price', '678.90');
+    const upload = document.querySelector('#code-photo');
+    Object.defineProperty(upload, 'files', { value: [file] });
+    upload.dispatchEvent(new window.Event('change', { bubbles: true }));
+    await wait(() => document.querySelector('[name="marketingFlightNumber"]'));
+    assert.equal(document.querySelector('[name="service"]').value, 'CA1234');
+    assert.equal(document.querySelector('[name="service"]').readOnly, true);
+    assert.equal(document.querySelector('[name="operatingFlightInput"]'), null);
+    assert.equal(document.querySelector('[name="marketingFlightNumber"]').value, '');
+    assert.equal(document.querySelector('[name="marketingCarrier"]').value, 'LH');
+    assert.equal(document.querySelector('[name="price"]').value, '678.90');
+    submit(); await wait(() => !document.querySelector('dialog'));
+    const fromScan = server.records().find(row => row.id !== 'generated' && row.id !== 'original');
+    assert.equal(fromScan.service, 'CA1234');
+    assert.equal(fromScan.marketingCarrier, 'LH');
+    assert.equal(Object.hasOwn(fromScan, 'marketingFlightNumber'), false);
+    assert.equal(fromScan.fieldSources.service, 'barcode');
+    assert.equal(fromScan.price, '678.90');
   }finally{window.dispatchEvent(new window.Event('offline'));dom.window.close();}
 });

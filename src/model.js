@@ -108,7 +108,7 @@ export function validateRecord(input) {
     out.service = flightNumber(out.service);
     out.marketingFlightNumber = flightNumber(out.marketingFlightNumber);
     if (out.marketingFlightNumber && !flightCarrierCode(out.marketingFlightNumber)) {
-      throw Object.assign(new Error('购票航班号请填完整号码，如 CA7941。'), { fields: ['marketingFlightNumber'] });
+      throw Object.assign(new Error('营销航班号请填完整号码，如 CA7941。'), { fields: ['marketingFlightNumber'] });
     }
     const count = out.checkedBaggageCount.normalize('NFKC').trim();
     const weight = out.checkedBaggageWeight.normalize('NFKC').trim();

@@ -88,7 +88,7 @@ test('all generated symbologies decode to the complete BCBP and survive metadata
 test('the generator gets shared fields from the ticket and creates or updates the preview automatically',async()=>{
   const draft=flight({boardingCode:DEMO_BOARDING_CODE});
   const shared=['passenger','pnr','origin','destination','service','departureDate','seat','seatClass'];
-  const dom=new JSDOM(`<form>${shared.map(key=>`<input name="${key}" value="${key.endsWith('Date')?calendarDate(draft[key]):draft[key]}">`).join('')}${ticketCodeEditor(draft)}${boardingGeneratorMarkup(draft)}</form>`),form=dom.window.document.querySelector('form');
+  const dom=new JSDOM(`<form>${shared.map(key=>`<input name="${key}" value="${key.endsWith('Date')?calendarDate(draft[key]):draft[key]}">`).join('')}<input name="operatingFlightInput">${ticketCodeEditor(draft)}${boardingGeneratorMarkup(draft)}</form>`),form=dom.window.document.querySelector('form');
   bindUppercaseInputs(form);
   const cleanup=bindTicketCodeEditor(form,draft,()=>{});
   const set=(key,value)=>{const input=form.querySelector(`[data-bcbp="${key}"]`) || form.elements[key];input.value=value;input.dispatchEvent(new dom.window.InputEvent('input',{bubbles:true}));};
@@ -124,8 +124,8 @@ test('the generator gets shared fields from the ticket and creates or updates th
     set('seatClass','F');set('pnr','');await waitForPreview();assert.equal(draft.boardingCode,'');
     set('pnr','ABC123');set('service','AC835');submit();
     assert.equal(payload(),encodeBCBP({...values(),flightNumber:'835'}));
-    set('operatingFlight','ua34a');submit();
-    assert.equal(form.querySelector('[data-bcbp="operatingFlight"]').value,'UA34A');
+    set('operatingFlightInput','ua34a');submit();
+    assert.equal(form.elements.operatingFlightInput.value,'UA34A');
     assert.equal(payload().slice(36,44),'UA 0034A');assert.equal(form.elements.service.value,'AC835');
     assert.doesNotMatch(ticketCodeEditor(createRecord()),/data-bcbp-generator/);
   }finally{cleanup();dom.window.close();}

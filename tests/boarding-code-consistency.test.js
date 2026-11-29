@@ -15,7 +15,7 @@ import {multilegCode} from './helpers/multileg-boarding-code.js';
 const values={passenger:'DOE/JANE',pnr:'ABC123',origin:'PEK',destination:'SHA',carrier:'CA',flightNumber:'1234',date:'2026-11-17',cabin:'Y',seat:'12A',sequence:'25',status:'3'};
 const flight=extra=>createRecord({type:'flight',template:'air-boarding-pass',passenger:'DOE/JANE',pnr:'ABC123',origin:'PEK',destination:'SHA',service:'CA1234',departureDate:'2026-11-17',seat:'12A',seatClass:'S',boardingLegIndex:'0',...extra});
 function editor(draft,options={}){
-  const dom=new JSDOM('<form>'+BOARDING_SHARED_FIELDS.map(key=>`<input name="${key}" value="${key.endsWith('Date')?calendarDate(draft[key]):draft[key]}">`).join('')+'<p id="editor-error" hidden></p>'+ticketCodeEditor(draft,options)+boardingGeneratorMarkup(draft)+'<button type="submit">保存</button></form>'),form=dom.window.document.querySelector('form');
+  const dom=new JSDOM('<form>'+BOARDING_SHARED_FIELDS.map(key=>`<input name="${key}" value="${key.endsWith('Date')?calendarDate(draft[key]):draft[key]}">`).join('')+`<input name="operatingFlightInput" value="${draft.operatingFlightInput || ''}">`+'<p id="editor-error" hidden></p>'+ticketCodeEditor(draft,options)+boardingGeneratorMarkup(draft)+'<button type="submit">保存</button></form>'),form=dom.window.document.querySelector('form');
   let saves=0;
   const cleanup=bindTicketCodeEditor(form,draft,()=>{},options);
   form.addEventListener('submit',event=>{event.preventDefault();saves++;});

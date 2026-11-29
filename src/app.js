@@ -1054,7 +1054,7 @@ function field(key, r, options = {}) {
     : key === 'issuer' && r.template === 'rail-supplement' ? '出票客运段'
     : ticketFieldLabel(key, r.type, labels[key]);
   const hint = hintText ? `<small class="field-hint" id="${key}-hint">${e(hintText)}</small>` : '';
-  return `<label class="field ${options.full ? 'full-field' : ''}"><span>${e(label)}${ticketRequiredMark(r, key, required)}${options.readOnly ? "" : fieldSourceBadge(key,r)}</span>${content}${hint}</label>`;
+  return `<label class="field ${options.full ? 'full-field' : ''}"><span>${e(label)}${ticketRequiredMark(r, key, required)}${options.readOnly || options.showSource === false ? '' : fieldSourceBadge(key, r)}</span>${content}${hint}</label>`;
 }
 function bindPlaceFields(container) {
   for (const input of container.querySelectorAll('[name="origin"], [name="destination"]')) {
@@ -1121,11 +1121,9 @@ function refreshMembershipPicker(form, record) {
 
 function boardingLoyaltyEditor(record) {
   const scanned = hasOriginalBoardingCode(record);
-  const keys = scanned ? [...BOARDING_LOYALTY_FIELDS, 'marketingCarrier', 'marketingFlightNumber'] : BOARDING_LOYALTY_FIELDS;
-  const hints = {
-    frequentFlyerCarrier: '按订座记录填计划代码，如凤凰知音 CA（国航、深航共用）、厦航白鹭 MF、汉莎 LH。',
-    marketingFlightNumber: '按购票订单填完整航班号，如 CA7941。'
-  };
+  const carrier = field('frequentFlyerCarrier', record, {
+    hint: '按订座记录填计划代码，如凤凰知音 CA（国航、深航共用）、厦航白鹭 MF、汉莎 LH。'
+  });
   const plans = (state.settings.profile?.memberships || []).map(({ program }) =>
     [program, [program, airlineNameForCode(program)].filter(Boolean).join(' · ')]);
   const selected = matchingMembershipProgram(state.settings.profile, record);
@@ -1133,15 +1131,22 @@ function boardingLoyaltyEditor(record) {
     <label class="field"><span>已保存的常旅客计划</span><select><option value="" disabled ${selected ? '' : 'selected'}>选择计划</option>${selectOptions(plans, selected)}</select></label></div>` : '';
   return `<section class="editor-extra editor-section" data-boarding-fields="loyalty">
     <h3>${scanned ? '常旅客与代码共享' : '常旅客'}</h3>
-    <div class="form-grid">${picker}${keys.map(key => field(key, record, { hint: hints[key] })).join('')}</div>
+    <div class="form-grid">${picker}${carrier}${field('frequentFlyerNumber', record)}${scanned ? field('marketingCarrier', record) : ''}</div>
   </section>`;
+}
+
+function flightNumberField(record) {
+  return hasOriginalBoardingCode(record)
+    ? field('marketingFlightNumber', record, { hint: '购票航班号与扫码识别的航班号不同时填写。' })
+    : field('operatingFlightInput', record, { showSource: false });
 }
 
 function flightEditorSections(record) {
   const fields = (...keys) => keys.map(key => field(key, record)).join('');
   return [
     `<div data-boarding-journey>${boardingJourneyMarkup(record)}</div>`,
-    editorSection('航班行程', fields('origin', 'departureTerminal', 'destination', 'arrivalTerminal', 'service') + flightStopField() +
+    editorSection('航班行程', fields('origin', 'departureTerminal', 'destination', 'arrivalTerminal', 'service') +
+      `<div data-flight-number-field>${flightNumberField(record)}</div>` + flightStopField() +
       fields('departureDate') + flightLookupMarkup() + flightTrackEditorMarkup()),
     editorSection('计划起降', fields('departureTime', 'arrivalDate', 'arrivalTime')),
     editorSection('旅客与登机', fields('passenger', 'identity', 'seat', 'seatClass', 'gate', 'boardingTime')),
@@ -1352,9 +1357,10 @@ function editRecord(record, {
     editor.dirty=true;
     if (flight) {
       for (const field of scannedFields ?? []) if (FLIGHT_SHARED_FIELDS.includes(field)) sharedEdits.add(field);
-      const loyalty = form.querySelector('[data-boarding-fields="loyalty"]');
-      if (hasOriginalBoardingCode(draft) !== Boolean(form.elements.marketingFlightNumber)) loyalty.outerHTML = boardingLoyaltyEditor(draft);
-      else refreshMembershipPicker(form, draft);
+      if (hasOriginalBoardingCode(draft) !== Boolean(form.elements.marketingFlightNumber)) {
+        form.querySelector('[data-flight-number-field]').innerHTML = flightNumberField(draft);
+        form.querySelector('[data-boarding-fields="loyalty"]').outerHTML = boardingLoyaltyEditor(draft);
+      } else refreshMembershipPicker(form, draft);
     }
     refreshFieldSources(form,draft);
     refreshTicketFieldLocks(form,draft);
@@ -1492,7 +1498,7 @@ function editRecord(record, {
       const saveDraft = flight ? flightEntryRecord(restoreUneditedSharedFields({ ...draft })) : draft;
       if (flight) {
         if (draft.operatingFlightInput && !flightCarrierCode(draft.operatingFlightInput)) {
-          throw Object.assign(new Error('请填写完整的实际承运航班，如 CA1234。'), { fields: ['operatingFlightInput'] });
+          throw Object.assign(new Error('请填写完整的实际承运航班号，如 CA1234。'), { fields: ['operatingFlightInput'] });
         }
         const registration = normalizeAircraftRegistration(saveDraft.aircraftRegistration, { requireBHyphen: true });
         if (saveDraft.aircraftRegistration.trim() && !registration) {

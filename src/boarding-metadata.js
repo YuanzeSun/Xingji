@@ -5,7 +5,7 @@ const baggageLabels = {
 const loyaltyLabels = {
   frequentFlyerCarrier: '常旅客计划航司', frequentFlyerNumber: '常旅客会员号'
 };
-const marketingLabels = { marketingCarrier: '营销航司', marketingFlightNumber: '购票航班号' };
+const marketingLabels = { marketingCarrier: '营销航司', marketingFlightNumber: '营销航班号' };
 export const BOARDING_METADATA_LABELS = { ...baggageLabels, ...loyaltyLabels, ...marketingLabels };
 export const BOARDING_METADATA_FIELDS=Object.keys(BOARDING_METADATA_LABELS);
 export const BOARDING_BAGGAGE_FIELDS = Object.keys(baggageLabels);
