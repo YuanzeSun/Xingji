@@ -1,6 +1,6 @@
 import { calendarDate, journeyDate } from './journey-date.js';
 import { railDepartureDay } from './rail-lookup-model.js';
-import { bureauFromCode, normalizeRailBureau } from './rail-details.js';
+import { RAIL_UNIT_FIELDS, resolveRailBureau } from './rail-details.js';
 import { normalizeRailJourney, railService, railStation, railText, railTime, RAIL_TIMETABLE_REFERENCES, sameRailTimetable, validRailDistances } from './rail-journey.js';
 
 const SECONDS_PER_DAY = 86400;
@@ -86,10 +86,10 @@ async function trackerCurrentTimetable(query, options) {
     arrival: Number.isInteger(stop?.arriveAt) ? stop.arriveAt - midnight : null,
     departure: Number.isInteger(stop?.departAt) ? stop.departAt - midnight : null
   }));
-  const code = bureauFromCode(railText(row.bureauCode)), name = normalizeRailBureau(railText(row.bureauName));
-  const railBureau = code && name && code !== name ? '' : code || name;
+  const railRunner = railText(row.passengerDepartment);
   return { start, end: start + 1, stops, units: {
-    railBureau, railRunner: railText(row.passengerDepartment), railCarOwner: railText(row.trainDepartment)
+    ...resolveRailBureau(railText(row.bureauCode), railText(row.bureauName), railRunner),
+    railRunner, railCarOwner: railText(row.trainDepartment)
   } };
 }
 
@@ -174,7 +174,7 @@ export async function lookupRailTimetableReference(provider, query, departureTim
   if (signal?.aborted) throw signal.reason;
   const result = historical?.result || currentMatch?.result;
   if (!result) throw historyError || new Error(name + ' 未查到与票面日期、区间和出发时间相符的时刻表');
-  if (current && Object.values(current.units).some(Boolean)) {
+  if (current && RAIL_UNIT_FIELDS.some(field => current.units[field])) {
     const startDay = dayNumber(calendarDate(result.railJourney.query.startDate));
     const coverage = historical?.timetable;
     // For a different day, compare the complete stop schedule within the same coverage interval.

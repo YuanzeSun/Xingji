@@ -117,6 +117,8 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
     try { railQuery(record, date.value || undefined); button.disabled = false; } catch {}
   };
   const sourceName = kind => RAIL_TIMETABLE_REFERENCES[kind]?.name || (kind === RAILGO_REFERENCE_SOURCE ? 'RailGo 参考' : 'RailGo');
+  const bureauNotice = (result, kind) => result.bureauInferred && result.reportedBureaus.some(name => name !== result.railBureau)
+    ? `${sourceName(kind)} 返回${result.reportedBureaus.join('、')}，按${result.railRunner}推断为${result.railBureau}。` : '';
   const timetableText = journey => railJourneyRange(journey).stops.map(stop =>
     [stop.station, stop.arrivalTime && `${calendarDate(stop.arrivalDate)} ${stop.arrivalTime} 到`,
       stop.departureTime && `${calendarDate(stop.departureDate)} ${stop.departureTime} 开`].filter(Boolean).join(' ')).join('\n');
@@ -157,10 +159,11 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
       removed.length && `已清除 ${removed.join('、')}`
     ].filter(Boolean).join('。') || '已核查，保留已有资料';
     status.textContent = `${label} · ${summary}`;
-    if (result.bureauCorrected) status.textContent += `。按客运段核对，担当路局为${result.railBureau}`;
     if (names.length) status.textContent += '。线路：' + names.join('、');
     if (result.railElevationUnavailable) status.textContent += '。沿线海拔未查询到';
     if (result.partial) status.textContent += '。部分附加资料暂不可用';
+    const notice = bureauNotice(result, kind);
+    if (notice) status.textContent += '。' + notice;
   }
 
   function reviewResult(result, startDate, trigger) {
@@ -173,13 +176,14 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
       const existing = field === 'railJourney' ? `${sourceName(railTimetableSource(current))} · ${railLookupDataDate(current)}` : fieldSourceLabel(record, field);
       const incoming = `${sourceName(kind)} · ${railLookupDataDate(result.railJourney, field)}`;
       const proposal = [displayValue(field, proposed), ...Object.entries(companion || {}).map(([key, value]) => displayValue(key, value))].join(' · ');
+      const inferred = field === 'railBureau' && result.bureauInferred;
       return `<fieldset class="conflict"><legend>${RAIL_LOOKUP_LABELS[field]}</legend>
-        <label><input type="radio" name="rail-review-${index}" value="keep" checked /><span><small>保留当前 · ${e(existing)}</small><span>${e(displayValue(field, current))}</span></span></label>
-        <label><input type="radio" name="rail-review-${index}" value="use" /><span><small>采用 ${e(incoming)}</small><span>${e(proposal)}</span></span></label></fieldset>`;
+        <label><input type="radio" name="rail-review-${index}" value="keep"${inferred ? '' : ' checked'} /><span><small>保留当前 · ${e(existing)}</small><span>${e(displayValue(field, current))}</span></span></label>
+        <label><input type="radio" name="rail-review-${index}" value="use"${inferred ? ' checked' : ''} /><span><small>采用 ${e(incoming)}${inferred ? ` · 按${e(result.railRunner)}推断` : ''}</small><span>${e(proposal)}</span></span></label></fieldset>`;
     }).join('')}<div class="button-row"><button class="button secondary small" type="button" data-rail-review-cancel>取消查询结果</button><button class="button primary small" type="button" data-rail-review-apply>应用所选</button></div>`;
     reviewBox.hidden = false;
     reviewBox.querySelector('h3').focus();
-    status.textContent = '请核对差异。';
+    status.textContent = '请核对差异。' + bureauNotice(result, kind);
   }
 
   function clearReview() {

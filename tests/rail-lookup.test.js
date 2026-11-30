@@ -67,13 +67,14 @@ test('RailGo corrects a conflicting bureau using the named passenger department,
     ] });
   const query = railQuery(ticket), result = railDetails(data, query);
   assert.equal(result.railBureau, '哈尔滨局');
-  assert.equal(result.bureauCorrected, true);
+  assert.equal(result.bureauInferred, true);
+  assert.deepEqual(result.reportedBureaus, ['北京局']);
   assert.equal(result.railRunner, '齐齐哈尔客运段');
   assert.equal(result.railCarOwner, '齐齐哈尔北车辆段');
   assert.equal(railCompletion(ticket, result).railBureau, '哈尔滨局');
   const unknown = railDetails({ ...data, data: { ...data.data, runner: '' } }, query);
   assert.equal(unknown.railBureau, '北京局');
-  assert.equal(unknown.bureauCorrected, false);
+  assert.equal(unknown.bureauInferred, false);
 });
 
 test('new prefixes pass the lookup and snapshot checks, including combined numbers', async () => {
@@ -129,7 +130,7 @@ test('all three providers can contribute, review differences and preserve their 
         calls.push(url.pathname);
         if (url.hostname === 'crh.lihugang.top') {
           if (url.pathname.endsWith('/current')) return Response.json({ ok: true, data: {
-            trainCode, serviceDay: metadataDay, bureauCode: 'B', bureauName: '哈局',
+            trainCode, serviceDay: metadataDay, bureauCode: 'P', bureauName: '京局', passengerDepartment: '齐齐哈尔客运段',
             stops: [
               { stationName: '北京南', departAt: midnight + 68400 },
               { stationName: '南京南', arriveAt: midnight + 86280, departAt: midnight + 86700 },
@@ -192,6 +193,9 @@ test('all three providers can contribute, review differences and preserve their 
     assert.match(review.textContent, /Open CRH Tracker · 2026-11-16/);
     assert.match(review.textContent, /Open CRH Tracker · 2026-11-17/);
     assert.match(review.textContent, /上海局.*哈尔滨局/s);
+    const status = form.querySelector('[data-rail-status]');
+    const bureauNotice = /Open CRH Tracker 返回北京局，按齐齐哈尔客运段推断为哈尔滨局/;
+    assert.match(status.textContent, bureauNotice);
     review.querySelector('[data-rail-review-cancel]').click();
     assert.equal(ticket.railTrainsets, '');
     assert.equal(tracker.disabled, false);
@@ -199,9 +203,10 @@ test('all three providers can contribute, review differences and preserve their 
     tracker.click();
     await new Promise(done => setImmediate(done));
     const arrival = [...review.querySelectorAll('fieldset')].find(field => field.querySelector('legend').textContent === '到达时间');
+    assert.equal(arrival.querySelector('[value=keep]').checked, true);
     arrival.querySelector('[value=use]').click();
     const bureau = [...review.querySelectorAll('fieldset')].find(field => field.querySelector('legend').textContent === '担当路局');
-    bureau.querySelector('[value=use]').click();
+    assert.equal(bureau.querySelector('[value=use]').checked, true);
     review.querySelector('[data-rail-review-apply]').click();
     const [saved] = readArchive(archive([ticket]));
     assert.equal(saved.railJourney.timetableReference, undefined);
@@ -209,7 +214,8 @@ test('all three providers can contribute, review differences and preserve their 
     assert.equal(saved.railMileage, '391');
     assert.equal(saved.arrivalTime, '02:01');
     assert.equal(saved.fieldSources.railMileage, 'raillog');
-    assert.equal(saved.fieldSources.railRunner, undefined);
+    assert.equal(saved.railRunner, '齐齐哈尔客运段');
+    assert.equal(saved.fieldSources.railRunner, 'open-crh-tracker');
     assert.equal(saved.fieldSources.departureTime, undefined);
     assert.equal(saved.fieldSources.railModel, 'railgo');
     assert.equal(saved.railBureau, '哈尔滨局');
@@ -218,6 +224,7 @@ test('all three providers can contribute, review differences and preserve their 
     assert.equal(saved.fieldSources.arrivalTime, 'open-crh-tracker');
     assert.equal(saved.railFieldDates.arrivalTime, '2026-11-16');
     assert.match(form.querySelector('[data-rail-result]').textContent, /RailGo.*Open CRH Tracker/);
+    assert.match(status.textContent, bureauNotice);
     assert.equal(fallback.hidden, false);
     assert.equal(railLog.disabled, false);
     assert.equal(tracker.disabled, false);

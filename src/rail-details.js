@@ -13,7 +13,7 @@ const names = new Map();
 for (const [, name, ...aliases] of RAIL_BUREAUS) {
   for (const alias of [name, ...aliases, ...(name.endsWith('局') ? [name.replace(/局$/, '铁路局'), '中国铁路' + name + '集团有限公司', name + '集团'] : [])]) names.set(alias, name);
 }
-export const bureauFromCode = code => RAIL_BUREAUS.find(row => row[0] === code)?.[1] || '';
+const bureauFromCode = code => RAIL_BUREAUS.find(row => row[0] === code)?.[1] || '';
 
 // Known passenger department affiliations, independent of the route or rolling stock.
 // https://github.com/RailGoApps/RailGo-Parser/blob/main/railgo/config.py
@@ -24,12 +24,20 @@ const passengerBureauByCity = new Map(Object.entries({
   T: '长春 沈阳 大连 锦州 吉林', V: '太原', W: '成都 重庆 贵阳', Y: '西安', Z: '南宁',
 }).flatMap(([code, cities]) => cities.split(' ').map(city => [city + '客运段', bureauFromCode(code)])));
 
-export const bureauFromPassengerDepartment = name => passengerBureauByCity.get(name) || '';
-
 export function normalizeRailBureau(value = '') {
   const text = value.normalize('NFKC').trim().replace(/\s+/g, ' ');
   return names.get(text) || text;
 }
+
+export function resolveRailBureau(code, name, passengerDepartment) {
+  const reportedBureaus = [...new Set([bureauFromCode(code), normalizeRailBureau(name)].filter(Boolean))];
+  const inferred = passengerBureauByCity.get(passengerDepartment);
+  return {
+    railBureau: inferred || (reportedBureaus.length === 1 ? reportedBureaus[0] : ''),
+    bureauInferred: Boolean(inferred), reportedBureaus
+  };
+}
+
 function railModelText(value = '') {
   const text = value.normalize('NFKC').trim().toUpperCase().replace(/[–—]/g, '-').replace(/\s+/g, ' '), compact = text.replace(/\s/g, '');
   return /^[A-Z]{1,6}\d[A-Z\d-]*$/.test(compact) ? compact : text;
