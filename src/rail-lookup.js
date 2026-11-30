@@ -4,6 +4,7 @@ import { escape as e } from './html.js';
 import { railQuery, railCompletion, railLookupDataDate, RAIL_LOOKUP_LABELS } from './rail-lookup-model.js';
 import { RAIL_UNIT_FIELDS } from './rail-details.js';
 import { lookupRailDetails, RAIL_DETAILS_SOURCE } from './rail-data.js';
+import { railRouteReferenceLabel } from './rail-route.js';
 import { railJourneyMarkup, railReferenceNotice } from './rail-journey-ui.js';
 import { railJourneyMatches, railJourneyRange, RAIL_TIMETABLE_REFERENCES } from './rail-journey.js';
 import { lookupRailTimetableReference } from './rail-timetable-reference.js';
@@ -164,6 +165,7 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
     if (result.partial) status.textContent += '。部分附加资料暂不可用';
     const notice = bureauNotice(result, kind);
     if (notice) status.textContent += '。' + notice;
+    if (changes.railRoute?.sourceService) status.textContent += ' · ' + railRouteReferenceLabel(changes.railRoute);
   }
 
   function reviewResult(result, startDate, trigger) {
@@ -238,6 +240,14 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
       if (disposed || !form.isConnected) return;
       if (!canQuery() || form.querySelector('[type="submit"]')?.disabled || trip !== tripStamp() || selectedDate !== date.value ||
           (automatic && getRecord().departureTime !== initialTime)) { status.textContent='查询条件已改变，本次结果未填入'; return; }
+      if (result.timetableError) {
+        applyResult({ railRoute: result.railRoute }, { kind: 'rail-lookup', label: 'RailGo 铁路线路' });
+        const routeLabel = railRouteReferenceLabel(result.railRoute) || '铁路线路';
+        status.textContent = `已补全${routeLabel}。时刻表未填入 · ${result.timetableError}`;
+        hint.hidden = diagnosticsTrip !== tripStamp();
+        dateHint.hidden = !otherRunDay;
+        return;
+      }
       if (automatic && automaticRecord?.departureTime && result.departureTime !== automaticRecord.departureTime) {
         status.textContent='RailGo 发车时间与票面不同，请核对后手动查询';
         return;

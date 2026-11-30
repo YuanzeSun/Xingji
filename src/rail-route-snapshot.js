@@ -26,10 +26,13 @@ function geometry(value) {
 export function normalizeRailRoute(value) {
   if (!value) return '';
   const train = service(value.service), origin = railStationKey(value.origin), destination = railStationKey(value.destination);
-  const { queriedAt, elevation } = value;
+  const { queriedAt, elevation, sourceService } = value;
   if (typeof value !== 'object' || Array.isArray(value) || !/^[A-Z]?\d{1,5}(?:\/[A-Z]?\d{1,5})*$/.test(train) ||
       !origin || !destination || origin === destination || typeof queriedAt !== 'string' ||
-      !/^\d{4}-\d\d-\d\dT/.test(queriedAt) || !Number.isFinite(Date.parse(queriedAt))) throw new Error('铁路线路资料格式不正确');
+      !/^\d{4}-\d\d-\d\dT/.test(queriedAt) || !Number.isFinite(Date.parse(queriedAt)) ||
+      (sourceService !== undefined && (typeof sourceService !== 'string' || !/^[A-Z]\d{1,5}$/.test(sourceService) || sourceService === train.split('/')[0]))) {
+    throw new Error('铁路线路资料格式不正确');
+  }
   const selected = geometry(value);
   if (selected.stops[0].name !== origin || selected.stops.at(-1).name !== destination) throw new Error('铁路线路车站资料不正确');
   let fullRoute;
@@ -47,6 +50,7 @@ export function normalizeRailRoute(value) {
   }
   return {
     service: train, origin, destination, ...selected, ...(fullRoute && { fullRoute }), queriedAt: queriedAt.slice(0, 40),
+    ...(sourceService && { sourceService }),
     ...(elevation === undefined ? {} : { elevation: normalizeRailElevation(elevation) })
   };
 }
@@ -56,6 +60,7 @@ export const savedRailRoute = record => railRouteMatches(record) ? normalizeRail
 export function railRouteNeedsSave(record, route) {
   if (!railRouteMatches(record, route)) return false;
   if (!railRouteMatches(record)) return true;
+  if (route.sourceService && !record.railRoute.sourceService) return false;
   // With a saved timetable, the lookup has already checked whether it can retain the full route.
   if (!record.railJourney && record.railRoute.fullRoute && !route.fullRoute) return false;
   return JSON.stringify(record.railRoute) !== JSON.stringify(route);

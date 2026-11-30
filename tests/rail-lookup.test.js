@@ -98,6 +98,61 @@ test('new prefixes pass the lookup and snapshot checks, including combined numbe
   }
 });
 
+test('a renumbered old train can save its reference geometry without a matching historical timetable', async () => {
+  const ticket = record({ service: 'T47', departureDate: '2026-09-24', origin: '北京', destination: '齐齐哈尔' });
+  const stations = [{ 北京: [116.42, 39.90] }, { 齐齐哈尔: [124.00, 47.34] }];
+  const track = { success: true, data: { stations, train: {
+    '北京-齐齐哈尔': { index: 0, line: [[116.42, 39.90], [122.85, 41.50], [124.00, 47.34]] }
+  } } };
+  const calls = [];
+  let routeData = track;
+  const lookup = (query, options) => lookupRailDetails(query, { ...options, fetcher: async url => {
+    const address = new URL(url);
+    if (address.pathname.endsWith('/getTrainMain')) {
+      calls.push(address.searchParams.get('trainNum') + '/' + address.searchParams.get('date'));
+      return Response.json(payload({
+        numberFull: ['T47'], rundays: ['20261124'],
+        timetable: [{ station: '北京', day: 0, depart: '18:41' }, { station: '齐齐哈尔', day: 1, arrive: '09:41' }]
+      }));
+    }
+    if (address.pathname.endsWith('/mapLine')) {
+      const number = address.searchParams.get('train');
+      calls.push(number);
+      return number === 'N17' ? Response.json(routeData) : new Response(null, { status: 500 });
+    }
+    return new Response(null, { status: 503 });
+  } });
+  const dom = new JSDOM('<form>' + railEditor(ticket) + '<button type="submit">保存</button></form>');
+  const form = dom.window.document.querySelector('form');
+  let pending;
+  const cleanup = bindRailLookup(form, {
+    getRecord: () => ticket, canQuery: () => true, lookup, onPending: value => { pending = value; },
+    apply: (changes, source) => applyLookupValues(ticket, changes, !!source, source)
+  });
+  try {
+    form.querySelector('[data-rail-lookup]').click();
+    await pending;
+    assert.deepEqual(calls, ['T47/20260924', 'T47', 'N17']);
+    const [saved] = readArchive(archive([ticket]));
+    assert.equal(saved.service, 'T47');
+    assert.equal(saved.railRoute.service, 'T47');
+    assert.equal(saved.railRoute.sourceService, 'N17');
+    assert.equal(saved.railJourney, '');
+    assert.match(form.querySelector('[data-rail-status]').textContent, /参考线路.*N17.*时刻表未填入/);
+    assert.equal(form.querySelector('[data-rail-query-hint]').hidden, false);
+
+    const reference = await lookup(railQuery(ticket, '2026-11-24'), { allowReference: true });
+    assert.equal(reference.railRoute.sourceService, 'N17');
+    assert.equal(calendarDate(reference.railJourney.query.referenceFor), '2026-09-24');
+
+    routeData = { ...track, data: { ...track.data, stations: [...stations].reverse() } };
+    await assert.rejects(lookup(railQuery(ticket)), /未确认查询日期开行/);
+    calls.length = 0;
+    await assert.rejects(lookup(railQuery({ ...ticket, departureDate: '2026-11-25' })), /未确认查询日期开行/);
+    assert.deepEqual(calls, ['T47/20261125']);
+  } finally { cleanup(); dom.window.close(); }
+});
+
 test('all three providers can contribute, review differences and preserve their own data dates', async () => {
   const ticket = record({ origin: '南京南', departureTime: '00:05' });
   const dom = new JSDOM('<form>' + railEditor(ticket) + '<button type="submit">保存</button></form>');

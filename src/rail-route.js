@@ -2,6 +2,7 @@ import { normalizeRailRoute, railStationKey, isRailCoordinate } from './rail-rou
 import { resolvePlace } from './places.js';
 
 export const RAIL_ROUTE_SOURCE = 'https://api.railgo.dev/479769351e0';
+export const railRouteReferenceLabel = route => route?.sourceService ? `参考线路（按 ${route.sourceService} 查询）` : '';
 const distance = (a, b) => Math.hypot((a[0] - b[0]) * Math.cos((a[1] + b[1]) / 2 * Math.PI / 180), a[1] - b[1]) * 111;
 
 function stationName(record, side) {
@@ -59,16 +60,29 @@ export function selectRailRoute(record, payload) {
   return normalizeRailRoute({service:record.service,origin,destination,...selected,...(fullRoute ? {fullRoute} : {}),queriedAt:new Date().toISOString()});
 }
 
-export async function fetchRailRoute(record, { fetcher = globalThis.fetch, signal } = {}) {
+export async function fetchRailRoute(record, { fetcher = globalThis.fetch, signal, renumbering } = {}) {
   const service = String(record.service || '').trim().toUpperCase();
   if (record.type !== 'rail' || !/^[A-Z]?\d{1,5}(?:\/(?:[A-Z]?\d{1,5}))*$/.test(service)) return null;
   const train = service.split('/')[0];
-  const timeout = AbortSignal.timeout(20000);
-  const response = await fetcher.call(globalThis, 'https://rg-api.zenglingkun.cn/api/v2/mapLine?train=' + encodeURIComponent(train), {
-    signal: signal ? AbortSignal.any([signal, timeout]) : timeout, credentials: 'omit', referrerPolicy: 'no-referrer'
-  });
-  if (!response.ok) throw new Error('暂未取得铁路线路');
-  const text = await response.text();
-  if (text.length > 4000000) throw new Error('铁路线路数据过大');
-  return selectRailRoute(record, JSON.parse(text));
+  async function request(number) {
+    const timeout = AbortSignal.timeout(20000);
+    const response = await fetcher.call(globalThis, 'https://rg-api.zenglingkun.cn/api/v2/mapLine?train=' + encodeURIComponent(number), {
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout, credentials: 'omit', referrerPolicy: 'no-referrer'
+    });
+    if (!response.ok) throw new Error('暂未取得铁路线路');
+    const text = await response.text();
+    if (text.length > 4000000) throw new Error('铁路线路数据过大');
+    return selectRailRoute(record, JSON.parse(text));
+  }
+  try {
+    const route = await request(train);
+    if (route || !renumbering) return route;
+  } catch (error) {
+    if (!renumbering || signal?.aborted) throw error;
+  }
+  const route = await request(renumbering.train);
+  const stops = route?.fullRoute?.stops;
+  if (stops?.[0]?.name !== railStationKey(renumbering.origin) ||
+      stops?.at(-1)?.name !== railStationKey(renumbering.destination)) return null;
+  return { ...route, sourceService: renumbering.train };
 }
