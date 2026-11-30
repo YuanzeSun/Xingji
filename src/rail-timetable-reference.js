@@ -177,10 +177,10 @@ export async function lookupRailTimetableReference(provider, query, departureTim
   if (current && RAIL_UNIT_FIELDS.some(field => current.units[field])) {
     const startDay = dayNumber(calendarDate(result.railJourney.query.startDate));
     const coverage = historical?.timetable;
-    // For a different day, compare the complete stop schedule within the same coverage interval.
-    const sameCoverage = coverage && current.start >= coverage.start && current.start < coverage.end;
+    // The history interval may end just before the current service day is archived.
+    const continuousCoverage = coverage && current.start >= coverage.start && current.start <= coverage.end;
     const matched = current.start === startDay ? currentMatch :
-      sameCoverage ? match({ ...current, start: coverage.start, end: coverage.end }) : null;
+      continuousCoverage ? match({ ...current, start: coverage.start, end: coverage.end }) : null;
     if (matched && (!historical || sameRailTimetable(result.railJourney, matched.result.railJourney))) {
       Object.assign(result, current.units);
       if (current.start !== startDay) result.railJourney.timetableReference.unitsDate = journeyDate(dayDate(current.start));

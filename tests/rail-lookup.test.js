@@ -374,7 +374,7 @@ test('Open CRH Tracker saves units only for the current matching service day and
   }
 });
 
-test('an older D8888 ticket can use dated Tracker units within the same complete timetable coverage', async () => {
+test('historical Tracker tickets can use dated units from an identical timetable on the next service day', async () => {
   const ticket = record({ service: 'D8888', origin: '武威东', destination: '古浪北',
     departureDate: '2026-09-30', departureTime: '12:11' });
   const query = railQuery(ticket), trainCode = { prefix: 'D', number: 8888 };
@@ -412,14 +412,17 @@ test('an older D8888 ticket can use dated Tracker units within the same complete
   assert.deepEqual(fields.map(key => saved[key]), ['兰州局', '银川客运段', '兰州车辆段']);
   assert.deepEqual(fields.map(key => fieldSourceLabel(saved, key)), Array(3).fill('Open CRH Tracker · 2026-11-26'));
   assert.equal(fieldSourceLabel(saved, 'arrivalTime'), 'Open CRH Tracker · 2026-09-30');
+  const nextServiceDay = await lookup({ end: currentDay });
+  assert.deepEqual(fields.map(key => nextServiceDay[key]), ['兰州局', '银川客运段', '兰州车辆段']);
+  assert.equal(calendarDate(nextServiceDay.railJourney.timetableReference.unitsDate), '2026-11-26');
 
   const railLog = { query, arrivalDate: result.arrivalDate, arrivalTime: result.arrivalTime,
     railJourney: { ...result.railJourney, timetableReference: { provider: 'raillog', snapshotDate: journeyDate('2026-09-29') } } };
   applyLookupValues(saved, railCompletion(saved, railLog), true, { kind: 'raillog' });
   assert.equal(fieldSourceLabel(readArchive(archive([saved]))[0], 'railRunner'), 'Open CRH Tracker · 2026-11-26');
   for (const input of [
-    { end: currentDay },
-    { row: { ...current, stops: [...current.stops.slice(0, -1), { ...current.stops.at(-1), arriveAt: midnight + 50520 }] } }
+    { end: currentDay - 1 },
+    { end: currentDay, row: { ...current, stops: [...current.stops.slice(0, -1), { ...current.stops.at(-1), arriveAt: midnight + 50520 }] } }
   ]) {
     const historyOnly = await lookup(input);
     assert.equal(historyOnly.arrivalTime, '12:30');
