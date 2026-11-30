@@ -52,6 +52,10 @@ export function flightTrackDistanceKm(track) {
   return track ? pathDistanceKm(track.segments) : 0;
 }
 
+export function flightTrackHasOnlyEndpoints(track) {
+  return track?.segments.length === 1 && track.segments[0].length === 2;
+}
+
 export function flightTrackInDirection(track) {
   const { segments } = track;
   const [, origin, destination] = track.flightStr.split('_');
@@ -77,35 +81,44 @@ function providerCoordinates(row, flightStr) {
   return [line];
 }
 
-function structuredTrack(value, flightStr, depth = 0) {
+function structuredTrack(value, flightStr, requireKey, depth = 0) {
   if (value == null || depth > 8) return null;
-  const nested = item => structuredTrack(item, flightStr, depth + 1);
+  const nested = (item, matched = false) => structuredTrack(item, flightStr, requireKey && !matched, depth + 1);
   if (typeof value === 'string') {
     try { return nested(JSON.parse(value)); } catch { return null; }
   }
   if (Array.isArray(value)) {
     if (!value.length) return [];
-    if (value.some(item => readPoint(item))) return [value];
-    const lines = value.map(nested).filter(Boolean);
+    if (value.some(item => readPoint(item))) return requireKey ? null : [value];
+    const lines = value.map(item => nested(item)).filter(Boolean);
     return lines.length ? lines.flat() : null;
   }
   if (typeof value !== 'object' || (value.flightStr && value.flightStr !== flightStr)) return null;
+  if (value.flightStr === flightStr) requireKey = false;
   if (typeof value.coordinates === 'string' && Object.hasOwn(value, 'fnum')) return providerCoordinates(value, flightStr);
-  if (value.type === 'LineString') return [value.coordinates];
-  if (value.type === 'MultiLineString') return value.coordinates;
+  if (value.type === 'LineString') return requireKey ? null : [value.coordinates];
+  if (value.type === 'MultiLineString') return requireKey ? null : value.coordinates;
   if (value.type === 'FeatureCollection') return nested(value.features);
   for (const field of [flightStr, 'geometry', 'segments', 'trackLine', 'trackLines', 'tracks', 'track', 'coordinates', 'points', 'items', 'data']) {
-    if (Object.hasOwn(value, field)) return nested(value[field]);
+    if (Object.hasOwn(value, field)) return nested(value[field], field === flightStr);
   }
   return null;
 }
 
-export function readFlightTrack(result, flightStr, queriedAt = new Date().toISOString()) {
+export function readFlightTrack(result, flightStr, queriedAt = new Date().toISOString(), { requireKey = false } = {}) {
   const content = Array.isArray(result?.content) ? result.content.map(part => part?.type === 'text' ? part.text : part?.resource?.text).filter(Boolean) : null;
-  const lines = structuredTrack(result?.structuredContent, flightStr) ?? structuredTrack(content?.length ? content : null, flightStr);
+  const lines = structuredTrack(result?.structuredContent, flightStr, requireKey) ?? structuredTrack(content?.length ? content : null, flightStr, requireKey);
   if (!lines) throw new Error('飞常准返回了无法识别的航迹数据');
   if (!lines.length) return undefined;
   const segments = normalizeSegments(lines);
   if (!segments.length) throw new Error('飞常准返回的航迹没有可绘制的坐标');
   return { flightStr, queriedAt, segments };
+}
+
+export function readStopoverFlightTrack(result, flightStr, legKeys) {
+  const queriedAt = new Date().toISOString();
+  const legs = legKeys.map(key => readFlightTrack(result, key, queriedAt, { requireKey: true }));
+  if (legs.some(leg => !leg || flightTrackHasOnlyEndpoints(leg))) return;
+  const segments = normalizeSegments(legs.flatMap(flightTrackInDirection));
+  if (segments.length) return { flightStr, queriedAt, segments };
 }

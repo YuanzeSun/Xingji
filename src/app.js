@@ -1614,7 +1614,7 @@ function editRecord(record, {
   }
   if (flight) flightLookupCleanup = bindFlightLookup(form, {
     getRecord: () => flightStopEditor.edited ?
-      { ...draft, fieldSources: { ...draft.fieldSources, flightStop: 'manual' } } : draft,
+      { ...draft, flightStop: flightStopEditor.preview(), fieldSources: { ...draft.fieldSources, flightStop: 'manual' } } : draft,
     getKey: flightKey, canQuery: canWrite, desktop: supportsBrowserConnector, apply: applyEditorLookup,
     applyTrack: track => {
       draft.flightTrack = track;

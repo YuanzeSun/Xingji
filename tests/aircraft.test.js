@@ -200,13 +200,16 @@ test('bilingual manufacturer names, winglet markers and full-width inputs retain
     ['321-253(NX)', 'A321-253NX', 'A321neo'],
     ['321-253N（Y）', 'A321-253NY', 'A321neo'],
     ['AIRBUS-320-214', 'A320-214', 'A320ceo'],
+    ['A320-214(SL)', 'A320-214(SL)', 'A320ceo'],
+    ['空客 320-232（ｓｌ）', 'A320-232(SL)', 'A320ceo'],
+    ['A321-231(SL)', 'A321-231(SL)', 'A321ceo'],
     ['巴航工业１９０', 'E190', 'E190'],
     ['EMBRAER-195-E2', 'E195-E2', 'E195-E2'],
   ]) {
     assert.equal(normalizeAircraft(input), name, input);
     assert.equal(aircraftClassification(input)?.label, label, input);
   }
-  for (const input of ['737-8ZZ', '737-8100', '737-87L(ER)', '787-8Q8', 'A321-111(N)', 'A330-399(X)', 'A330-941(E)', '737-87L(X)', 'COMAC', '']) {
+  for (const input of ['737-8ZZ', '737-8100', '737-87L(ER)', '787-8Q8', 'A321-111(N)', 'A320-999(SL)', 'A330-399(X)', 'A330-941(E)', '737-87L(X)', 'COMAC', '']) {
     assert.equal(aircraftClassification(input), null, input);
   }
 });

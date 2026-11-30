@@ -2,7 +2,7 @@ import { AIRCRAFT_MODELS, AIRCRAFT_SERIES, SCOPED_AIRCRAFT_CODES, SHARED_AIRCRAF
 
 const key = text => text.toUpperCase().replace(/[\s.-]/g, '');
 const manufacturer = /^(?:AIRBUS|空中客车|空客|BOEING|波音|DE\s*HAVILLAND(?:\s*CANADA)?|(?:加拿大)?德[·・\s-]?哈维兰|BOMBARDIER|庞巴迪|CANADAIR|EMBRAER|巴西航空工业(?:公司)?|巴航工业|巴航|COMAC|中国商飞|商飞|MCDONNELL[\s-]*DOUGLAS|麦道)\s*/i;
-const configuration = /\((?:BW|WL|SHARKLETS?)\)$/;
+const configuration = /\((?:BW|WL|SL|SHARKLETS?)\)$/;
 const boeingCustomerDesignation = /^(7[34567]7)([1-9])([A-Z0-9]{2})(ER|LR)?$/;
 const seriesPrefixes = [/^(A\d{3}|7\d{2})/, /^(DHC-[678])/, /^(ATR (?:42|72))/, /^(E(?:170|175|190|195))/,
   /^(ERJ|CRJ)-/, /^(SAAB (?:340|2000))/, /^(BAe 146)/, /^((?:MD|DC|IL|TU|AN|YAK)-\d{1,3})(?:-|$)/];

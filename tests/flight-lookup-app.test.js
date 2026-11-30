@@ -11,14 +11,20 @@ test('the editor fills a flight through the provider, preserves private input an
   Object.defineProperty(globalThis, 'navigator', { value: window.navigator, configurable: true }); Object.defineProperty(globalThis, 'indexedDB', { value: indexedDB, configurable: true });
   window.scrollTo = () => {}; window.HTMLDialogElement.prototype.showModal = function() { this.open = true; }; window.HTMLDialogElement.prototype.close = function() { this.open = false; }; globalThis.confirm = () => true;
   const server = await prepareCloud([], { flightMcpKey: 'fixture-key-only' }), providerCalls = [];
+  const flightStr = 'CA181_PEK_HND_2026-07-31_0';
+  const legKeys = 'CA181_PEK_KIX_2026-07-31_0;CA181_KIX_HND_2026-07-31_0';
+  const trackRow = (dep, arr, coordinates) => ({ fnum: 'CA181', dep, arr, date: '2026-07-31_0', coordinates });
   globalThis.fetch = async (url, options = {}) => {
     if (!String(url).startsWith('https://c-gw.variflight.com/')) return server.fetch(url, options);
     const message = JSON.parse(options.body); providerCalls.push(message);
     if (message.method === 'notifications/initialized') return new Response(null, { status: 202 });
     const result = message.method === 'initialize' ? { protocolVersion: '2025-03-26' } :
-      message.params.name === 'getFlightTrackLine' ? { structuredContent: { kind: 'collection', items: [{
-        fnum: 'CA181', dep: 'PEK', arr: 'HND', date: '2026-07-31_0', coordinates: '40.08,116.59;35.55,139.78',
-      }] }} : { structuredContent: { kind: 'collection', items: [{ FlightNo: 'CA181', FlightDepcode: 'PEK', FlightArrcode: 'HND', FlightDeptimePlanDate: '2026-07-31 23:45:00', FlightArrtimePlanDate: '2026-07-31T18:50:00Z', FlightDeptimeDate: '2026-07-31T16:15:00Z', FlightArrtimeDate: '2026-07-31T19:15:00Z', distance: 2100, LegFlag: '0', StopFlag: '1', StopAirportCode: 'KIX', FlightCompany: '中国国际航空', FlightDepTerminal: 'T3', FlightTerminal: 'T2', BoardGate: 'E12', scheduledBoardingTime: '2026-07-31 23:05:00', aircraftNumber: 'B306R', aircraftType: '空客', miniAirplaneModels: 'A330-343', generic: 'A333' }] } };
+      message.params.name === 'getFlightTrackLine' ? { structuredContent: { kind: 'collection',
+        items: message.params.arguments.flightStr === legKeys ? [
+          trackRow('KIX', 'HND', '35.55,139.78;35.1,137;34.43,135.24'),
+          trackRow('PEK', 'KIX', '40.08,116.59;37.1,125;34.43,135.24'),
+        ] : [trackRow('PEK', 'HND', '40.08,116.59;35.55,139.78')],
+      }} : { structuredContent: { kind: 'collection', items: [{ FlightNo: 'CA181', FlightDepcode: 'PEK', FlightArrcode: 'HND', FlightDeptimePlanDate: '2026-07-31 23:45:00', FlightArrtimePlanDate: '2026-07-31T18:50:00Z', FlightDeptimeDate: '2026-07-31T16:15:00Z', FlightArrtimeDate: '2026-07-31T19:15:00Z', distance: 2100, LegFlag: '0', StopFlag: '1', StopAirportCode: 'KIX', FlightCompany: '中国国际航空', FlightDepTerminal: 'T3', FlightTerminal: 'T2', BoardGate: 'E12', scheduledBoardingTime: '2026-07-31 23:05:00', aircraftNumber: 'B306R', aircraftType: '空客', miniAirplaneModels: 'A330-343', generic: 'A333' }] } };
     return Response.json({ id: message.id, result }, { headers: { 'Mcp-Session-Id': 'fixture-session' } });
   };
   const wait = async fn => { for (let i = 0; i < 250; i++) { if (await fn()) return; await new Promise(resolve => setTimeout(resolve, 5)); } assert.fail('Flight lookup did not settle'); };
@@ -68,7 +74,8 @@ test('the editor fills a flight through the provider, preserves private input an
     assert.equal(apis(), '');
     assert.deepEqual(providerCalls.filter(call => call.method === 'tools/call').map(call => call.params), [
       { name: 'getFlightStatus', arguments: { fnum: 'CA181', date: '2026-07-31' } },
-      { name: 'getFlightTrackLine', arguments: { flightStr: 'CA181_PEK_HND_2026-07-31_0' } },
+      { name: 'getFlightTrackLine', arguments: { flightStr } },
+      { name: 'getFlightTrackLine', arguments: { flightStr: legKeys } },
     ]);
     submit(); await wait(() => !document.querySelector('dialog'));
     const saved = (await db.get('records', []))[0];
@@ -86,6 +93,11 @@ test('the editor fills a flight through the provider, preserves private input an
     assert.equal(saved.lookupValues.boardingDayOffset, 0);
     assert.equal(saved.flightStop.airport, 'KIX');
     assert.equal(saved.fieldSources.flightStop, 'variflight');
+    assert.equal(saved.flightTrack.flightStr, flightStr);
+    assert.deepEqual(saved.flightTrack.segments, [
+      [[116.59, 40.08], [125, 37.1], [135.24, 34.43]],
+      [[135.24, 34.43], [137, 35.1], [139.78, 35.55]],
+    ]);
     assert.ok(saved.sources.some(source => source.kind === 'flight-lookup')); assert.ok(saved.sources.some(source => source.kind === 'manual'));
     assert.equal(JSON.stringify(saved).includes('fixture-key-only'), false);
     document.querySelector('[data-action=\"navigate\"][data-page=\"archive\"]').click();await wait(()=>document.querySelector('[data-action=\"view\"]'));document.querySelector('[data-action=\"view\"]').click();await wait(()=>document.querySelector('[data-ticket-detail=journey] .detail-grid'));

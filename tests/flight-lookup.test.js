@@ -202,7 +202,7 @@ test('only explicit scheduled boarding times fill the boarding time when the pas
 test('completion queries missing aircraft registration and tracks, reusing each value once filled', async () => {
   const [complete] = flightCandidates(payload([row({ StopFlag: '1', StopAirportCode: 'KIX', LegFlag: '0' })]), input);
   const flightStr = 'CA181_PEK_HND_2026-07-18_0';
-  const segments = [[[116.59, 40.08], [139.78, 35.55]]];
+  const segments = [[[116.59, 40.08], [135.24, 34.43], [139.78, 35.55]]];
   const instance = component({ rows: [complete], applyTrack: track => { instance.current.flightTrack = track; } });
   const calls = [], previousFetch = globalThis.fetch;
   const response = (arr = 'HND') => ({ structuredContent: { kind: 'item', item: {
@@ -239,6 +239,45 @@ test('completion queries missing aircraft registration and tracks, reusing each 
     assert.equal(instance.calls, 0);
     assert.match(apis(), /getFlightTrackLine/);
     assert.doesNotMatch(apis(), /getAircraftRotation/);
+  } finally { globalThis.fetch = previousFetch; instance.dispose(); instance.dom.window.close(); }
+});
+
+test('an existing two-point stopover track requests the two legs without re-querying the whole route', async () => {
+  const [complete] = flightCandidates(payload([row({ StopFlag: '1', StopAirportCode: 'KIX' })]), input);
+  const flightStr = 'CA181_PEK_HND_2026-07-18_0';
+  const oldTrack = { flightStr, segments: [[[116.59, 40.08], [139.78, 35.55]]] };
+  const legKeys = ['CA181_PEK_KIX_2026-07-18_0', 'CA181_KIX_HND_2026-07-18_0'];
+  const firstLeg = { flightStr: legKeys[0], points: [[116.59, 40.08], [125, 37.1], [135.24, 34.43]] };
+  const lastLeg = { flightStr: legKeys[1], points: [[135.24, 34.43], [137, 35.1], [139.78, 35.55]] };
+  const instance = component({ applyTrack: track => { instance.current.flightTrack = track; } });
+  const previousFetch = globalThis.fetch, calls = [];
+  globalThis.fetch = async (_url, options) => {
+    const { id, method, params } = JSON.parse(options.body);
+    if (method === 'notifications/initialized') return new Response(null, { status: 202 });
+    if (method === 'tools/call') calls.push(params);
+    const batches = [
+      [{ points: firstLeg.points }, { points: lastLeg.points }],
+      [firstLeg, { ...lastLeg, points: [lastLeg.points[0], lastLeg.points[2]] }],
+      [firstLeg, lastLeg],
+    ];
+    const result = method === 'initialize' ? { protocolVersion: '2025-03-26' } : payload(batches[calls.length - 1]);
+    return Response.json({ id, result }, { headers: { 'Mcp-Session-Id': 'flight-session' } });
+  };
+  try {
+    Object.assign(instance.current, complete, { flightTrack: oldTrack });
+    const button = instance.form.querySelector('[data-flight-lookup]');
+    const status = () => instance.form.querySelector('[data-flight-status]').textContent;
+    for (const failure of [/分段航迹未获取/, /两段的航迹不完整/]) {
+      button.click(); await settle();
+      assert.match(status(), failure);
+      assert.equal(instance.current.flightTrack, oldTrack);
+    }
+    button.click(); await settle();
+    assert.equal(instance.current.flightTrack.flightStr, flightStr);
+    assert.deepEqual(instance.current.flightTrack.segments, [firstLeg.points, lastLeg.points]);
+    assert.match(status(), /已带入飞行航迹/);
+    button.click(); await settle();
+    assert.deepEqual(calls, Array(3).fill({ name: 'getFlightTrackLine', arguments: { flightStr: legKeys.join(';') } }));
   } finally { globalThis.fetch = previousFetch; instance.dispose(); instance.dom.window.close(); }
 });
 
