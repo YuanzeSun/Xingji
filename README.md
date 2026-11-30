@@ -39,6 +39,8 @@
 
 ![行程地图显示真实航迹与铁路线，并按行程顺序播放](docs/images/journey-map-playback.gif)
 
+![同一航线的真实航迹与相关机票](docs/images/flight-route-tracks.jpg)
+
 ![G21 铁路线路、晨昏线与沿线海拔剖面联动播放](docs/images/rail-route-playback.gif)
 
 ![北京首都至东京羽田的示例航迹回放与晨昏线](docs/images/flight-track-playback.gif)

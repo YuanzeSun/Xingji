@@ -244,9 +244,16 @@ export function mountJourneyMap(container, records, { icon, options = {} }) {
       selected = node = undefined;
       draw();
     }
-    function openMapTickets(title, tickets) {
+    let disposeRelatedTickets;
+    function openMapTickets(title, tickets, compareFlightTracks = false) {
       draw();
-      showRelatedTickets(container, title, tickets, svg, { onClose: clearSelection });
+      disposeRelatedTickets = showRelatedTickets(container, title, tickets, svg, {
+        compareFlightTracks,
+        onClose() {
+          disposeRelatedTickets = undefined;
+          clearSelection();
+        }
+      }) ?? disposeRelatedTickets;
     }
     const click = event => {
       if (dragged) { dragged = false; if (event.target.closest('svg')) return; }
@@ -259,7 +266,8 @@ export function mountJourneyMap(container, records, { icon, options = {} }) {
         node = undefined;
         options.selected = selected.id;
         options.node = '';
-        openMapTickets(selected.from.name + (selected.aggregated ? ' ↔ ' : ' → ') + selected.to.name, selected.records);
+        openMapTickets(selected.from.name + (selected.aggregated ? ' ↔ ' : ' → ') + selected.to.name, selected.records,
+          selected.type === 'flight' && selected.aggregated);
       } else if (target?.hasAttribute('data-map-node')) {
         node = geometry.nodes.find(point => point.id === target.dataset.mapNode);
         selected = undefined;
@@ -274,7 +282,7 @@ export function mountJourneyMap(container, records, { icon, options = {} }) {
           viewport.y + (event.clientY - rect.top - height / 2) * unit];
         railState.pickTickets ??= railwayTicketPicker(savedRoutes);
         const tickets = railState.pickTickets(point, unit);
-        if (tickets.length) showRelatedTickets(container, '途经此处的铁路票据', tickets, svg);
+        if (tickets.length) openMapTickets('途经此处的铁路票据', tickets);
       }
     };
     const keydown = event => {
@@ -295,7 +303,7 @@ export function mountJourneyMap(container, records, { icon, options = {} }) {
     const resize = () => { if (disposed) return; const oldWidth = width; measure(); if (oldWidth !== width && !options.userMoved) fit(); draw(); };
     if (window.ResizeObserver) { observer = new window.ResizeObserver(resize); observer.observe(frame); }
     else window.addEventListener('resize', resize);
-    cleanupCanvas = () => { alive=false;playback?.dispose();cancelFrame(animation);window.clearTimeout(wheelTimer);observer?.disconnect(); container.removeEventListener('click', click); window.removeEventListener('resize', resize); };
+    cleanupCanvas = () => { alive=false;disposeRelatedTickets?.();playback?.dispose();cancelFrame(animation);window.clearTimeout(wheelTimer);observer?.disconnect(); container.removeEventListener('click', click); window.removeEventListener('resize', resize); };
   }
   function resetView() { options.viewport = null; options.userMoved = false; options.selected = ''; options.node = ''; render(); }
   const change = event => { if (event.target.matches('[data-map-year]')) { options.year = event.target.value; resetView(); } };

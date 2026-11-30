@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { indexedDB } from 'fake-indexeddb';
 import { createRecord } from '../src/model.js';
+import { mountJourneyMap } from '../src/journey-map.js';
 import { prepareCloud } from './helpers/cloud.js';
 import { bindTestDialogs } from './helpers/stat-date.js';
 
@@ -53,4 +54,60 @@ test('the timeline and related map tickets omit names, and map tickets open the 
   assert.equal(document.querySelector('.map-node.selected'), null);
   assert.deepEqual(await db.get('records'), records);
   dom.window.close();
+});
+
+test('an aggregated airline route overlays its saved tracks and lets a ticket select one', async t => {
+  const dom = new JSDOM('<div id="map"></div>');
+  const { window } = dom, previous = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  Object.defineProperty(globalThis, 'window', { value: window, configurable: true });
+  bindTestDialogs(window);
+  const flight = (id, date, coordinates, extra = {}) => createRecord({
+    id, type: 'flight', template: 'air-boarding-pass', origin: 'PEK', destination: 'HND',
+    service: 'CA181', departureDate: date, ...extra,
+    ...(coordinates && { flightTrack: {
+      flightStr: `${extra.service || 'CA181'}_${extra.origin || 'PEK'}_${extra.destination || 'HND'}_${date}_0`,
+      queriedAt: '2026-11-28T00:00:00Z', segments: [coordinates]
+    } })
+  });
+  const rows = [
+    flight('outbound-track', '2026-09-18', [[116.59, 40.08], [126, 37.8], [139.78, 35.55]], { aircraftRegistration: 'B-1234' }),
+    flight('return-track', '2026-10-19', [[139.78, 35.55], [126, 40.8], [116.59, 40.08]], { origin: 'HND', destination: 'PEK', service: 'CA182' }),
+    flight('without-track', '2026-10-23')
+  ];
+  const root = window.document.querySelector('#map');
+  const dispose = mountJourneyMap(root, rows, { icon: () => '', options: { layers: ['airway'] } });
+  t.after(() => {
+    dispose();
+    dom.window.close();
+    if (previous) Object.defineProperty(globalThis, 'window', previous);
+    else delete globalThis.window;
+  });
+  root.querySelector('.map-route').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+  const dialog = root.querySelector('.related-tickets-dialog[open]');
+  const trackButton = id => dialog.querySelector(`[data-compare-track="${id}"]`);
+  for (let attempt = 0; attempt < 100 && trackButton('return-track').disabled; attempt++) {
+    await new Promise(resolve => setTimeout(resolve, 10));
+  }
+  assert.equal(trackButton('return-track').disabled, false);
+  assert.equal(trackButton('without-track'), null);
+  assert.equal(dialog.querySelector('.related-ticket-no-track').textContent, '无航迹');
+  assert.match(dialog.querySelector('[data-id="outbound-track"]').textContent, /B-1234/);
+  const definition = id => {
+    const href = dialog.querySelector(`[data-comparison-path="${id}"] use`).getAttribute('href');
+    return dialog.querySelector(href).getAttribute('d');
+  };
+  assert.notEqual(definition('outbound-track'), definition('return-track'));
+  assert.equal(dialog.querySelectorAll('[data-comparison-path]').length, 2);
+  assert.equal(trackButton('').getAttribute('aria-pressed'), 'true');
+  trackButton('return-track').click();
+  assert.equal(trackButton('').getAttribute('aria-pressed'), 'false');
+  assert.equal(trackButton('return-track').getAttribute('aria-pressed'), 'true');
+  assert.equal(dialog.querySelector('[data-comparison-path].selected').dataset.comparisonPath, 'return-track');
+  assert.equal(dialog.querySelector('[data-comparison-path].dimmed').dataset.comparisonPath, 'outbound-track');
+  trackButton('').click();
+  assert.equal(dialog.querySelectorAll('[data-comparison-path]:is(.selected,.dimmed)').length, 0);
+  assert.deepEqual([...dialog.querySelectorAll('[data-action=view]')].map(button => button.dataset.id),
+    ['without-track', 'return-track', 'outbound-track']);
+  dialog.querySelector('[data-close-related]').click();
+  assert.equal(dialog.isConnected, false);
 });
