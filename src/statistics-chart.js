@@ -4,6 +4,10 @@ const LEFT=42,HEIGHT=290,BOTTOM=244,MAX_ZOOM=8;
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
 const baseWidth=series=>Math.max(720,series.length*96);
 const percentage=zoom=>(zoom*100).toLocaleString('zh-CN',{maximumFractionDigits:zoom<.01 ? 2 : zoom<1 ? 1 : 0})+'%';
+export function tripChartDimensions(svg) {
+  const width = Number(svg.getAttribute('viewBox').split(' ')[2]);
+  return { width, physicalWidth: svg.getBoundingClientRect().width || width, padding: LEFT };
+}
 function content(series,width,enter=false) {
   const right=width-LEFT,peak=Math.max(1,...series.flatMap(row=>[row.rail,row.flight]));
   const step=Math.max(1,Math.ceil(peak/4)),max=step*4,spacing=(right-LEFT)/Math.max(1,series.length-1),labels=Math.max(1,Math.ceil(76/spacing));
@@ -32,8 +36,8 @@ export function bindTripChart(container,series,options,{onZoom=()=>{}}={}) {
   const viewport=()=>frame.clientWidth || container.clientWidth || 720;
   const minimum=()=>Math.min(MAX_ZOOM,viewport()/baseWidth(series));
   const normalized=pixel=>{
-    const width=Number(svg.getAttribute('viewBox').split(' ')[2]),physical=svg.getBoundingClientRect().width || width;
-    return clamp(((frame.scrollLeft+pixel)*width/physical-LEFT)/(width-LEFT*2),0,1);
+    const { width, physicalWidth, padding } = tripChartDimensions(svg);
+    return clamp(((frame.scrollLeft + pixel) * width / physicalWidth - padding) / (width - padding * 2), 0, 1);
   };
   function showPeriod(index, reveal = false) {
     const row = series[index];
@@ -45,8 +49,8 @@ export function bindTripChart(container,series,options,{onZoom=()=>{}}={}) {
     if (readout.textContent !== label) readout.textContent = label;
     activeIndex = index;
     if (reveal && dots.length) {
-      const svgWidth = Number(svg.getAttribute('viewBox').split(' ')[2]);
-      const x = Number(dots[0].getAttribute('cx')) * ((svg.getBoundingClientRect().width || svgWidth) / svgWidth);
+      const { width, physicalWidth } = tripChartDimensions(svg);
+      const x = Number(dots[0].getAttribute('cx')) * (physicalWidth / width);
       const margin = 24;
       if (x < frame.scrollLeft + margin) frame.scrollLeft = Math.max(0, x - margin);
       if (x > frame.scrollLeft + viewport() - margin) frame.scrollLeft = x - viewport() + margin;

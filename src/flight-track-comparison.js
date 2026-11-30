@@ -2,10 +2,10 @@ import { bindDetailMapControls, detailMapControls } from './detail-map-controls.
 import { escape as e } from './html.js';
 import { journeyNetwork, networkGeometry } from './journey-map-model.js';
 import { createMapBasemap } from './map-basemap.js';
+import { WORLD_COPIES } from './geo.js';
 import { LAND_PATH, COUNTRY_PATH, PROVINCE_PATH } from './data/map-reference.js';
 
 const colors = ['#5bdfed', '#ffbb64', '#d1a6ff', '#78e8ad', '#ffa5a8', '#b9db6c', '#8dbdff', '#f7e07b'];
-const copies = [-1000, 0, 1000];
 let sequence = 0;
 
 export function mountFlightTrackComparison(dialog, records) {
@@ -23,7 +23,7 @@ export function mountFlightTrackComparison(dialog, records) {
     <svg tabindex="0" role="group" aria-label="同航线的真实航迹，可拖动或缩放"></svg>${detailMapControls('航迹')}</div>`;
   const frame = panel.querySelector('.flight-comparison-frame'), svg = frame.querySelector('svg');
   const basemap = createMapBasemap(frame.querySelector('canvas'), dialog.ownerDocument.defaultView);
-  const wrapped = id => copies.map(offset => `<use href="#${id}" x="${offset}"/>`).join('');
+  const wrapped = id => WORLD_COPIES.map(offset => `<use href="#${id}" x="${offset}"/>`).join('');
   const background = basemap ? '' : `<g id="${prefix}-land" class="rail-base"><path class="rail-land" d="${LAND_PATH}"/>
     <path class="rail-countries" d="${COUNTRY_PATH}"/><path class="rail-provinces" d="${PROVINCE_PATH}"/></g>`;
   svg.innerHTML = `<defs>${background}${tracks.map(({ path }, index) =>
@@ -65,7 +65,7 @@ export function mountFlightTrackComparison(dialog, records) {
       const { x, y } = viewport;
       svg.setAttribute('viewBox', `${x - width * unit / 2} ${y - height * unit / 2} ${width * unit} ${height * unit}`);
       basemap?.draw(viewport, width, height, interactive);
-      airports.innerHTML = nodes.flatMap(({ point: [px, py], code }) => copies.map(offset => {
+      airports.innerHTML = nodes.flatMap(({ point: [px, py], code }) => WORLD_COPIES.map(offset => {
         const cx = px + offset, anchor = cx <= x ? 'start' : 'end';
         return `<g><circle cx="${cx}" cy="${py}" r="${3 * unit}"/><text x="${cx}" y="${py - 8 * unit}"
           text-anchor="${anchor}" font-size="${12 * unit}" stroke-width="${3 * unit}">${e(code)}</text></g>`;

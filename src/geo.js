@@ -1,6 +1,7 @@
 const EARTH_MEAN_RADIUS_KM = 6371.0088;
 const radians = Math.PI / 180;
 const normalizeLongitude = lon => ((lon + 180) % 360 + 360) % 360 - 180;
+export const WORLD_COPIES = [-1000, 0, 1000];
 
 export function longitudeCenter(longitudes) {
   if (!longitudes.length) return 105;

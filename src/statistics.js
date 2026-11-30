@@ -1,5 +1,5 @@
 import { ticketService } from './record-kind.js';
-import {tripChartMarkup,bindTripChart} from './statistics-chart.js';
+import { tripChartMarkup, bindTripChart, tripChartDimensions } from './statistics-chart.js';
 import { bindArrivalDelayChart } from './arrival-delay-chart.js';
 import { escape as e } from './html.js';
 import { dateLabel, todayDate } from './journey-date.js';
@@ -154,9 +154,8 @@ export function mountStatistics(container, records, { options = {}, canEdit = ()
     const scroll = container.querySelector('.statistics-chart-scroll'), svg = container.querySelector('.statistics-chart');
     const point = container.querySelector(`[data-stat-period="${options.year}-01"]`);
     if (!scroll || !point) return;
-    const width = Number(svg.getAttribute('viewBox').split(' ')[2]);
-    const scale = (svg.getBoundingClientRect().width || width) / width;
-    scroll.scrollLeft = Math.max(0, (Number(point.getAttribute('cx')) - 42) * scale);
+    const { width, physicalWidth, padding } = tripChartDimensions(svg);
+    scroll.scrollLeft = Math.max(0, (Number(point.getAttribute('cx')) - padding) * (physicalWidth / width));
     scrollPositions.month = scroll.scrollLeft;
   }
   function scrolled(event) {
@@ -164,9 +163,9 @@ export function mountStatistics(container, records, { options = {}, canEdit = ()
     if (!scroll.matches('.statistics-chart-scroll')) return;
     scrollPositions[options.period] = scroll.scrollLeft;
     if (options.period !== 'month' || !series.length) return;
-    const svg = scroll.querySelector('svg'), width = Number(svg.getAttribute('viewBox').split(' ')[2]);
-    const scale = (svg.getBoundingClientRect().width || width) / width;
-    const index = Math.round(((scroll.scrollLeft + scroll.clientWidth / 2) / scale - 42) / (width - 84) * (series.length - 1));
+    const { width, physicalWidth, padding } = tripChartDimensions(scroll.querySelector('svg'));
+    const scale = physicalWidth / width;
+    const index = Math.round(((scroll.scrollLeft + scroll.clientWidth / 2) / scale - padding) / (width - padding * 2) * (series.length - 1));
     options.year = series[Math.max(0, Math.min(series.length - 1, index))].key.slice(0, 4);
     container.querySelector('[data-stat-year]').value = options.year;
   }

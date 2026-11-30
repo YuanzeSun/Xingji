@@ -1,34 +1,33 @@
-import { ticketService } from './record-kind.js';
+import { isJourneyRecord, ticketService } from './record-kind.js';
 import {calendarDate,dateLabel} from './journey-date.js';
 import { escape as e } from './html.js';
 import { journeyNetwork, networkGeometry } from './journey-map-model.js';
 import { mapPlaybackTrips, bindMapPlayback } from './journey-map-playback.js';
 import { LAND_PATH, PROVINCE_PATH, COUNTRY_PATH } from './data/map-reference.js';
 import { createMapBasemap } from './map-basemap.js';
+import { WORLD_COPIES } from './geo.js';
 import { savedRailwayNetwork, railwayGeometry, railwayTicketPicker } from './railway-network.js';
 import { RAIL_ROUTE_SOURCE } from './rail-route.js';
-import { isJourneyRecord } from './record-kind.js';
 import {railLineAnnotations} from './rail-line-names.js';
 import { showRelatedTickets } from './related-tickets.js';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const layerGroups = [
-  { label: '铁路图层', layers: [['rail', '火车'], ['railway', '铁路线']] },
-  { label: '航空图层', layers: [['flight', '飞机'], ['airway', '航线'], ['flight-track', '航迹']] }
+  { label: '铁路图层', layers: { rail: '火车', railway: '铁路线' } },
+  { label: '航空图层', layers: { flight: '飞机', airway: '航线', 'flight-track': '航迹' } }
 ];
-const layers = layerGroups.flatMap(group => group.layers);
-const worldCopies = [-1000, 0, 1000];
+const layers = layerGroups.flatMap(group => Object.entries(group.layers));
 let mapSequence = 0;
 
 export function mountJourneyMap(container, records, { icon, options = {} }) {
   records = records.filter(isJourneyRecord);
   options.layers ??= ['airway', 'railway'];
   const mapId = ++mapSequence;
-  let disposed = false, observer, cleanupCanvas, railState;
+  let cleanupRender, railState;
   const departureYears = new Set(records.map(record => calendarDate(record.departureDate).slice(0, 4)));
   const years = [...departureYears].filter(Boolean).sort().reverse();
   function render() {
-    cleanupCanvas?.();
+    cleanupRender?.();
     const year = options.year || 'all';
     const visibleRecords = year === 'all' ? records : records.filter(record => {
       const date = calendarDate(record.departureDate);
@@ -78,11 +77,11 @@ export function mountJourneyMap(container, records, { icon, options = {} }) {
       return `<button type="button" data-map-layer="${value}" aria-pressed="${enabled}">${label}</button>`;
     };
     const layerControls = `<div class="map-layer-actions" role="group" aria-label="地图图层">
-      ${layerGroups.map(group => `<div class="map-type-tabs" role="group" aria-label="${group.label}">${group.layers.map(layerButton).join('')}</div>`).join('')}
+      ${layerGroups.map(group => `<div class="map-type-tabs" role="group" aria-label="${group.label}">${Object.entries(group.layers).map(layerButton).join('')}</div>`).join('')}
     </div>`;
     const emptyMessage = !options.layers.length ? '请选择要显示的图层'
       : flightTracks && options.layers.length === 1 ? '暂无已保存的航迹' : '暂无可绘制的行程';
-    const background=()=>`<defs><path id="journey-map-land" d="${LAND_PATH}" vector-effect="non-scaling-stroke" fill-rule="evenodd" /><path id="journey-map-countries" d="${COUNTRY_PATH}" vector-effect="non-scaling-stroke" /><path id="journey-map-provinces" d="${PROVINCE_PATH}" vector-effect="non-scaling-stroke" /></defs><g class="map-land">${[-2000, -1000, 0, 1000, 2000].map(x => `<use href="#journey-map-land" transform="translate(${x},0)"/>`).join('')}</g><g class="map-countries">${[-1000, 0, 1000].map(x => `<use href="#journey-map-countries" transform="translate(${x},0)"/>`).join('')}</g><g class="map-provinces">${[-1000, 0, 1000].map(x => `<use href="#journey-map-provinces" transform="translate(${x},0)"/>`).join('')}</g>`;
+    const background=()=>`<defs><path id="journey-map-land" d="${LAND_PATH}" vector-effect="non-scaling-stroke" fill-rule="evenodd" /><path id="journey-map-countries" d="${COUNTRY_PATH}" vector-effect="non-scaling-stroke" /><path id="journey-map-provinces" d="${PROVINCE_PATH}" vector-effect="non-scaling-stroke" /></defs><g class="map-land">${[-2000, ...WORLD_COPIES, 2000].map(x => `<use href="#journey-map-land" transform="translate(${x},0)"/>`).join('')}</g><g class="map-countries">${WORLD_COPIES.map(x => `<use href="#journey-map-countries" transform="translate(${x},0)"/>`).join('')}</g><g class="map-provinces">${WORLD_COPIES.map(x => `<use href="#journey-map-provinces" transform="translate(${x},0)"/>`).join('')}</g>`;
     const grid=Array.from({length:73},(_,i)=>`<path d="M${i*1000/12-2000},0v500"/>`).join('')+Array.from({length:5},(_,i)=>`<path d="M-2000,${(i+1)*1000/12}h5000"/>`).join('');
     container.innerHTML = `<div class="journey-map-layout"><section class="map-card" aria-label="行程地图"><div class="journey-map-toolbar">${layerControls}<div class="map-year-actions"><label class="map-year"><span class="visually-hidden">地图年份</span><select data-map-year aria-label="地图年份"><option value="all">全部年份</option>${years.map(year => `<option ${options.year === year ? 'selected' : ''}>${year}</option>`).join('')}${departureYears.has('') ? `<option value="unknown" ${options.year === 'unknown' ? 'selected' : ''}>日期未知</option>` : ''}</select></label>${playbackScope ? `<button type="button" class="map-playback-button" data-map-playback-button ${trips.length ? '' : 'disabled'}>播放${playbackScope}</button>` : ''}</div></div><div class="map-frame">${bitmap ? '<canvas class="map-base-canvas" aria-hidden="true"></canvas>' : ''}<svg class="journey-map-canvas" tabindex="0" role="group" aria-label="行程地图，可拖动或使用方向键移动，用加减键缩放">${bitmap ? '' : background()}<g class="map-graticule">${grid}</g><g class="map-real-tracks" aria-hidden="true"></g><g class="map-routes"></g><g class="map-playback" aria-hidden="true"></g><g class="map-nodes"></g><g class="map-labels" aria-hidden="true"></g><g class="map-rail-line-names" aria-hidden="true"></g></svg>${playbackScope ? '<p class="map-playback-status" data-map-playback-status role="status" hidden></p>' : ''}<div class="map-controls"><button data-map-zoom="in" aria-label="放大地图" title="放大">＋</button><button data-map-zoom="out" aria-label="缩小地图" title="缩小">−</button><button data-map-fit aria-label="显示全部路线" title="显示全部路线">${icon('map')}</button></div>${!hasGeometry ? '<div class="map-empty"><strong>' + emptyMessage + '</strong></div>' : ''}<div class="map-legend">${layers.filter(([value]) => options.layers.includes(value)).map(([value, label]) => `<span class="${value === 'airway' ? 'flight airway' : value === 'flight-track' ? 'map-flight-track' : value}">${label}</span>`).join('')}</div></div><div class="map-totals"><span><strong>${mapped}</strong>行程</span><span><strong>${routeCount}</strong>路线</span><span><strong>${geometry.nodes.length}</strong>地点</span></div></section></div>`;
     if (railway) {
@@ -92,7 +91,7 @@ export function mountJourneyMap(container, records, { icon, options = {} }) {
       container.querySelector('.map-frame').insertAdjacentHTML('beforeend','<a class="railgo-map-credit" href="' + RAIL_ROUTE_SOURCE + '" target="_blank" rel="noopener noreferrer">RailGo</a>');
     }
     const svg = container.querySelector('.journey-map-canvas'), frame = container.querySelector('.map-frame');
-    if (railway && geometry.trackPath) svg.querySelector('.map-real-tracks').innerHTML = [-1000, 0, 1000].map(offset => '<path class="map-track" d="' + geometry.trackPath + '" transform="translate(' + offset + ',0)"/>').join('');
+    if (geometry.trackPath) svg.querySelector('.map-real-tracks').innerHTML = WORLD_COPIES.map(offset => '<path class="map-track" d="' + geometry.trackPath + '" transform="translate(' + offset + ',0)"/>').join('');
     const basemap=createMapBasemap(container.querySelector('.map-base-canvas'));
     if(bitmap&&!basemap)svg.insertAdjacentHTML('afterbegin',background());
     const trackPaths = [];
@@ -102,10 +101,10 @@ export function mountJourneyMap(container, records, { icon, options = {} }) {
       const [left, top, right, bottom] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
       const trackId = route.track && `journey-map-${mapId}-track-${index}`;
       if (trackId) trackPaths.push(`<path id="${trackId}" d="${route.path}" vector-effect="non-scaling-stroke"/>`);
-      return worldCopies.map(offset => ({ ...route, trackId, offset, bounds: [left + offset, top, right + offset, bottom] }));
+      return WORLD_COPIES.map(offset => ({ ...route, trackId, offset, bounds: [left + offset, top, right + offset, bottom] }));
     });
     if (trackPaths.length) svg.insertAdjacentHTML('afterbegin', `<defs>${trackPaths.join('')}</defs>`);
-    const wrapNodes = nodes => nodes.flatMap(node => worldCopies.map(offset => ({ ...node, point: [node.point[0] + offset, node.point[1]] })));
+    const wrapNodes = nodes => nodes.flatMap(node => WORLD_COPIES.map(offset => ({ ...node, point: [node.point[0] + offset, node.point[1]] })));
     const nodes = wrapNodes(geometry.nodes);
     const playbackNodes = playbackGeometry === geometry ? nodes : wrapNodes(playbackGeometry.nodes);
     let viewport = options.viewport ? { ...options.viewport } : null, aspect = 1.6, width = 1000, height = 620, dragged = false, gesture = null;
@@ -298,10 +297,11 @@ export function mountJourneyMap(container, records, { icon, options = {} }) {
     };
     measure(); if (!viewport) fit(); draw();
     container.addEventListener('click', click); svg.addEventListener('keydown', keydown); svg.addEventListener('pointerdown', down); svg.addEventListener('pointermove', move); svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up); svg.addEventListener('wheel', wheel, { passive: false });
-    const resize = () => { if (disposed) return; const oldWidth = width; measure(); if (oldWidth !== width && !options.userMoved) fit(); draw(); };
-    if (window.ResizeObserver) { observer = new window.ResizeObserver(resize); observer.observe(frame); }
+    const resize = () => { if (!alive) return; const oldWidth = width; measure(); if (oldWidth !== width && !options.userMoved) fit(); draw(); };
+    const observer = window.ResizeObserver ? new window.ResizeObserver(resize) : null;
+    if (observer) observer.observe(frame);
     else window.addEventListener('resize', resize);
-    cleanupCanvas = () => { alive=false;disposeRelatedTickets?.();playback?.dispose();cancelFrame(animation);window.clearTimeout(wheelTimer);observer?.disconnect(); container.removeEventListener('click', click); window.removeEventListener('resize', resize); };
+    cleanupRender = () => { alive=false;disposeRelatedTickets?.();playback?.dispose();cancelFrame(animation);window.clearTimeout(wheelTimer);observer?.disconnect(); container.removeEventListener('click', click); window.removeEventListener('resize', resize); };
   }
   function resetView() { options.viewport = null; options.userMoved = false; options.selected = ''; options.node = ''; render(); }
   const change = event => { if (event.target.matches('[data-map-year]')) { options.year = event.target.value; resetView(); } };
@@ -309,12 +309,12 @@ export function mountJourneyMap(container, records, { icon, options = {} }) {
     const target = event.target.closest('[data-map-layer]'); if (!target) return;
     const layer = target.dataset.mapLayer;
     const enabled = options.layers.includes(layer);
-    const group = layerGroups.find(group => group.layers.some(([value]) => value === layer));
-    options.layers = options.layers.filter(value => !group.layers.some(([key]) => key === value));
+    const group = layerGroups.find(group => Object.hasOwn(group.layers, layer));
+    options.layers = options.layers.filter(value => !Object.hasOwn(group.layers, value));
     if (!enabled) options.layers.push(layer);
     resetView();
     container.querySelector(`[data-map-layer="${layer}"]`).focus({ preventScroll: true });
   };
   container.addEventListener('change', change); container.addEventListener('click', click); render();
-  return () => { disposed = true; cleanupCanvas?.(); container.removeEventListener('change', change); container.removeEventListener('click', click); };
+  return () => { cleanupRender?.(); container.removeEventListener('change', change); container.removeEventListener('click', click); };
 }

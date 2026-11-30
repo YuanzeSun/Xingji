@@ -69,14 +69,20 @@ export function networkGeometry(network, railway = null) {
   const nodes = allNodes.map(node => ({ ...node, point: projectPoint(node.coordinates, center) }));
   const repeated = new Map();
   for (const route of network.routes) if (!route.aggregated && !route.track) {
-    if (!repeated.has(route.pairId)) repeated.set(route.pairId, []);
-    repeated.get(route.pairId).push(route.id);
+    const group = repeated.get(route.pairId);
+    if (group) group.count++;
+    else repeated.set(route.pairId, { count: 1, index: 0 });
   }
   const routes = network.routes.map(route => {
     if (route.track) return { ...route, ...flightTrackGeometry(route.track, center) };
-    const from = projectPoint(route.from.coordinates, center), longitude = unwrapLongitude(route.to.coordinates[0], (from[0] / 1000 * 360 - 180)), to = [(longitude + 180) / 360 * 1000, (90 - route.to.coordinates[1]) / 360 * 1000];
-    const group = repeated.get(route.pairId), index = group?.indexOf(route.id) || 0;
-    const spread = group?.length > 1 ? (index / (group.length - 1) - .5) * Math.min(.36, (group.length - 1) * .06) : 0;
+    const from = projectPoint(route.from.coordinates, center);
+    const to = projectPoint(route.to.coordinates, from[0] / 1000 * 360 - 180);
+    const group = repeated.get(route.pairId);
+    let spread = 0;
+    if (!route.aggregated && group?.count > 1) {
+      const intervals = group.count - 1;
+      spread = (group.index++ / intervals - .5) * Math.min(.36, intervals * .06);
+    }
     return { ...route, ...routeArc(from, to, route.type, spread) };
   });
   let bounds = [700, 98, 885, 215];
