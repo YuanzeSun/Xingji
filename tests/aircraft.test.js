@@ -181,6 +181,9 @@ test('bilingual manufacturer names, winglet markers and full-width inputs retain
   for (const [input, name, label] of [
     ['波音　７３７－８６Ｊ（ＢＷ）', '737-86J(BW)', '737-800'],
     ['boeing 737–8q8 (wl)', '737-8Q8(WL)', '737-800'],
+    ['737-8EH(WL)', '737-8EH(WL)', '737-800'],
+    ['波音 737-8EH（WL）', '737-8EH(WL)', '737-800'],
+    ['737-8HX', '737-8HX', '737-800'],
     ['737-87L（WL）', '737-87L(WL)', '737-800'],
     ['B737-881 (BW)', '737-881(BW)', '737-800'],
     ['737-852', '737-852', '737-800'],
