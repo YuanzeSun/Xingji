@@ -407,8 +407,10 @@ dialog:is(.ticket-editor-modal,.ticket-detail-modal)::backdrop{backdrop-filter:n
 /* Map-first layout: clear arcs over a quiet night map, with totals in its footer. */
 .map-card{background:#11283d;border-color:#1f3c52;box-shadow:0 9px 28px #14334c0c}
 .journey-map-toolbar{padding:14px 16px;margin:0;border-bottom:1px solid #284257;background:#122b41}
+.map-layer-actions{display:flex;align-items:center;flex-wrap:wrap;gap:7px;min-width:0}
 .map-type-tabs{background:#0d2033;border-color:#2b4358;padding:3px}.map-type-tabs button{color:#a5bacb;padding:9px 14px}
 .map-type-tabs button.active{color:#143c59;background:#f1f9fd;box-shadow:none}
+.map-flight-switch button{justify-content:center;min-width:44px}
 .map-year select{color:#d4e3ec;border-color:#355067;background:#183449;min-height:44px}
 .map-frame{background:radial-gradient(ellipse at 40% 35%,#193b55 0,#112d45 55%,#0c2035 100%)}
 .map-land{fill:#24435a;stroke:#486379;stroke-width:.65}
@@ -416,11 +418,13 @@ dialog:is(.ticket-editor-modal,.ticket-detail-modal)::backdrop{backdrop-filter:n
 .map-countries{fill:none;stroke:#8199aa;stroke-width:1.05;opacity:.82;pointer-events:none}
 .map-graticule{stroke:#42647b;opacity:.16;stroke-width:.6}
 .map-route.flight{stroke:#6cdaef}.map-route.rail{stroke:#ffc077}.map-route.emphasized{opacity:.9}
+.map-route.map-flight-track{stroke:#9ef2d3;stroke-linejoin:round}
 .map-route.selected,.map-route:hover,.map-route:focus-visible{stroke-width:4;filter:drop-shadow(0 0 3px #8beaff88)}
 .map-node{fill:#d8f1f6;stroke:#173047;stroke-width:1.6}.map-node.selected,.map-node:hover,.map-node:focus-visible{fill:#ffdb9e;stroke:#fffefa}
 .map-labels{fill:#d9e8f1;stroke:#173349;font-weight:500}
 .map-controls{background:#153147ed;border-color:#3d5970;box-shadow:0 4px 15px #04152255}.map-controls button{color:#d6e6ee}.map-controls button+button{border-top-color:#3b5367}.map-controls button:hover{background:#29485d}
 .map-legend{background:#112a3deb;border-color:#3a5365;color:#c8dce7}.map-legend span:before{background:#ffc077}.map-legend .flight:before{background:#6cdaef}
+.map-legend .map-flight-track:before{background:#9ef2d3}
 .map-totals{margin:0;padding:20px 16px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;background:#10263a;color:#99b2c5;border-top:1px solid #2a4459;text-align:center}
 .map-totals>span{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12px;line-height:1.3}.map-totals>span+span{border-left:1px solid #2a4459}.map-totals strong{color:#f0f8fc;font-size:30px;line-height:1.1;margin:0;font-weight:600}
 .map-empty{color:#b6cad8}.map-empty strong{background:#112a3deb}
@@ -430,6 +434,7 @@ dialog:is(.ticket-editor-modal,.ticket-detail-modal)::backdrop{backdrop-filter:n
 .map-playback-status{position:absolute;top:16px;left:16px;max-width:calc(100% - 86px);margin:0;padding:7px 11px;border:1px solid #42637b;border-radius:7px;background:#112a3df2;color:#f0f8fc;font-size:13px;line-height:1.45;font-variant-numeric:tabular-nums;pointer-events:none}
 .map-playback{pointer-events:none;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:calc(2.1 * var(--map-playback-unit,1px));stroke:#6cdaef}
 .map-playback-trip.rail{stroke:#ffc077}
+.map-playback-trip.map-flight-track{stroke:#9ef2d3}
 .journey-map-canvas[data-map-playing] .map-real-tracks,.journey-map-canvas[data-map-playing] ~ .map-empty{display:none}
 .journey-map-canvas[data-map-playing] .map-node{pointer-events:none}
 

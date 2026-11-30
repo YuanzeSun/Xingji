@@ -37,7 +37,7 @@
 
 ### 行程地图与路线播放
 
-![跨年行程逐段播放](docs/images/journey-map-playback.gif)
+![行程地图显示真实航迹与铁路线，并按行程顺序播放](docs/images/journey-map-playback.gif)
 
 ![G21 铁路线路、晨昏线与沿线海拔剖面联动播放](docs/images/rail-route-playback.gif)
 

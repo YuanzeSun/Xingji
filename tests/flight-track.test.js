@@ -32,7 +32,7 @@ const domesticRow = { fnum: 'MF8179', dep: 'PKX', arr: 'XNN', date: '2026-08-11_
 const domesticTrack = { kind: 'collection', items: [domesticRow] };
 const domesticCoordinates = [[[116.40673, 39.49975], [110.092, 38.549], [102.044, 36.527]]];
 
-test('flight tracks are keyed to the dated airport pair and never change the journey map', () => {
+test('flight tracks are keyed to the dated airport pair and leave the default journey arcs unchanged', () => {
   assert.equal(flightTrackRequest(flight), flightStr);
   assert.throws(() => flightTrackRequest({ ...flight, destination: '', destinationCode: '' }), /到达机场/);
   assert.throws(() => flightTrackRequest({ ...flight, deleted: true }), /无法查询/);

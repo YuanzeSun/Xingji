@@ -22,7 +22,8 @@ export function mapPlaybackTrips(arcs, railways) {
   for (const route of arcs) for (const record of route.records) {
     const reversed = route.aggregated && mapPoint(record, 'origin')?.id !== route.from.id;
     const from = reversed ? route.to : route.from, to = reversed ? route.from : route.to;
-    trips.push({ record, key: route, from: from.id, to: to.id, reversed, points: route.points });
+    const segments = route.projectedSegments ?? [reversed ? route.points.toReversed() : route.points];
+    trips.push({ record, key: route, from: from.id, to: to.id, segments });
   }
   for (const { route, records } of railways) for (const record of records) {
     trips.push({ record, key: route, from: 'station:' + route.stops[0].name, to: 'station:' + route.stops.at(-1).name, rail: route });
@@ -34,11 +35,10 @@ export function mapPlaybackTrips(arcs, railways) {
 function drawTrip(layer, trip, id, visitStation) {
   const group = layer.ownerDocument.createElementNS(SVG_NS, 'g');
   group.id = id;
-  const routeCoordinates = trip.rail?.segments ?? [[trip.key.from.coordinates, trip.key.to.coordinates]];
+  const routeCoordinates = trip.rail?.segments ?? trip.key.track ?? [[trip.key.from.coordinates, trip.key.to.coordinates]];
   const lengthRatio = Math.min(1, pathDistanceKm(routeCoordinates) / LONG_TRIP_KM);
   const duration = MIN_TRIP_MS + (MAX_TRIP_MS - MIN_TRIP_MS) * Math.sqrt(lengthRatio);
-  const segments = trip.rail ? trip.rail.segments.map(line => line.map(railMapPoint))
-    : [trip.reversed ? trip.points.slice().reverse() : trip.points];
+  const segments = trip.rail ? trip.rail.segments.map(line => line.map(railMapPoint)) : trip.segments;
   const stations = new Map((trip.rail?.stops.slice(1, -1) || []).map(stop => {
     const point = railMapPoint(stop.coordinates);
     return [pointText(point), { id: 'station:' + stop.name, point, name: stop.name, trips: new Set([trip.record.id]), routes: new Set() }];
@@ -63,7 +63,7 @@ function drawTrip(layer, trip, id, visitStation) {
     paths.push({ path, points, coordinates, distances, end: total });
   }
   const overlay = layer.ownerDocument.createElementNS(SVG_NS, 'g');
-  overlay.setAttribute('class', `map-playback-trip ${trip.record.type}`);
+  overlay.setAttribute('class', `map-playback-trip ${trip.record.type}${trip.key.track ? ' map-flight-track' : ''}`);
   overlay.dataset.mapPlaybackTrip = trip.record.id;
   overlay.append(group);
   for (const offset of [-1000, 1000]) {

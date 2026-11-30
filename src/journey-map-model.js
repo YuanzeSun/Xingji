@@ -4,6 +4,7 @@ import { resolvePlace } from './places.js';
 import { CITY_POINTS } from './data/map-reference.js';
 import { AIRPORT_POINTS } from './data/airport-points.js';
 import { longitudeCenter, projectPoint, unwrapLongitude } from './geo.js';
+import { flightTrackInDirection } from './flight-track.js';
 import { isJourneyRecord } from './record-kind.js';
 
 export function mapPoint(record, side) {
@@ -15,8 +16,11 @@ export function mapPoint(record, side) {
   return coordinates ? { id: 'city:' + city, name: city, code: '', coordinates: coordinates.slice(0, 2) } : null;
 }
 
-export function journeyNetwork(records, { type = 'all', year = 'all', deduplicate = true } = {}) {
-  const rows = records.filter(record => isJourneyRecord(record) && (type === 'all' || record.type === type) && (year === 'all' || (year === 'unknown' ? !calendarDate(record.departureDate) : calendarDate(record.departureDate).startsWith(year))));
+export function journeyNetwork(records, { type = 'all', year = 'all', deduplicate = true, flightTracks = false } = {}) {
+  const rows = records.filter(record => isJourneyRecord(record) && (type === 'all' || record.type === type) &&
+    (!flightTracks || (record.type === 'flight' && record.flightTrack)) &&
+    (year === 'all' || (year === 'unknown' ? !calendarDate(record.departureDate) : calendarDate(record.departureDate).startsWith(year))));
+  const aggregated = deduplicate && !flightTracks;
   const nodes = new Map(), routes = new Map(), unresolved = [];
   for (const record of rows) {
     const from = mapPoint(record, 'origin'), to = mapPoint(record, 'destination');
@@ -27,8 +31,11 @@ export function journeyNetwork(records, { type = 'all', year = 'all', deduplicat
     }
     if (record.type === 'rail' && from.id === to.id) continue;
     const pair = [from, to].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0), pairId = JSON.stringify([record.type, pair[0].id, pair[1].id]);
-    const id = deduplicate ? pairId : JSON.stringify([record.type, record.id]);
-    if (!routes.has(id)) routes.set(id, { id, pairId, aggregated: deduplicate, type: record.type, from: deduplicate ? pair[0] : from, to: deduplicate ? pair[1] : to, records: [] });
+    const id = aggregated ? pairId : JSON.stringify([flightTracks ? 'flight-track' : record.type, record.id]);
+    if (!routes.has(id)) routes.set(id, {
+      id, pairId, aggregated, type: record.type, from: aggregated ? pair[0] : from, to: aggregated ? pair[1] : to, records: [],
+      ...(flightTracks && { track: flightTrackInDirection(record.flightTrack) })
+    });
     routes.get(id).records.push(record);
     nodes.get(from.id).routes.add(id); nodes.get(to.id).routes.add(id);
   }
@@ -45,16 +52,28 @@ export function routeArc(a, b, type = 'flight', bendOffset = 0) {
   return { path: `M${a}Q${control} ${b}`, points };
 }
 
+function flightTrackGeometry(track, center) {
+  let longitude = center;
+  const projectedSegments = track.map(line => line.map(([lon, lat]) => {
+    longitude = unwrapLongitude(lon, longitude);
+    return [(longitude + 180) / 360 * 1000, (90 - lat) / 360 * 1000];
+  }));
+  const path = projectedSegments.map(line =>
+    'M' + line.map(point => point.map(value => value.toFixed(6)).join(',')).join('L')).join('');
+  return { projectedSegments, path };
+}
+
 export function networkGeometry(network, railway = null) {
   const allNodes = [...network.nodes, ...(railway?.nodes || [])];
   const center = longitudeCenter(allNodes.map(node => node.coordinates[0]));
   const nodes = allNodes.map(node => ({ ...node, point: projectPoint(node.coordinates, center) }));
   const repeated = new Map();
-  for (const route of network.routes) if (!route.aggregated) {
+  for (const route of network.routes) if (!route.aggregated && !route.track) {
     if (!repeated.has(route.pairId)) repeated.set(route.pairId, []);
     repeated.get(route.pairId).push(route.id);
   }
   const routes = network.routes.map(route => {
+    if (route.track) return { ...route, ...flightTrackGeometry(route.track, center) };
     const from = projectPoint(route.from.coordinates, center), longitude = unwrapLongitude(route.to.coordinates[0], (from[0] / 1000 * 360 - 180)), to = [(longitude + 180) / 360 * 1000, (90 - route.to.coordinates[1]) / 360 * 1000];
     const group = repeated.get(route.pairId), index = group?.indexOf(route.id) || 0;
     const spread = group?.length > 1 ? (index / (group.length - 1) - .5) * Math.min(.36, (group.length - 1) * .06) : 0;
@@ -68,10 +87,9 @@ export function networkGeometry(network, railway = null) {
       bounds[2] = Math.max(bounds[2], x); bounds[3] = Math.max(bounds[3], y);
     };
     for (const node of nodes) include(node.point);
-    // The SVG draws repeated copies of each arc. Fit their points in the
-    // same longitude window as the markers, even when an arc crosses its seam.
+    // Fit the wrapped copies in the same longitude window as the markers.
     const frame = (center + 180) / 360 * 1000;
-    for (const route of routes) for (const [x, y] of route.points) {
+    for (const route of routes) for (const line of route.projectedSegments ?? [route.points]) for (const [x, y] of line) {
       const wrapped = x - 1000 * Math.floor((x - frame + 500) / 1000);
       include([wrapped, y]);
     }

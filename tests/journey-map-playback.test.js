@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { createRecord } from '../src/model.js';
 import { mountJourneyMap } from '../src/journey-map.js';
+import { bindTestDialogs } from './helpers/stat-date.js';
 
 test('map playback reveals trips in departure order for one year or the whole archive', t => {
   const dom = new JSDOM('<div id="map"></div>');
@@ -135,4 +136,69 @@ test('map playback reveals trips in departure order for one year or the whole ar
   assert.equal(frames.size, 0);
   year('unknown');
   assert.equal(playback(), null);
+});
+
+test('the separate flight track control replaces the flight arcs and replays saved geometry', t => {
+  const dom = new JSDOM('<div id="map"></div>');
+  const { window } = dom, previous = globalThis.window;
+  globalThis.window = window;
+  bindTestDialogs(window);
+  let request, nextId = 0;
+  window.requestAnimationFrame = fn => { request = fn; return ++nextId; };
+  window.cancelAnimationFrame = () => { request = undefined; };
+  const frame = time => { const next = request; request = undefined; next(time); };
+  const base = { type: 'flight', template: 'air-boarding-pass', service: 'JL62', origin: 'NRT', destination: 'LAX', departureDate: '2025-01-03' };
+  const tracked = createRecord({ ...base, id: 'tracked', departureTime: '07:00', flightTrack: {
+    flightStr: 'JL62_NRT_LAX_2025-01-03_0', queriedAt: '2026-11-25T00:00:00Z',
+    segments: [[[-118.4, 34], [-150, 43]], [[-176, 47], [179, 46], [140.4, 36]]]
+  } });
+  const untracked = createRecord({ ...base, id: 'untracked', departureTime: '10:00' });
+  const container = window.document.querySelector('#map');
+  const cleanup = mountJourneyMap(container, [tracked, untracked], { icon: () => '', options: { layers: ['airway'] } });
+  t.after(() => { cleanup(); dom.window.close(); globalThis.window = previous; });
+  const select = selector => container.querySelector(selector);
+  const layer = name => select(`[data-map-layer="${name}"]`);
+  const total = () => select('.map-totals strong').textContent;
+  assert.equal(layer('airway').parentElement, layer('flight').parentElement);
+  assert.notEqual(layer('airway').parentElement, layer('flight-track').parentElement);
+  assert.equal(select('.map-route.map-flight-track'), null);
+
+  layer('flight-track').click();
+  assert.equal(layer('airway').getAttribute('aria-pressed'), 'false');
+  assert.equal(total(), '1');
+  const shape = select('.map-route.map-flight-track'), ref = shape.getAttribute('href');
+  const path = select(ref).getAttribute('d');
+  const segments = path.slice(1).split('M');
+  assert.deepEqual(segments.map(line => line.split('L').length), [3, 2]);
+  const points = segments[0].split('L').map(point => Number(point.split(',')[0]));
+  assert.ok(points[0] < points[1] && points[1] < points[2] && points[2] - points[1] < 20);
+  shape.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  assert.equal(select('.related-tickets-dialog [data-action=view]').dataset.id, tracked.id);
+  select('[data-close-related]').click();
+
+  const playback = () => select('[data-map-playback-button]');
+  const current = () => select('.map-playback').lastElementChild;
+  playback().click();
+  frame(0); frame(3000);
+  assert.equal(current().dataset.mapPlaybackTrip, tracked.id);
+  assert.match(select('[data-map-playback-status]').textContent, /^1 \/ 1/);
+  frame(6000);
+  assert.deepEqual([...select('[data-map-playback-trip="tracked"]').querySelectorAll('path')].map(line => line.getAttribute('d')),
+    segments.map(line => 'M' + line));
+  assert.equal(current().dataset.mapPlaybackTrip, tracked.id);
+  frame(6450);
+  assert.equal(select('[data-map-playback-status]').textContent, '已播放 1 程');
+
+  layer('flight').click();
+  assert.equal(layer('airway').getAttribute('aria-pressed'), 'false');
+  assert.equal(layer('flight-track').getAttribute('aria-pressed'), 'false');
+  assert.ok(select('.map-route.flight:not(.map-flight-track)'));
+  assert.equal(select('.map-route.map-flight-track'), null);
+  assert.equal(total(), '2');
+  layer('airway').click();
+  assert.equal(layer('flight').getAttribute('aria-pressed'), 'false');
+  layer('flight-track').click();
+  assert.equal(layer('airway').getAttribute('aria-pressed'), 'false');
+  layer('flight-track').click();
+  assert.match(select('.map-empty').textContent, /请选择/);
 });

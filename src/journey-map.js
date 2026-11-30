@@ -12,11 +12,18 @@ import {railLineAnnotations} from './rail-line-names.js';
 import { showRelatedTickets } from './related-tickets.js';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
-const layers = [['rail', '火车'], ['flight', '飞机'], ['airway', '航线'], ['railway', '铁路线']];
-const exclusiveLayer = { rail: 'railway', railway: 'rail', flight: 'airway', airway: 'flight' };
+const railLayers = [['rail', '火车'], ['railway', '铁路线']];
+const flightLayers = [['flight', '飞机'], ['airway', '航线']];
+const flightTrackLayer = ['flight-track', '真实航迹'];
+const layers = [...railLayers, ...flightLayers, flightTrackLayer];
+const layerGroups = [railLayers, [...flightLayers, flightTrackLayer]].map(group => group.map(([value]) => value));
+const worldCopies = [-1000, 0, 1000];
+let mapSequence = 0;
+
 export function mountJourneyMap(container, records, { icon, options = {} }) {
   records = records.filter(isJourneyRecord);
   options.layers ??= ['airway', 'railway'];
+  const mapId = ++mapSequence;
   let disposed = false, observer, cleanupCanvas, railState;
   const departureYears = new Set(records.map(record => calendarDate(record.departureDate).slice(0, 4)));
   const years = [...departureYears].filter(Boolean).sort().reverse();
@@ -28,6 +35,7 @@ export function mountJourneyMap(container, records, { icon, options = {} }) {
       return year === 'unknown' ? !date : date.startsWith(year);
     });
     const railway = options.layers.includes('railway');
+    const flightTracks = options.layers.includes('flight-track');
     if (railway && railState?.year !== year) {
       const data = savedRailwayNetwork(visibleRecords);
       railState = { year, data, geometry: railwayGeometry(data) };
@@ -35,7 +43,8 @@ export function mountJourneyMap(container, records, { icon, options = {} }) {
     }
     const networks = [];
     if (options.layers.includes('rail')) networks.push(journeyNetwork(visibleRecords, { type: 'rail', deduplicate: false }));
-    if (options.layers.includes('flight') || options.layers.includes('airway')) networks.push(journeyNetwork(visibleRecords, { type: 'flight', deduplicate: options.layers.includes('airway') }));
+    if (flightTracks) networks.push(journeyNetwork(visibleRecords, { type: 'flight', flightTracks: true }));
+    else if (options.layers.includes('flight') || options.layers.includes('airway')) networks.push(journeyNetwork(visibleRecords, { type: 'flight', deduplicate: options.layers.includes('airway') }));
     const network = { nodes: networks.flatMap(part => part.nodes), routes: networks.flatMap(part => part.routes) };
     const savedRoutes = railway ? railState.data.routes : [];
     const railMapped = savedRoutes.reduce((count, row) => count + row.records.length, 0);
@@ -46,13 +55,13 @@ export function mountJourneyMap(container, records, { icon, options = {} }) {
     if (playbackScope) {
       const hasDate = record => Boolean(calendarDate(record.departureDate));
       const hasDatedTrip = route => route.records.some(hasDate);
-      const arcs = network.routes.filter(hasDatedTrip);
+      const routes = network.routes.filter(hasDatedTrip);
       const railRoutes = savedRoutes.filter(hasDatedTrip);
       const tracks = railRoutes.length === savedRoutes.length ? railGeometry : railwayGeometry({ routes: railRoutes });
-      const endpoints = new Set(arcs.flatMap(route => [route.from.id, route.to.id]));
+      const endpoints = new Set(routes.flatMap(route => [route.from.id, route.to.id]));
       const nodes = network.nodes.filter(node => endpoints.has(node.id));
-      if (arcs.length !== network.routes.length || tracks !== railGeometry || nodes.length !== network.nodes.length) {
-        playbackGeometry = networkGeometry({ nodes, routes: arcs }, tracks);
+      if (routes.length !== network.routes.length || tracks !== railGeometry || nodes.length !== network.nodes.length) {
+        playbackGeometry = networkGeometry({ nodes, routes }, tracks);
       }
       trips = mapPlaybackTrips(playbackGeometry.routes, railRoutes);
     }
@@ -64,9 +73,20 @@ export function mountJourneyMap(container, records, { icon, options = {} }) {
     if (!selected) options.selected = '';
     if (!node) options.node = '';
     const bitmap=typeof window.Path2D==='function';
+    const layerButton = ([value, label], check = true) => {
+      const enabled = options.layers.includes(value);
+      return `<button type="button" data-map-layer="${value}" aria-pressed="${enabled}" class="${enabled ? 'active' : ''}">${check ? `<span class="map-layer-check" aria-hidden="true">${enabled ? '✓' : ''}</span>` : ''}${label}</button>`;
+    };
+    const layerControls = `<div class="map-layer-actions" role="group" aria-label="地图图层">
+      <div class="map-type-tabs" role="group" aria-label="铁路图层">${railLayers.map(layer => layerButton(layer)).join('')}</div>
+      <div class="map-type-tabs map-flight-switch" role="group" aria-label="飞机与航线">${flightLayers.map(layer => layerButton(layer, false)).join('')}</div>
+      <div class="map-type-tabs">${layerButton(flightTrackLayer)}</div>
+    </div>`;
+    const emptyMessage = !options.layers.length ? '请选择要显示的图层'
+      : flightTracks && options.layers.length === 1 ? '暂无已保存的真实航迹' : '暂无可绘制的行程';
     const background=()=>`<defs><path id="journey-map-land" d="${LAND_PATH}" vector-effect="non-scaling-stroke" fill-rule="evenodd" /><path id="journey-map-countries" d="${COUNTRY_PATH}" vector-effect="non-scaling-stroke" /><path id="journey-map-provinces" d="${PROVINCE_PATH}" vector-effect="non-scaling-stroke" /></defs><g class="map-land">${[-2000, -1000, 0, 1000, 2000].map(x => `<use href="#journey-map-land" transform="translate(${x},0)"/>`).join('')}</g><g class="map-countries">${[-1000, 0, 1000].map(x => `<use href="#journey-map-countries" transform="translate(${x},0)"/>`).join('')}</g><g class="map-provinces">${[-1000, 0, 1000].map(x => `<use href="#journey-map-provinces" transform="translate(${x},0)"/>`).join('')}</g>`;
     const grid=Array.from({length:73},(_,i)=>`<path d="M${i*1000/12-2000},0v500"/>`).join('')+Array.from({length:5},(_,i)=>`<path d="M-2000,${(i+1)*1000/12}h5000"/>`).join('');
-    container.innerHTML = `<div class="journey-map-layout"><section class="map-card" aria-label="行程地图"><div class="journey-map-toolbar"><div class="map-type-tabs" role="group" aria-label="地图图层">${layers.map(([value, label]) => `<button type="button" data-map-layer="${value}" aria-pressed="${options.layers.includes(value)}" class="${options.layers.includes(value) ? 'active' : ''}"><span class="map-layer-check" aria-hidden="true">${options.layers.includes(value) ? '✓' : ''}</span>${label}</button>`).join('')}</div><div class="map-year-actions"><label class="map-year"><span class="visually-hidden">地图年份</span><select data-map-year aria-label="地图年份"><option value="all">全部年份</option>${years.map(year => `<option ${options.year === year ? 'selected' : ''}>${year}</option>`).join('')}${departureYears.has('') ? `<option value="unknown" ${options.year === 'unknown' ? 'selected' : ''}>日期未知</option>` : ''}</select></label>${playbackScope ? `<button type="button" class="map-playback-button" data-map-playback-button ${trips.length ? '' : 'disabled'}>播放${playbackScope}</button>` : ''}</div></div><div class="map-frame">${bitmap ? '<canvas class="map-base-canvas" aria-hidden="true"></canvas>' : ''}<svg class="journey-map-canvas" tabindex="0" role="group" aria-label="行程地图，可拖动或使用方向键移动，用加减键缩放">${bitmap ? '' : background()}<g class="map-graticule">${grid}</g><g class="map-real-tracks" aria-hidden="true"></g><g class="map-routes"></g><g class="map-playback" aria-hidden="true"></g><g class="map-nodes"></g><g class="map-labels" aria-hidden="true"></g><g class="map-rail-line-names" aria-hidden="true"></g></svg>${playbackScope ? '<p class="map-playback-status" data-map-playback-status role="status" hidden></p>' : ''}<div class="map-controls"><button data-map-zoom="in" aria-label="放大地图" title="放大">＋</button><button data-map-zoom="out" aria-label="缩小地图" title="缩小">−</button><button data-map-fit aria-label="显示全部路线" title="显示全部路线">${icon('map')}</button></div>${!hasGeometry ? '<div class="map-empty"><strong>' + (!options.layers.length ? '请选择要显示的图层' : '暂无可绘制的行程') + '</strong></div>' : ''}<div class="map-legend">${layers.filter(([value]) => options.layers.includes(value)).map(([value, label]) => `<span class="${value === 'airway' ? 'flight' : value}">${label}</span>`).join('')}</div></div><div class="map-totals"><span><strong>${mapped}</strong>行程</span><span><strong>${routeCount}</strong>路线</span><span><strong>${geometry.nodes.length}</strong>地点</span></div></section></div>`;
+    container.innerHTML = `<div class="journey-map-layout"><section class="map-card" aria-label="行程地图"><div class="journey-map-toolbar">${layerControls}<div class="map-year-actions"><label class="map-year"><span class="visually-hidden">地图年份</span><select data-map-year aria-label="地图年份"><option value="all">全部年份</option>${years.map(year => `<option ${options.year === year ? 'selected' : ''}>${year}</option>`).join('')}${departureYears.has('') ? `<option value="unknown" ${options.year === 'unknown' ? 'selected' : ''}>日期未知</option>` : ''}</select></label>${playbackScope ? `<button type="button" class="map-playback-button" data-map-playback-button ${trips.length ? '' : 'disabled'}>播放${playbackScope}</button>` : ''}</div></div><div class="map-frame">${bitmap ? '<canvas class="map-base-canvas" aria-hidden="true"></canvas>' : ''}<svg class="journey-map-canvas" tabindex="0" role="group" aria-label="行程地图，可拖动或使用方向键移动，用加减键缩放">${bitmap ? '' : background()}<g class="map-graticule">${grid}</g><g class="map-real-tracks" aria-hidden="true"></g><g class="map-routes"></g><g class="map-playback" aria-hidden="true"></g><g class="map-nodes"></g><g class="map-labels" aria-hidden="true"></g><g class="map-rail-line-names" aria-hidden="true"></g></svg>${playbackScope ? '<p class="map-playback-status" data-map-playback-status role="status" hidden></p>' : ''}<div class="map-controls"><button data-map-zoom="in" aria-label="放大地图" title="放大">＋</button><button data-map-zoom="out" aria-label="缩小地图" title="缩小">−</button><button data-map-fit aria-label="显示全部路线" title="显示全部路线">${icon('map')}</button></div>${!hasGeometry ? '<div class="map-empty"><strong>' + emptyMessage + '</strong></div>' : ''}<div class="map-legend">${layers.filter(([value]) => options.layers.includes(value)).map(([value, label]) => `<span class="${value === 'airway' ? 'flight airway' : value === 'flight-track' ? 'map-flight-track' : value}">${label}</span>`).join('')}</div></div><div class="map-totals"><span><strong>${mapped}</strong>行程</span><span><strong>${routeCount}</strong>路线</span><span><strong>${geometry.nodes.length}</strong>地点</span></div></section></div>`;
     if (railway) {
       const { records, unmatched, failed } = railState.data;
       container.querySelector('.map-totals').insertAdjacentHTML('afterend', `<div class="map-railway-status"><span>铁路 <strong>${railMapped} / ${records.length}</strong> 已匹配</span><span><strong>${unmatched.length}</strong>未匹配</span><span><strong>${failed.length}</strong>加载失败</span></div>`);
@@ -77,8 +97,17 @@ export function mountJourneyMap(container, records, { icon, options = {} }) {
     if (railway && geometry.trackPath) svg.querySelector('.map-real-tracks').innerHTML = [-1000, 0, 1000].map(offset => '<path class="map-track" d="' + geometry.trackPath + '" transform="translate(' + offset + ',0)"/>').join('');
     const basemap=createMapBasemap(container.querySelector('.map-base-canvas'));
     if(bitmap&&!basemap)svg.insertAdjacentHTML('afterbegin',background());
-    const routes=geometry.routes.flatMap(route=>[-1000,0,1000].map(offset=>{const xs=route.points.map(point=>point[0]+offset),ys=route.points.map(point=>point[1]);return {...route,offset,bounds:[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]};}));
-    const wrapNodes = nodes => nodes.flatMap(node => [-1000, 0, 1000].map(offset => ({ ...node, point: [node.point[0] + offset, node.point[1]] })));
+    const trackPaths = [];
+    const routes = geometry.routes.flatMap((route, index) => {
+      const points = route.projectedSegments?.flat() ?? route.points;
+      const xs = points.map(point => point[0]), ys = points.map(point => point[1]);
+      const [left, top, right, bottom] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+      const trackId = route.track && `journey-map-${mapId}-track-${index}`;
+      if (trackId) trackPaths.push(`<path id="${trackId}" d="${route.path}" vector-effect="non-scaling-stroke"/>`);
+      return worldCopies.map(offset => ({ ...route, trackId, offset, bounds: [left + offset, top, right + offset, bottom] }));
+    });
+    if (trackPaths.length) svg.insertAdjacentHTML('afterbegin', `<defs>${trackPaths.join('')}</defs>`);
+    const wrapNodes = nodes => nodes.flatMap(node => worldCopies.map(offset => ({ ...node, point: [node.point[0] + offset, node.point[1]] })));
     const nodes = wrapNodes(geometry.nodes);
     const playbackNodes = playbackGeometry === geometry ? nodes : wrapNodes(playbackGeometry.nodes);
     let viewport = options.viewport ? { ...options.viewport } : null, aspect = 1.6, width = 1000, height = 620, dragged = false, gesture = null;
@@ -140,8 +169,12 @@ export function mountJourneyMap(container, records, { icon, options = {} }) {
       const visibleNodes=candidates.filter(node=>node.point[0]>=left-15*unit&&node.point[0]<=right+15*unit&&node.point[1]>=top-15*unit&&node.point[1]<=bottom+15*unit);
       svg.querySelector('.map-routes').innerHTML = [...visibleRoutes].sort((a, b) => Number(active(a)) - Number(active(b))).map(route => {
         const description = route.from.name + (route.aggregated ? ' ↔ ' : ' → ') + route.to.name + ' · ' + (route.aggregated ? route.records.length + ' 程' : [ticketService(route.records[0]), dateLabel(route.records[0].departureDate)].filter(Boolean).join(' '));
-        const attrs = `d="${route.path}" transform="translate(${route.offset},0)" data-map-route="${e(route.id)}"`;
-        return `<path class="map-route-hit" ${attrs} aria-hidden="true"/><path class="map-route ${route.type} ${active(route) ? 'emphasized' : 'dimmed'} ${route.id === selected?.id ? 'selected' : ''}" ${attrs} tabindex="0" role="button" aria-haspopup="dialog" aria-label="${e(description)}" style="--route-width:${route.aggregated ? Math.min(4, 1.5 + Math.log2(route.records.length + 1) * .45) : 1.7}"><title>${e(description)}</title></path>`;
+        const tag = route.trackId ? 'use' : 'path';
+        const geometry = route.trackId ? `href="#${route.trackId}"` : `d="${route.path}"`;
+        const attrs = `${geometry} transform="translate(${route.offset},0)" data-map-route="${e(route.id)}"`;
+        const routeClass = route.trackId ? 'flight map-flight-track' : route.type;
+        const width = route.trackId ? 2.3 : route.aggregated ? Math.min(4, 1.5 + Math.log2(route.records.length + 1) * .45) : 1.7;
+        return `<${tag} class="map-route-hit" ${attrs} aria-hidden="true"/><${tag} class="map-route ${routeClass} ${active(route) ? 'emphasized' : 'dimmed'} ${route.id === selected?.id ? 'selected' : ''}" ${attrs} tabindex="0" role="button" aria-haspopup="dialog" aria-label="${e(description)}" style="--route-width:${width}"><title>${e(description)}</title></${tag}>`;
       }).join('');
       svg.querySelector('.map-nodes').innerHTML = visibleNodes.map(point => `<g class="map-node ${point.id === options.node ? 'selected' : ''}" ${playback?.running ? '' : `data-map-node="${e(point.id)}" tabindex="0" role="button" aria-haspopup="dialog" aria-label="${e(point.name + '，' + point.trips.size + '程')}"`}><circle class="node-hit" cx="${point.point[0]}" cy="${point.point[1]}" r="${13 * unit}"/><circle cx="${point.point[0]}" cy="${point.point[1]}" r="${(point.id === options.node ? 5.5 : 3.5) * unit}"/><title>${e(point.name)}${point.code ? ' · ' + point.code : ''}</title></g>`).join('');
       const occupied = [], labels = [], labelledNodes = new Set();
@@ -269,8 +302,12 @@ export function mountJourneyMap(container, records, { icon, options = {} }) {
   const click = event => {
     const target = event.target.closest('[data-map-layer]'); if (!target) return;
     const layer = target.dataset.mapLayer;
-    options.layers = options.layers.includes(layer) ? options.layers.filter(value => value !== layer) : [...options.layers.filter(value => value !== exclusiveLayer[layer]), layer];
+    const enabled = options.layers.includes(layer);
+    const group = layerGroups.find(values => values.includes(layer));
+    options.layers = options.layers.filter(value => !group.includes(value));
+    if (!enabled) options.layers.push(layer);
     resetView();
+    container.querySelector(`[data-map-layer="${layer}"]`).focus({ preventScroll: true });
   };
   container.addEventListener('change', change); container.addEventListener('click', click); render();
   return () => { disposed = true; cleanupCanvas?.(); container.removeEventListener('change', change); container.removeEventListener('click', click); };
