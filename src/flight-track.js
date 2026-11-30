@@ -1,6 +1,7 @@
 import { flightQuery } from './flight-query.js';
 import { isFlightJourney } from './record-kind.js';
-import { pathDistanceKm } from './geo-distance.js';
+import { distanceKm, pathDistanceKm } from './geo-distance.js';
+import { AIRPORT_POINTS } from './data/map-reference.js';
 
 export const FLIGHT_TRACK_SOURCE = 'https://cmcp.variflight.com/tools/#getFlightTrackLine';
 const MAX_POINTS = 12000;
@@ -49,6 +50,16 @@ export function normalizeFlightTrack(record, value) {
 
 export function flightTrackDistanceKm(track) {
   return track ? pathDistanceKm(track.segments) : 0;
+}
+
+export function flightTrackInDirection(track) {
+  const { segments } = track;
+  const [, origin, destination] = track.flightStr.split('_');
+  const from = AIRPORT_POINTS[origin], to = AIRPORT_POINTS[destination];
+  if (!from || !to || origin === destination || !segments.length) return segments;
+  const first = segments[0][0], last = segments.at(-1).at(-1);
+  return distanceKm(from, first) + distanceKm(to, last) <= distanceKm(from, last) + distanceKm(to, first)
+    ? segments : segments.toReversed().map(line => line.toReversed());
 }
 
 function providerCoordinates(row, flightStr) {

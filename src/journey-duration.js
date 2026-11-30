@@ -69,13 +69,18 @@ export function flightTiming(record) {
   };
 }
 
+export function railTiming(record) {
+  return {
+    departure: localInstant(record.departureDate, record.departureTime, record.departureZone),
+    arrival: localInstant(journeyCalendarDate(record, 'arrivalDayOffset'), record.arrivalTime, record.arrivalZone)
+  };
+}
+
 export function journeyTiming(record) {
   if (record.type === 'flight') {
     const { plannedMinutes, actualMinutes, arrivalDifference } = flightTiming(record);
     return { minutes: actualMinutes || plannedMinutes, arrivalDifference };
   }
-  const { departureZone, arrivalZone } = record;
-  const departure = localInstant(record.departureDate, record.departureTime, departureZone);
-  const arrival = localInstant(journeyCalendarDate(record, 'arrivalDayOffset'), record.arrivalTime, arrivalZone);
+  const { departure, arrival } = railTiming(record);
   return { minutes: durationMinutes(departure, arrival), arrivalDifference: NaN };
 }

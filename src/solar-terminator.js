@@ -20,6 +20,13 @@ export function subsolarPoint(instant) {
   return { longitude: unwrapLongitude(180 - (utcMinutes + timeOffset) / 4, 0), declination };
 }
 
+export function solarHorizon([lon, lat], instant) {
+  const { longitude, declination } = subsolarPoint(instant);
+  const latitude = lat * radians;
+  return Math.sin(latitude) * Math.sin(declination) +
+    Math.cos(latitude) * Math.cos(declination) * Math.cos((lon - longitude) * radians);
+}
+
 export function solarTerminator(instant, center) {
   const { longitude, declination } = subsolarPoint(instant);
   const left = center - 180, right = center + 180;

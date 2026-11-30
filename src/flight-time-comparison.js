@@ -2,6 +2,7 @@ import { escape as e } from './html.js';
 import { journeyCalendarDate } from './journey-days.js';
 import { flightsInDepartureOrder, flightTiming, localInstant } from './journey-duration.js';
 import { sameTicketFlights } from './flight-ticket-shared.js';
+import { flightSolarEvents } from './flight-solar-events.js';
 
 const dayMilliseconds = 86_400_000;
 
@@ -33,33 +34,45 @@ function difference(minutes, earlier, later, equal) {
   return `${minutes < 0 ? earlier : later} ${Math.abs(minutes)} 分钟`;
 }
 
-export function flightTimeComparison(record, boarding = boardingOnTimeline(record)) {
-  const { plannedDeparture, plannedArrival, actualDeparture, actualArrival, plannedMinutes,
-    actualMinutes, departureDifference, arrivalDifference } = flightTiming(record);
-  if (!plannedMinutes || !actualMinutes) return '';
+function solarIcon(kind) {
+  const arrow = kind === 'sunrise' ? 'M12 8V2m-3 3 3-3 3 3' : 'M12 2v6m-3-3 3 3 3-3';
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${arrow}M3 20h18M7 17a5 5 0 0 1 10 0M4 14l2 1m12 0 2-1"/></svg>`;
+}
 
-  const first = Math.min(plannedDeparture, actualDeparture, boarding?.instant ?? Infinity);
-  const span = Math.max(plannedArrival, actualArrival, boarding?.instant ?? -Infinity) - first;
+export function flightTimeComparison(record, boarding = boardingOnTimeline(record), timing = flightTiming(record)) {
+  const { plannedDeparture, plannedArrival, actualDeparture, actualArrival, plannedMinutes,
+    actualMinutes, departureDifference, arrivalDifference } = timing;
+  if (!actualMinutes) return '';
+  const events = flightSolarEvents(record.flightTrack, actualDeparture, actualArrival);
+  if (!plannedMinutes && !events.length) return '';
+
+  const first = Math.min(plannedMinutes ? plannedDeparture : Infinity, actualDeparture, boarding?.instant ?? Infinity);
+  const span = Math.max(plannedMinutes ? plannedArrival : -Infinity, actualArrival, boarding?.instant ?? -Infinity) - first;
   const position = instant => ((instant - first) / span * 100).toFixed(3) + '%';
+  const solarMarkers = events.map(({ kind, instant }) => {
+    const label = kind === 'sunrise' ? '日出' : '日落';
+    return `<span class="flight-solar-marker ${kind}" style="--at:${position(instant)}" role="img" aria-label="${label}" title="${label}">${solarIcon(kind)}</span>`;
+  }).join('');
   const row = (kind, label, departure, arrival, departureClock, arrivalClock, boardingPoint) => `
     <div class="flight-timing-row ${kind}">
       <span class="flight-timing-label">${label}</span>${departureClock}
       <span class="flight-timing-axis" style="--from:${position(departure)};--to:${position(arrival)}${boardingPoint ? ';--boarding:' + position(boardingPoint.instant) : ''}">
         <span class="flight-timing-range" aria-hidden="true"></span>
         ${boardingPoint ? `<time class="flight-timing-boarding" datetime="${e(boardingPoint.date)}T${e(record.boardingTime)}">登机 ${e(record.boardingTime)}</time>` : ''}
+        ${kind === 'actual' ? solarMarkers : ''}
       </span>
       ${arrivalClock}
     </div>`;
 
   return `<div class="flight-time-comparison" data-flight-time-comparison>
     <div class="flight-timing-row flight-timing-head" aria-hidden="true"><span></span><span>起飞</span><span>当地时间</span><span>落地</span></div>
-    ${row('planned', '计划', plannedDeparture, plannedArrival, clock(record.departureTime, journeyCalendarDate(record, 'departureDate'), '起飞'), clock(record.arrivalTime, journeyCalendarDate(record, 'arrivalDayOffset'), '落地'))}
+    ${plannedMinutes ? row('planned', '计划', plannedDeparture, plannedArrival, clock(record.departureTime, journeyCalendarDate(record, 'departureDate'), '起飞'), clock(record.arrivalTime, journeyCalendarDate(record, 'arrivalDayOffset'), '落地')) : ''}
     ${row('actual', '实际', actualDeparture, actualArrival, clock(record.actualDepartureTime, journeyCalendarDate(record, 'actualDepartureDayOffset'), '起飞'), clock(record.actualArrivalTime, journeyCalendarDate(record, 'actualArrivalDayOffset'), '落地'), boarding)}
-    <dl class="flight-timing-differences">
+    ${plannedMinutes ? `<dl class="flight-timing-differences">
       <div><dt>起飞较计划</dt><dd>${difference(departureDifference, '提前', '晚', '准点')}</dd></div>
       <div><dt>落地较计划</dt><dd>${difference(arrivalDifference, '提前', '晚', '准点')}</dd></div>
       <div><dt>在途较计划</dt><dd>${difference(actualMinutes - plannedMinutes, '少用', '多用', '与计划相同')}</dd></div>
-    </dl>
+    </dl>` : ''}
   </div>`;
 }
 

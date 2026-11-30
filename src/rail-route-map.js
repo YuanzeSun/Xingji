@@ -9,8 +9,10 @@ import { LAND_PATH, COUNTRY_PATH, PROVINCE_PATH } from './data/map-reference.js'
 import { escape as e } from './html.js';
 import {RAIL_LINE_SOURCE} from './rail-line-names.js';
 import { bindRailElevation } from './rail-elevation-ui.js';
+import { railTiming } from './journey-duration.js';
+import { routeDaylightMarkup, routeDaylightPainter } from './route-daylight.js';
 
-function bindRailPlayback(container, svg, segments, route, followElevation) {
+function bindRailPlayback(container, svg, segments, route, followElevation, paintDaylight) {
   const button = container.querySelector('[data-rail-play-route]');
   const status = container.querySelector('[data-rail-play-status]');
   const track = svg.querySelector('.rail-track');
@@ -62,11 +64,13 @@ function bindRailPlayback(container, svg, segments, route, followElevation) {
   function animate(timestamp) {
     startedAt ??= timestamp;
     const progress = total ? Math.min(1, (timestamp - startedAt) / ROUTE_PLAYBACK_MS) : 1;
+    paintDaylight?.(progress);
     paint(progress * total);
     if (progress < 1) {
       animation = view.requestAnimationFrame(animate);
     } else {
       animation = 0;
+      svg.removeAttribute('data-route-daylight');
       status.textContent = `已点亮${route.origin}至${route.destination}`;
     }
   }
@@ -75,6 +79,10 @@ function bindRailPlayback(container, svg, segments, route, followElevation) {
     startedAt = undefined;
     status.textContent = '';
     svg.setAttribute('data-rail-playback', '');
+    if (paintDaylight) {
+      paintDaylight(0);
+      svg.setAttribute('data-route-daylight', '');
+    }
     button.textContent = '重播行程';
     if (!total) {
       animate(0);
@@ -99,7 +107,7 @@ function bindRailPlayback(container, svg, segments, route, followElevation) {
   };
 }
 
-function mountMap(container, route, lineLabels) {
+function mountMap(container, route, lineLabels, record) {
   const frame = container.querySelector('.rail-route-frame'), svg = frame.querySelector('svg');
   const basemap = createMapBasemap(frame.querySelector('canvas'), frame.ownerDocument.defaultView, { provinceContrast: true });
   const full=route.fullRoute || route,selectedNames=new Set(route.stops.map(stop=>stop.name));
@@ -110,7 +118,9 @@ function mountMap(container, route, lineLabels) {
   const background = basemap ? '' : `<g class="rail-base"><path class="rail-land" d="${LAND_PATH}"/><path class="rail-countries" d="${COUNTRY_PATH}"/><path class="rail-provinces" d="${PROVINCE_PATH}"/></g>`;
   const paths=lines=>lines.map(line=>`<path d="M${line.map(point=>point.map(value=>value.toFixed(5)).join(',')).join('L')}"/>`).join('');
   const track=paths(segments);
-  svg.innerHTML = `${background}<g class="rail-full-track">${route.fullRoute ? paths(fullSegments) : ''}</g><g class="rail-track-halo">${track}</g><g class="rail-track">${track}</g><g data-rail-lines></g><g data-rail-context></g><g data-rail-stops></g><g data-rail-elevation-marker aria-hidden="true"><circle r="6"/><circle r="2"/></g>`;
+  const { departure, arrival } = railTiming(record);
+  const daylight = arrival > departure ? routeDaylightMarkup : '';
+  svg.innerHTML = `${background}${daylight}<g class="rail-full-track">${route.fullRoute ? paths(fullSegments) : ''}</g><g class="rail-track-halo">${track}</g><g class="rail-track">${track}</g><g data-rail-lines></g><g data-rail-context></g><g data-rail-stops></g><g data-rail-elevation-marker aria-hidden="true"><circle r="6"/><circle r="2"/></g>`;
   const stationLayer = svg.querySelector('[data-rail-stops]');
   const lineLayer = svg.querySelector('[data-rail-lines]');
   const labelLayer = svg.querySelector('[data-rail-context]');
@@ -121,7 +131,8 @@ function mountMap(container, route, lineLabels) {
     if (markerPoint && mapUnit) marker.setAttribute('transform', `translate(${markerPoint.join(' ')}) scale(${mapUnit})`);
   }
   const elevation = bindRailElevation(container, route, segments, point => { markerPoint = point; drawMarker(); });
-  const playback = bindRailPlayback(container, svg, segments, route, elevation?.follow);
+  const paintDaylight = daylight ? routeDaylightPainter(svg, { start: departure, end: arrival }) : undefined;
+  const playback = bindRailPlayback(container, svg, segments, route, elevation?.follow, paintDaylight);
   function fitViewport(width, height) {
     const [left, top, right, bottom] = context.bounds;
     return { x: (left + right) / 2, y: (top + bottom) / 2, zoom: Math.min(1000 / Math.max(.02, right - left) * .72, 1000 * height / width / Math.max(.02, bottom - top) * .65) };
@@ -159,5 +170,5 @@ export function mountRailRoute(container, record) {
     <div class="rail-route-frame"><canvas aria-hidden="true"></canvas><svg tabindex="0" role="group" aria-label="${e(`${route.service} ${route.origin}至${route.destination}`)}铁路线路图，可拖动及缩放"></svg>${detailMapControls('铁路线路')}<div class="rail-route-legend"><span>乘坐区间</span>${full ? '<span class="rail-full-line">区间外</span>' : ''}<span class="rail-border">省界</span></div></div>
     <p class="rail-route-caption">${fullTrip}${e(route.origin)} → ${e(route.destination)} · <a href="${RAIL_ROUTE_SOURCE}" target="_blank" rel="noopener noreferrer">线路数据：RailGo</a>${lineCredit} · 查询于 ${e(route.queriedAt.slice(0, 10))}</p>`;
   container.hidden = false;
-  return mountMap(container, route, lineLabels);
+  return mountMap(container, route, lineLabels, record);
 }

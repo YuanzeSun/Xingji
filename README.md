@@ -33,13 +33,13 @@
 
 ![火车票详情、时刻表、车厢示意图和沿线地表海拔](docs/images/rail-ticket-details.jpg)
 
-![登机牌详情、含登机时间的起降对照、行李和带经停标记的示例航迹](docs/images/boarding-pass-details.jpg)
+![登机牌详情、含日落图标的实际起降时间轴、联程与示例航迹](docs/images/boarding-pass-details.jpg)
 
 ### 行程地图与路线播放
 
 ![跨年行程逐段播放](docs/images/journey-map-playback.gif)
 
-![G21 铁路线路与沿线海拔剖面联动播放](docs/images/rail-route-playback.gif)
+![G21 铁路线路、晨昏线与沿线海拔剖面联动播放](docs/images/rail-route-playback.gif)
 
 ![北京首都至东京羽田的示例航迹回放与晨昏线](docs/images/flight-track-playback.gif)
 

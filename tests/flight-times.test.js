@@ -5,6 +5,7 @@ import { JSDOM } from 'jsdom';
 import {flightTimeWarnings,validateFlightTimes} from '../src/flight-times.js';
 import { flightConnectionTimeline } from '../src/flight-time-comparison.js';
 import { ticketDetailsMarkup } from '../src/ticket-details.js';
+import { demoRecords } from '../src/demo.js';
 import {flightCandidates,flightCompletion} from '../src/flight-lookup-model.js';
 import {createRecord,archive,readArchive} from '../src/model.js';
 import {mapFlightResult} from '../src/importers.js';
@@ -101,6 +102,22 @@ test('flight details show the boarding time in the journey when the comparison t
   assert.equal(journey.querySelector('[data-detail-field="seat"] dd').textContent, '24K · Y');
   assert.equal(details.querySelector('.flight-timing-boarding'), null);
   assert.match(details.querySelector('[data-ticket-detail="passenger"]').textContent, /P0\*{5}00/);
+});
+
+test('flight details mark a track crossing with an icon on the actual timeline', () => {
+  const record = demoRecords('2026-11-30').find(ticket => ticket.service === 'CA181');
+  const details = ticket => JSDOM.fragment(ticketDetailsMarkup(ticket, {}, false));
+  const page = details(record);
+  const marker = page.querySelector('.flight-timing-row.actual .flight-solar-marker.sunset');
+  const position = Number.parseFloat(marker.style.getPropertyValue('--at'));
+  assert.ok(position > 30 && position < 50);
+  assert.equal(marker.getAttribute('aria-label'), '日落');
+  assert.equal(marker.textContent.trim(), '');
+  assert.ok(marker.querySelector('svg'));
+  assert.equal(page.querySelector('.flight-timing-row.planned .flight-solar-marker'), null);
+  assert.equal(details({ ...record, flightTrack: undefined }).querySelector('.flight-solar-marker'), null);
+  assert.equal(details({ ...record, actualArrivalTime: '' }).querySelector('.flight-solar-marker'), null);
+  assert.ok(details({ ...record, departureTime: '', arrivalTime: '' }).querySelector('.flight-timing-row.actual .flight-solar-marker'));
 });
 
 test('the connection timeline places each actual layover between flights and skips day markers across time zones', () => {

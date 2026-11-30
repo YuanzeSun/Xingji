@@ -1,11 +1,12 @@
-import { FLIGHT_TRACK_SOURCE, flightTrackDistanceKm } from './flight-track.js';
-import { longitudeCenter, projectPoint, unwrapLongitude } from './journey-map-model.js';
+import { FLIGHT_TRACK_SOURCE, flightTrackDistanceKm, flightTrackInDirection } from './flight-track.js';
+import { longitudeCenter, projectPoint } from './journey-map-model.js';
+import { distanceKm } from './geo-distance.js';
 import { createMapBasemap } from './map-basemap.js';
 import { flightTrackLabelRenderer } from './flight-track-labels.js';
 import { bindDetailMapControls, detailMapControls, ROUTE_PLAYBACK_MS } from './detail-map-controls.js';
 import { AIRPORT_POINTS, LAND_PATH, COUNTRY_PATH, PROVINCE_PATH } from './data/map-reference.js';
 import { flightTiming } from './journey-duration.js';
-import { solarTerminator } from './solar-terminator.js';
+import { routeDaylightMarkup, routeDaylightPainter } from './route-daylight.js';
 
 const clamp = value => Math.max(0, Math.min(1, value));
 
@@ -14,16 +15,6 @@ function playbackPeriod(record) {
   if (actualArrival > actualDeparture) return { start: actualDeparture, end: actualArrival };
   if (plannedArrival > plannedDeparture) return { start: plannedDeparture, end: plannedArrival };
   return null;
-}
-
-function inFlightDirection(track) {
-  const [, origin, destination] = track.flightStr.split('_');
-  const from = AIRPORT_POINTS[origin], to = AIRPORT_POINTS[destination];
-  if (!from || !to || origin === destination) return track.segments;
-  const first = track.segments[0][0], last = track.segments.at(-1).at(-1);
-  const distance = ([lon, lat], [x, y]) => Math.hypot((unwrapLongitude(x, lon) - lon) * Math.cos(lat * Math.PI / 180), y - lat);
-  return distance(from, first) + distance(to, last) <= distance(from, last) + distance(to, first)
-    ? track.segments : track.segments.toReversed().map(line => line.toReversed());
 }
 
 function mountTrackMap(frame, track, record) {
@@ -35,37 +26,37 @@ function mountTrackMap(frame, track, record) {
   const center = longitudeCenter(longitudes);
   const stopover = stopCoordinates ? { code: stopCode, point: projectPoint(stopCoordinates, center) } : null;
   const renderLabels = flightTrackLabelRenderer(record, track.flightStr, center, stopover);
-  const lines = inFlightDirection(track).map(line => line.map(point => projectPoint(point, center)));
+  const trackLines = flightTrackInDirection(track);
+  const lines = trackLines.map(line => line.map(point => projectPoint(point, center)));
   const points = lines.flat();
   if (stopover) points.push(stopover.point);
   const xs = points.map(point => point[0]), ys = points.map(point => point[1]);
   const bounds = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
   let distance = 0;
   const edges = [], segments = [];
-  for (const line of lines) {
+  for (const [segment, line] of lines.entries()) {
     const start = distance;
+    let projected = 0;
     for (let index = 1; index < line.length; index++) {
       const from = line[index - 1], to = line[index];
-      const dx = to[0] - from[0], dy = to[1] - from[1], length = Math.hypot(dx, dy);
+      const dx = to[0] - from[0], dy = to[1] - from[1], projectedLength = Math.hypot(dx, dy);
+      const length = distanceKm(trackLines[segment][index - 1], trackLines[segment][index]);
       if (!length) continue;
-      edges.push({ from, dx, dy, start: distance, length, angle: Math.atan2(dy, dx) * 180 / Math.PI });
+      edges.push({ from, dx, dy, start: distance, length, segment, projected, projectedLength, angle: Math.atan2(dy, dx) * 180 / Math.PI });
       distance += length;
+      projected += projectedLength;
     }
-    segments.push({ start, length: distance - start });
+    segments.push({ start, end: distance, projected });
   }
   const markup = lines.map(line => `<path pathLength="1" d="M${line.join('L')}"/>`).join('');
   const period = playbackPeriod(record);
-  const daylight = period ? `<g class="flight-daylight" aria-hidden="true">
-    ${[0, -1000, 1000].map(offset => `<g transform="translate(${offset} 0)"><path data-flight-night/><path data-flight-terminator/></g>`).join('')}
-  </g>` : '';
+  const daylight = period ? routeDaylightMarkup : '';
   const background = basemap ? '' : `<defs><g id="flight-track-world" class="rail-base"><path class="rail-land" d="${LAND_PATH}"/><path class="rail-countries" d="${COUNTRY_PATH}"/><path class="rail-provinces" d="${PROVINCE_PATH}"/></g></defs><use href="#flight-track-world" x="-1000"/><use href="#flight-track-world"/><use href="#flight-track-world" x="1000"/>`;
   svg.innerHTML = `${background}${daylight}<g class="flight-track-line">${markup}</g><g class="flight-track-highlight" aria-hidden="true">${markup}</g><g data-flight-track-labels></g><g data-flight-track-aircraft aria-hidden="true"><path d="M10 0 1-2-3-9H-6l2 7-5-1v6l5-1-2 7h3l4-7z"/></g>`;
   const overlay = [...svg.querySelector('.flight-track-highlight').children];
   const labelLayer = svg.querySelector('[data-flight-track-labels]');
   const aircraft = svg.querySelector('[data-flight-track-aircraft]');
-  const daylightPaths = svg.querySelector('.flight-daylight')?.children;
-  const daylightSteps = ROUTE_PLAYBACK_MS / 50;
-  let daylightStep;
+  const paintDaylight = period ? routeDaylightPainter(svg, period, center) : undefined;
   let unit = 1, animation = 0, started, traveled = 0, edgeIndex = 0, playing = false;
 
   function positionAircraft() {
@@ -94,32 +85,25 @@ function mountTrackMap(frame, track, record) {
 
   function paint(progress) {
     traveled = progress * distance;
-    for (const [index, { start, length }] of segments.entries()) {
-      const shown = progress === 1 ? 1 : clamp((traveled - start) / (length || 1));
+    positionAircraft();
+    const edge = edges[edgeIndex];
+    for (const [index, { start, end, projected }] of segments.entries()) {
+      const shown = progress === 1 || traveled >= end ? 1 : traveled <= start || !projected ? 0 :
+        (edge.projected + edge.projectedLength * clamp((traveled - edge.start) / edge.length)) / projected;
       const offset = String(1 - shown);
       if (overlay[index].style.strokeDashoffset !== offset) overlay[index].style.strokeDashoffset = offset;
     }
-    positionAircraft();
-    if (!period || !playing) return;
-    const step = Math.floor(progress * daylightSteps);
-    if (step === daylightStep) return;
-    daylightStep = step;
-    const instant = period.start + (period.end - period.start) * step / daylightSteps;
-    const { night, boundary } = solarTerminator(instant, center);
-    for (const { children: [nightPath, terminatorPath] } of daylightPaths) {
-      nightPath.setAttribute('d', night);
-      terminatorPath.setAttribute('d', boundary);
-    }
+    paintDaylight?.(progress);
   }
 
   function play(finished) {
     view.cancelAnimationFrame(animation);
     started = undefined;
     edgeIndex = 0;
-    daylightStep = undefined;
     svg.setAttribute('data-flight-track-played', '');
     playing = distance > 0;
     svg.toggleAttribute('data-flight-track-playing', playing);
+    svg.toggleAttribute('data-route-daylight', playing && Boolean(period));
     function tick(timestamp) {
       started ??= timestamp;
       const progress = playing ? clamp((timestamp - started) / ROUTE_PLAYBACK_MS) : 1;
@@ -129,6 +113,7 @@ function mountTrackMap(frame, track, record) {
         animation = 0;
         playing = false;
         svg.removeAttribute('data-flight-track-playing');
+        svg.removeAttribute('data-route-daylight');
         finished();
       }
     }

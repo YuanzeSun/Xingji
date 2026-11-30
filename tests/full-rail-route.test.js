@@ -6,6 +6,7 @@ import {selectRailRoute} from '../src/rail-route.js';
 import {normalizeRailRoute,railRouteNeedsSave} from '../src/rail-route-snapshot.js';
 import {savedRailwayNetwork,uniqueRailEdges} from '../src/railway-network.js';
 import {mountRailRoute} from '../src/rail-route-map.js';
+import {solarTerminator} from '../src/solar-terminator.js';
 
 const record=extra=>createRecord({service:'G21',origin:'济南西',destination:'南京南',departureDate:'2026-11-17',...extra});
 const payload=()=>({success:true,data:{stations:[{'北京南':[116.378,39.865]},{'济南西':[116.891,36.669]},{'南京南':[118.797,31.969]},{'上海虹桥':[121.327,31.200]}],train:{'北京南-济南西':{index:0,line:[[116.378,39.865],[116.891,36.669]]},'济南西-南京南':{index:1,line:[[116.891,36.669],[118.797,31.969]]},'南京南-上海虹桥':{index:2,line:[[118.797,31.969],[121.327,31.200]]}}}});
@@ -76,9 +77,11 @@ test('ticket route playback follows track distance, keeps its progress on zoom, 
   data.data.train['徐州东-南京南'] = { index: 2, line: [[117.2, 35.8], [118.797, 31.969]] };
   const route = selectRailRoute(record(), data);
   const container = dom.window.document.querySelector('#route');
-  const cleanup = mountRailRoute(container, record({ railRoute: route }));
+  const cleanup = mountRailRoute(container, record({ railRoute: route, departureTime: '22:55', arrivalDayOffset: 1, arrivalTime: '04:20' }));
   try {
     const svg = container.querySelector('svg');
+    const daylight = svg.querySelector('[data-route-terminator]');
+    const boundary = time => solarTerminator(Date.parse(`2026-11-17T${time}Z`), 0).boundary;
     const button = container.querySelector('[data-rail-play-route]');
     const status = container.querySelector('[data-rail-play-status]');
     const [first, second] = svg.querySelectorAll('.rail-playback-track path');
@@ -88,14 +91,18 @@ test('ticket route playback follows track distance, keeps its progress on zoom, 
     advance(0);
     assert.equal(button.textContent, '播放行程');
     assert.equal(svg.hasAttribute('data-rail-playback'), false);
+    assert.equal(svg.hasAttribute('data-route-daylight'), false);
     assert.deepEqual(litStops(), []);
 
     button.click();
     advance(10);
+    assert.equal(svg.hasAttribute('data-route-daylight'), true);
+    assert.equal(daylight.getAttribute('d'), boundary('14:55:00'));
     assert.deepEqual(litStops(), ['济南西']);
     const viewBox = svg.getAttribute('viewBox');
     controls[0].click();
     advance(3010);
+    assert.equal(daylight.getAttribute('d'), boundary('17:37:30'));
     assert.notEqual(svg.getAttribute('viewBox'), viewBox);
     assert.deepEqual(litStops(), ['徐州东', '济南西']);
     assert.equal(first.style.strokeDashoffset, '0');
@@ -104,6 +111,7 @@ test('ticket route playback follows track distance, keeps its progress on zoom, 
     advance(6009);
     assert.equal(status.textContent, '');
     advance(6010);
+    assert.equal(svg.hasAttribute('data-route-daylight'), false);
     assert.deepEqual(litStops(), ['南京南', '徐州东', '济南西']);
     assert.equal(second.style.strokeDashoffset, '0');
     assert.equal(status.textContent, '已点亮济南西至南京南');
@@ -113,6 +121,7 @@ test('ticket route playback follows track distance, keeps its progress on zoom, 
     assert.equal(svg.getAttribute('viewBox'), viewBox);
 
     button.click();
+    assert.equal(daylight.getAttribute('d'), boundary('14:55:00'));
     assert.equal(first.style.strokeDashoffset, '1');
     assert.deepEqual(litStops(), ['济南西']);
     button.click();

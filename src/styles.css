@@ -210,6 +210,10 @@ p:empty{display:none}
 :is(.flight-timing-row.actual,.flight-connection-timing) .flight-timing-range::before,:is(.flight-timing-row.actual,.flight-connection-timing) .flight-timing-range::after{background:var(--axis-color)}
 .flight-timing-axis:has(.flight-timing-boarding)::after{content:"";position:absolute;top:5px;left:var(--boarding);width:8px;height:8px;border:1.5px solid var(--axis-color);background:var(--surface);transform:translateX(-50%) rotate(45deg)}
 .flight-timing-boarding{position:absolute;top:18px;left:clamp(0px,calc(var(--boarding) - 2.5rem),calc(100% - min(100%,5rem)));width:min(100%,5rem);text-align:center;white-space:nowrap;color:var(--green);font-size:11px;font-variant-numeric:tabular-nums;line-height:1.2}
+.flight-solar-marker{position:absolute;top:8px;left:var(--at);transform:translate(-50%,-50%);display:grid;place-items:center;width:20px;height:20px;border:1px solid currentColor;border-radius:50%;background:var(--surface);z-index:1}
+.flight-solar-marker svg{width:15px;height:15px}
+.flight-solar-marker.sunrise{color:#875316}
+.flight-solar-marker.sunset{color:#655080}
 .flight-timing-differences{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 12px;margin:14px 0 0;padding:10px 0 0;border-top:1px solid var(--line)}
 .flight-timing-differences dd{margin:2px 0 0;font-size:14px;font-weight:600;color:var(--green)}
 .flight-connection-timing{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
@@ -733,10 +737,10 @@ select:not([multiple]){-webkit-appearance:none;appearance:none;min-width:0;max-w
 [data-flight-track-played] .flight-track-highlight,[data-flight-track-playing] [data-flight-track-aircraft]{visibility:visible}
 .flight-track-frame .flight-track-highlight path{stroke:#fff2c6;stroke-width:var(--flight-track-stroke);stroke-dasharray:1;stroke-dashoffset:1;stroke-linecap:butt;vector-effect:none}
 .flight-track-frame [data-flight-track-aircraft] path{fill:#fff2c6;stroke:#162d42;stroke-width:1}
-.flight-daylight{visibility:hidden;pointer-events:none}
-[data-flight-track-playing] .flight-daylight{visibility:visible}
-.flight-daylight [data-flight-night]{fill:#081224;fill-opacity:.6;stroke:none}
-.flight-daylight [data-flight-terminator]{stroke:#f3c983;stroke-width:1.4;stroke-dasharray:4 3}
+.route-daylight{visibility:hidden;pointer-events:none}
+[data-route-daylight] .route-daylight{visibility:visible}
+.route-daylight [data-route-night]{fill:#081224;fill-opacity:.6;stroke:none}
+.route-daylight [data-route-terminator]{fill:none;stroke:#f3c983;stroke-width:1.4;stroke-dasharray:4 3;vector-effect:non-scaling-stroke}
 .flight-track .rail-route-caption{color:var(--muted)}
 .rail-elevation{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
 .rail-elevation>h4{margin:0;color:var(--green);font-size:14px;font-weight:650}
