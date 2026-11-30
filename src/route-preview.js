@@ -1,0 +1,74 @@
+export function routePreviewMarkup({ key, label, title, mapClass = 'rail-route' }) {
+  return `<section class="full-field route-preview-editor" data-${key}-editor aria-label="${title}" hidden>
+    <div class="button-row">
+      <button class="button secondary small" type="button" data-preview-${key} aria-expanded="false" aria-controls="${key}-preview">预览${label}</button>
+      <button class="button secondary small route-preview-remove" type="button" data-remove-${key}>删除${label}</button>
+    </div>
+    <div id="${key}-preview" class="${mapClass}" hidden></div>
+  </section>`;
+}
+
+export function loadRouteMap(container, record, { load, label }) {
+  let disposed = false, unmount;
+  load().then(mount => {
+    if (!disposed && container.isConnected) unmount = mount(container, record);
+  }).catch(() => {
+    if (!disposed && container.isConnected) container.textContent = `${label}未能加载，请刷新后再试。`;
+  });
+  return () => { disposed = true; unmount?.(); };
+}
+
+export function bindRoutePreview(form, config, getRecord, removeRoute) {
+  const { key, label, routeFor, variantFor, lookup } = config;
+  const section = form.querySelector(`[data-${key}-editor]`);
+  const button = section.querySelector(`[data-preview-${key}]`);
+  const remove = section.querySelector(`[data-remove-${key}]`);
+  const map = section.querySelector(`#${key}-preview`);
+  let unmount, displayedRoute, displayedVariant;
+
+  function closePreview() {
+    unmount?.();
+    unmount = displayedRoute = displayedVariant = undefined;
+    map.replaceChildren();
+    map.hidden = true;
+    button.textContent = '预览' + label;
+    button.setAttribute('aria-expanded', 'false');
+  }
+  function refresh() {
+    const record = getRecord(), route = routeFor(record);
+    section.hidden = !route;
+    if (!route && !map.hidden) closePreview();
+    if (!route || map.hidden) return;
+    const variant = variantFor(record);
+    if (route === displayedRoute && variant === displayedVariant) return;
+    unmount?.();
+    displayedRoute = route;
+    displayedVariant = variant;
+    map.textContent = `正在加载${label}…`;
+    unmount = loadRouteMap(map, record, config);
+  }
+  function toggle() {
+    if (!map.hidden) { closePreview(); return; }
+    map.hidden = false;
+    button.textContent = '收起' + label;
+    button.setAttribute('aria-expanded', 'true');
+    refresh();
+  }
+  function removeCurrent() {
+    if (remove.disabled || !removeRoute()) return;
+    refresh();
+    const next = form.querySelector(`${lookup}:not(:disabled)`) || form.querySelector('[type="submit"]:not(:disabled)');
+    next?.focus({ preventScroll: true });
+  }
+  button.addEventListener('click', toggle);
+  remove.addEventListener('click', removeCurrent);
+  refresh();
+  return {
+    refresh,
+    dispose() {
+      button.removeEventListener('click', toggle);
+      remove.removeEventListener('click', removeCurrent);
+      closePreview();
+    }
+  };
+}

@@ -654,9 +654,9 @@ dialog.related-tickets-dialog.with-flight-comparison{width:min(700px,calc(100% -
 .flight-lookup-status:empty,.flight-lookup-note:empty{display:none}
 .flight-boarding-options label+label{border-top:0;border-inline-start:1px solid var(--line)}
 .flight-boarding-options small{color:var(--muted)}
-.flight-track-editor{min-width:0;margin-block-end:16px}
-.flight-track-editor > .button-row .button{min-height:44px}
-.flight-track-editor [data-remove-flight-track]{color:var(--red)}
+.route-preview-editor{min-width:0;margin-block-end:16px}
+.route-preview-editor > .button-row .button{min-height:44px}
+.route-preview-editor .route-preview-remove{color:var(--red)}
 .baggage-tag-entry{min-width:0;margin-block-end:14px}
 .baggage-tag-entry .field{margin-block-end:8px}
 .baggage-tag-entry .code-actions .button{min-height:44px}

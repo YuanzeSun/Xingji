@@ -48,6 +48,7 @@ import { bindDatePickers,dateControl,ticketDateField,bindTicketDates,readTicketD
 import { flightLookupMarkup, bindFlightLookup } from './flight-lookup.js';
 import { normalizeAircraftRegistration, setAircraftRegistration } from './aircraft.js';
 import { flightTrackEditorMarkup, bindFlightTrackPreview, loadFlightTrackMap } from './flight-track-preview.js';
+import { railRouteEditorMarkup, bindRailRoutePreview, loadRailRouteMap } from './rail-route-preview.js';
 import { flightStopText } from './flight-stop.js';
 import { bindFlightStopEditor, flightStopField } from './flight-stop-editor.js';
 import { railLookupMarkup, railTimetableMarkup, bindRailLookup, railTrainsetField } from './rail-lookup.js';
@@ -103,7 +104,7 @@ let mapCleanup = null, mapEpoch = 0;
 let statisticsCleanup = null;
 let flightLookupCleanup = null, railLookupCleanup = null;
 const statisticsView = {};
-let railRouteCleanup = null, flightTrackCleanup = null;
+let routeMapCleanup = null;
 let codeCleanup = null, railCameraCleanup = null, exportCleanup = null, searchTimer, renderedRecords = '', renderedSettings = '', composing = false, deferredRender = false;
 let editor = null, syncTimer, syncPromise, syncAbort, authEpoch = 0, syncFailures = 0, localFileURL = null, installPrompt, modalFocus;
 const root = document.querySelector('#app');
@@ -869,8 +870,7 @@ function disposeModalBindings() {
   modalCancel?.();
   flightLookupCleanup?.(); flightLookupCleanup = null;
   railLookupCleanup?.(); railLookupCleanup = null;
-  railRouteCleanup?.(); railRouteCleanup = null;
-  flightTrackCleanup?.(); flightTrackCleanup = null;
+  routeMapCleanup?.(); routeMapCleanup = null;
   exportCleanup?.(); exportCleanup = null;
   stopRailCamera();
   codeCleanup?.(); codeCleanup = null;
@@ -1064,11 +1064,9 @@ function viewRecord(id) {
     if (payload.open && !output.firstChild) output.textContent = JSON.stringify(record, null, 2);
   });
   const route = dialog.querySelector('[data-rail-route]');
-  if (route) import('./rail-route-map.js').then(({ mountRailRoute }) => {
-    if (route.isConnected) railRouteCleanup = mountRailRoute(route, record);
-  }).catch(() => {});
   const track = dialog.querySelector('[data-flight-track]');
-  if (track) flightTrackCleanup = loadFlightTrackMap(track, record);
+  if (route) routeMapCleanup = loadRailRouteMap(route, record);
+  if (track) routeMapCleanup = loadFlightTrackMap(track, record);
 }
 function field(key, r, options = {}) {
   if (key === 'seatClass') return seatClassField(r);
@@ -1219,7 +1217,7 @@ function railEditorSections(record) {
     : fields(...PAPER_TICKET_NUMBERS);
   return [
     editorSection('乘车行程', fields('origin', 'destination', 'service', 'departureDate') +
-      (lookup ? railLookupMarkup(record) : '') + fields('departureTime') + journeyTimePair(record, 'arrivalDayOffset')),
+      (lookup ? railLookupMarkup(record) + railRouteEditorMarkup() : '') + fields('departureTime') + journeyTimePair(record, 'arrivalDayOffset')),
     editorSection('旅客与座席', fields('passenger', 'identity', 'carriage', 'seatClass',
       ...(record.railStanding ? [] : ['seat']), 'gate', 'railPlatform')),
     editorSection('列车资料', fields('railModel') + (lookup ? railTrainsetField(record) : '') +
@@ -1294,13 +1292,17 @@ function editRecord(record, {
   // openModal replaces the DOM, but keeps the editor state deliberately.
   const form = document.querySelector('#editor-form');
   form.closest('dialog').classList.add('ticket-editor-modal');
-  let displayedTicket;
+  let displayedTicket, railRoutePreview;
   function restoreUneditedSharedFields(record) {
     for (const key of FLIGHT_SHARED_FIELDS) if (!sharedEdits.has(key)) takeField(record, original, key, true);
     return record;
   }
   function refreshPreview() {
-    if (!flight) { form.querySelector('#editor-preview').innerHTML = ticketSVG(draft); return; }
+    if (!flight) {
+      form.querySelector('#editor-preview').innerHTML = ticketSVG(draft);
+      railRoutePreview?.refresh();
+      return;
+    }
     const key = flightTicketKey(draft);
     const related = sameTicketFlights(draft, state.records).filter(record => record.id !== draft.id);
     if (displayedTicket !== key) {
@@ -1354,7 +1356,18 @@ function editRecord(record, {
       form.dispatchEvent(new window.CustomEvent('flight-track-removed', { detail: flightStr }));
       return true;
     });
-    flightTrackCleanup = flightTrackPreview.dispose;
+    routeMapCleanup = flightTrackPreview.dispose;
+  } else if (!isRefundReceipt(draft)) {
+    railRoutePreview = bindRailRoutePreview(form, () => draft, () => {
+      if (!canWrite() || state.saving || form.dataset.pending || pendingLookup ||
+          !isArchiveContext(context) || !draft.railRoute) return false;
+      draft.railRoute = '';
+      delete draft.fieldSources.railRoute;
+      editor.dirty = true;
+      form.querySelector('[data-rail-status]').textContent = '已删除线路图，保存后生效。';
+      return true;
+    });
+    routeMapCleanup = railRoutePreview.dispose;
   }
   bindSeatClassFields(form);
   bindSeatFields(form);

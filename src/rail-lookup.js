@@ -67,6 +67,7 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
   if (!section) return () => {};
   const button = section.querySelector('[data-rail-lookup]'), date = section.querySelector('[data-rail-query-date]'), status = section.querySelector('[data-rail-status]');
   const resultBox = form.querySelector('[data-rail-result]'), preview = resultBox.querySelector('[data-rail-journey-preview]');
+  const removeRoute = form.querySelector('[data-remove-rail-route]');
   const referenceBox = section.querySelector('[data-rail-reference]');
   const diagnostics = section.querySelector('[data-rail-diagnostics]'), responses = section.querySelector('[data-rail-responses]');
   const hint = section.querySelector('[data-rail-query-hint]'), dateHint = hint.querySelector('[data-rail-retry-date]');
@@ -105,6 +106,7 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
   const refresh = () => {
     const record = getRecord(), matched = railJourneyMatches(record);
     const available = !busy && !review && canQuery();
+    if (removeRoute) removeRoute.disabled = busy || Boolean(review);
     button.disabled = true;
     for (const provider of providers) {
       provider.disabled = true;
