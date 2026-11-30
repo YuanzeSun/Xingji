@@ -21,6 +21,7 @@ import { boardingOnTimeline, flightConnectionTimeline, flightTimeComparison } fr
 import { flightTiming } from './journey-duration.js';
 import { airlineNameForLabel } from './airline-codes.js';
 import { flightCarrier } from './flight-number.js';
+import { aircraftClassification } from './aircraft.js';
 
 const values = (record, ...keys) => keys.map(key => [key, record[key]]);
 
@@ -35,12 +36,16 @@ function flightAirport(record, side, terminal) {
 function flightSections(record) {
   const metadata = boardingMetadataDetails(record);
   const marketing = record.marketingFlightNumber ? 'marketingFlightNumber' : 'marketingCarrier';
+  const classification = aircraftClassification(record.aircraft);
+  const subtype = classification?.models.length === 1 ? classification.models[0] : '';
+  const aircraft = subtype && subtype !== record.aircraft ? `${record.aircraft} / ${subtype}` : record.aircraft;
   return [
     ['aircraft', '航司与飞机', [
       ['airline', airlineNameForLabel(flightCarrier(record))],
       ['service', record.marketingFlightNumber && record.service],
       ...metadata.filter(([key]) => key === marketing),
-      ...values(record, 'aircraft', 'aircraftRegistration')
+      ['aircraft', aircraft],
+      ['aircraftRegistration', record.aircraftRegistration]
     ]],
     ['baggage', '行李与常旅客', metadata.filter(([key]) => key !== 'marketingCarrier' && key !== 'marketingFlightNumber')],
     ['booking', '票务与条码', [

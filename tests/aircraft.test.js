@@ -8,6 +8,7 @@ import { mapFlightResult } from '../src/importers.js';
 import { flightCandidates } from '../src/flight-lookup-model.js';
 import { journeyStatistics } from '../src/statistics-model.js';
 import { ticketSVG } from '../src/tickets.js';
+import { ticketDetailsMarkup } from '../src/ticket-details.js';
 
 const examples = [
   ['dhc-8', 'DHC-8'], ['De Havilland Canada DHC-8-402', 'DHC-8-402'],
@@ -70,6 +71,21 @@ test('provider history, backups and rendered boarding passes retain canonical ai
       assert.equal(dom.window.document.querySelector('[data-boarding-aircraft]').lastElementChild.textContent, expected);
       dom.window.close();
     }
+  }
+});
+
+test('flight details show the saved aircraft and a distinct, identified subtype', () => {
+  for (const [aircraft, expected] of [
+    ['737-8Q8', '737-8Q8 / 737-800'],
+    ['330-243', 'A330-243 / A330-200'],
+    ['737-800', '737-800'],
+    ['B739', 'B739'],
+    ['实验机型 <X>', '实验机型 <X>'],
+    ['', undefined]
+  ]) {
+    const record = createRecord({ type: 'flight', template: 'air-boarding-pass', service: 'CA1234', origin: 'PEK', destination: 'SHA', aircraft });
+    const details = JSDOM.fragment(ticketDetailsMarkup(record, {}, false));
+    assert.equal(details.querySelector('[data-detail-field="aircraft"] dd')?.textContent, expected);
   }
 });
 
