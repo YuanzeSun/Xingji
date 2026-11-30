@@ -40,6 +40,13 @@ test('sample mode exposes only browsing pages and preserves private records when
     document.querySelector('[data-archive-select-all]').click();
     document.querySelector('[data-action="view"][data-id="demo-2"]').click();
     await wait(()=>document.querySelector('.detail-grid'));
+    const payload=document.querySelector('[data-ticket-json]'),json=payload.querySelector('pre');
+    assert.match(payload.previousElementSibling.textContent,/数据来源/);
+    assert.equal(payload.open,false);
+    assert.equal(json.textContent,'');
+    payload.open=true;
+    await wait(()=>json.textContent);
+    assert.deepEqual(JSON.parse(json.textContent),demoRecords().find(row=>row.id==='demo-2'));
     assert.equal(document.querySelector('#modal-root [data-action="new"],#modal-root [data-action="edit"],#modal-root [data-action="delete"]'),null);
     document.querySelector('[data-action="close-modal"]').click();await go('archive','我的票据');await toggle(false);
     assert.ok(document.querySelector('[data-action="new"]'));assert.equal(document.querySelector('nav [data-page="import"]'),null);assert.ok(document.querySelector('nav [data-page="data"]'));

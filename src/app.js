@@ -1044,6 +1044,10 @@ function viewRecord(id) {
       ${ticketDetailsMarkup(record, labels, hasRailCode, records)}
       ${services}
       ${sources}
+      <details class="source-details" data-ticket-json>
+        <summary>票据 JSON</summary>
+        <pre class="raw-result" tabindex="0" aria-label="票据 JSON"></pre>
+      </details>
     </div>
     <div class="modal-footer">
       <button class="button secondary" data-action="export-png" data-id="${e(id)}">${icon('download')}PNG</button>
@@ -1054,6 +1058,11 @@ function viewRecord(id) {
     </div>`);
   const dialog = modalRoot.querySelector('dialog');
   dialog.classList.add('ticket-detail-modal');
+  const payload = dialog.querySelector('[data-ticket-json]');
+  const output = payload.querySelector('pre');
+  payload.addEventListener('toggle', () => {
+    if (payload.open && !output.firstChild) output.textContent = JSON.stringify(record, null, 2);
+  });
   const route = dialog.querySelector('[data-rail-route]');
   if (route) import('./rail-route-map.js').then(({ mountRailRoute }) => {
     if (route.isConnected) railRouteCleanup = mountRailRoute(route, record);
