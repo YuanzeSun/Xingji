@@ -48,9 +48,11 @@ export async function bindArchivePair(github, d1, source, previews) {
 }
 
 export async function backUpToGitHub(d1, github) {
-  const source = await d1.read();
+  const source = await d1.read().catch(error => {
+    throw new Error(`无法读取 D1 主票库：${error.message}`, { cause: error });
+  });
   await github.verify();
-  const destination = await github.read();
+  const destination = await github.read(undefined, { preserveFields: true });
   assertActiveCloudLink(github, d1, destination, source);
   const settings = transferSettings(source.settings, github, d1);
   const changed = !destination.initialized || !sameRecords(source.records, destination.records) || !sameSettings(settings, destination.settings);

@@ -15,10 +15,10 @@ export function normalizeLookupValues(input, type) {
   if(typeof input!=='object' || Array.isArray(input))throw new Error('自动补全来源格式不正确');
   const result={};
   for(const key of Object.keys(input).sort()){
-    if(!LOOKUP_FIELDS.includes(key))throw new Error('自动补全来源字段不正确');
     const value = input[key];
-    const valid = DAY_OFFSET_FIELDS.includes(key) ? isDayOffset(value, key, type) : typeof value === 'string' && value.length <= 1000;
-    if (!valid) throw new Error('自动补全来源字段不正确');
+    const valid = LOOKUP_FIELDS.includes(key) &&
+      (DAY_OFFSET_FIELDS.includes(key) ? isDayOffset(value, key, type) : typeof value === 'string' && value.length <= 1000);
+    if (!valid) throw new Error(`自动补全来源字段不正确：lookupValues.${key}`);
     result[key] = value;
   }
   return result;

@@ -92,9 +92,21 @@ test('D1 first: binding backs up once, later changes only reach GitHub on manual
 
     const beforeBackup = await d1Store.read();
     await d1Store.write(beforeBackup.records, beforeBackup, { ...beforeBackup.settings, profile: { chineseName: '云端旅客' } });
+    const files = { ...github.trees.get(github.commits.get(github.head).tree) };
+    const index = 'archive/index.json', path = 'archive/unknown.json';
+    const manifest = JSON.parse(github.blobs.get(files[index]));
+    const shard = JSON.parse(github.blobs.get(files[path]));
+    shard.records[0].lookupValues.arrivalDate = '2025-10-01';
+    files[path] = manifest.files[path] = github.blob(JSON.stringify(shard));
+    files[index] = github.blob(JSON.stringify(manifest));
+    const oldBackup = github.head = github.commit(github.tree(files));
+    assert.throws(() => github.records(), /自动补全来源字段不正确：lookupValues\.arrivalDate/);
+    const d1Writes = d1.calls.filter(call => call.method === 'POST').length;
     button().click();
-    await until(() => github.records().length === 2 && button()?.disabled === false);
+    await until(() => github.head !== oldBackup && button()?.disabled === false);
     assert.equal(document.querySelector('dialog'), null);
+    assert.deepEqual(github.records().map(row => row.id), ['d1-ticket', 'new-ticket']);
+    assert.equal(d1.calls.filter(call => call.method === 'POST').length, d1Writes);
     assert.equal(github.settings().flightMcpKey, 'new-d1-key');
     assert.equal(github.settings().profile.chineseName, '云端旅客');
     const saved = github.head;
