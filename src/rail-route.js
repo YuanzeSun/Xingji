@@ -31,13 +31,14 @@ export function selectRailRoute(record, payload) {
   if (segments.length > 1000 || new Set(segments.map(segment => segment.index)).size !== segments.length) return null;
   if (segments.some(segment => segment.names.length !== 2 || !Number.isSafeInteger(segment.index) || !Array.isArray(segment.line) || segment.line.length < 2 || segment.line.length > 50000 || !segment.line.every(isRailCoordinate))) return null;
   if (segments.reduce((count, segment) => count + segment.line.length, 0) > 50000) return null;
-  function section(origin,destination) {
-    const start=stops.findIndex(stop=>stop.name===origin),end=stops.findIndex(stop=>stop.name===destination);
+  function section(start, end) {
+    const origin = stops[start].name, destination = stops[end].name;
     for (let offset = 0; offset < segments.length; offset++) {
       if (!segments[offset].names.includes(origin)) continue;
       let current = origin;
       const selected = [], nodes = new Map();
-      for (const segment of segments.slice(offset)) {
+      for (let index = offset; index < segments.length; index++) {
+        const segment = segments[index];
         if (!segment.names.includes(current)) break;
         const next = segment.names.find(name => name !== current);
         if (!next) break;
@@ -54,9 +55,9 @@ export function selectRailRoute(record, payload) {
     }
     return null;
   }
-  const selected=section(origin,destination);
-  if(!selected)return null;
-  const fullRoute=section(stops[0].name,stops.at(-1).name);
+  const selected = section(start, end);
+  if (!selected) return null;
+  const fullRoute = start === 0 && end === stops.length - 1 ? selected : section(0, stops.length - 1);
   return normalizeRailRoute({service:record.service,origin,destination,...selected,...(fullRoute ? {fullRoute} : {}),queriedAt:new Date().toISOString()});
 }
 
@@ -74,11 +75,12 @@ export async function fetchRailRoute(record, { fetcher = globalThis.fetch, signa
     if (text.length > 4000000) throw new Error('铁路线路数据过大');
     return selectRailRoute(record, JSON.parse(text));
   }
+  if (!renumbering) return request(train);
   try {
     const route = await request(train);
-    if (route || !renumbering) return route;
+    if (route) return route;
   } catch (error) {
-    if (!renumbering || signal?.aborted) throw error;
+    if (signal?.aborted) throw error;
   }
   const route = await request(renumbering.train);
   const stops = route?.fullRoute?.stops;

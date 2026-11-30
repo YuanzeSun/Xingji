@@ -11,6 +11,8 @@ import { lookupRailTimetableReference } from './rail-timetable-reference.js';
 import {fieldSourceBadge,fieldSourceLabel,hasFieldValue,railTimetableSource,RAILGO_REFERENCE_SOURCE} from './field-sources.js';
 import { ticketFieldLocked } from './barcode-fields.js';
 
+const staleQueryMessage = '查询条件已改变，本次结果未填入';
+
 export const railTrainsetField=record=>`<label class="field"><span>车组编号${fieldSourceBadge('railTrainsets',record)}</span><input name="railTrainsets" data-rail-trainsets value="${e(record.railTrainsets || '')}" placeholder="如 CR400BF-B-5099，多组用 / 分隔" /></label>`;
 
 function railResponseMarkup({ trainNum, date, httpStatus, payload }) {
@@ -74,7 +76,7 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
   const showRaw = hint.querySelector('button');
   const providers = [...section.querySelectorAll('[data-rail-provider]')];
   const reviewBox = section.querySelector('[data-rail-review]');
-  let disposed = false, busy = false, request, appliedTrip = '', applying = false;
+  let disposed = false, request, appliedTrip = '', applying = false;
   let diagnosticsTrip = '', renderedJourney, review;
   const automaticRecord = scannedRailQR || scannedRail || railPointsTrip;
   const filled = new Map(Object.entries(getRecord().lookupValues || {}));
@@ -82,6 +84,9 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
     const record = getRecord();
     return JSON.stringify(['type','template','service','departureDate','origin','originCode','destination','destinationCode'].map(field => record[field] || ''));
   };
+  const isMounted = () => !disposed && form.isConnected;
+  const canStart = () => !request && !review && !disposed && canQuery();
+  const canApply = trip => canQuery() && !form.querySelector('[type="submit"]')?.disabled && trip === tripStamp();
   if (filled.size || railJourneyMatches(getRecord())) appliedTrip = tripStamp();
   const clearDiagnostics = () => {
     diagnosticsTrip = '';
@@ -91,34 +96,42 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
     responses.replaceChildren();
   };
   const renderResult = () => {
-    const record = getRecord(), matched = railJourneyMatches(record);
+    const record = getRecord();
     const markup = railJourneyMarkup(record);
     if (markup !== renderedJourney) {
       preview.innerHTML = markup;
       renderedJourney = markup;
     }
-    resultBox.hidden = !matched;
+    resultBox.hidden = !markup;
     const reference=railReferenceNotice(record);
     if (referenceBox.innerHTML!==reference) referenceBox.innerHTML=reference;
     referenceBox.hidden=!reference;
-    const input=form.querySelector('[data-rail-trainsets]');if(input && input.value!==(record.railTrainsets || ''))input.value=record.railTrainsets || '';
   };
   const refresh = () => {
     const record = getRecord(), matched = railJourneyMatches(record);
-    const available = !busy && !review && canQuery();
-    if (removeRoute) removeRoute.disabled = busy || Boolean(review);
+    if (removeRoute) removeRoute.disabled = Boolean(request || review);
     button.disabled = true;
     for (const provider of providers) {
       provider.disabled = true;
       const { name } = RAIL_TIMETABLE_REFERENCES[provider.dataset.railProvider];
       provider.textContent = matched ? `用 ${name} 核查` : `查 ${name}`;
     }
-    if (!busy) button.textContent = matched ? '重新查询' : '查询并补全';
-    if (!available) return;
+    if (!request) button.textContent = matched ? '重新查询' : '查询并补全';
+    if (!canStart()) return;
     try { railQuery(record); } catch { return; }
     for (const provider of providers) provider.disabled = false;
     try { railQuery(record, date.value || undefined); button.disabled = false; } catch {}
   };
+  function beginRequest(message, timeout) {
+    request = new AbortController();
+    refresh();
+    status.textContent = message;
+    return AbortSignal.any([request.signal, AbortSignal.timeout(timeout)]);
+  }
+  function finishRequest() {
+    request = undefined;
+    if (isMounted()) refresh();
+  }
   const sourceName = kind => RAIL_TIMETABLE_REFERENCES[kind]?.name || (kind === RAILGO_REFERENCE_SOURCE ? 'RailGo 参考' : 'RailGo');
   const bureauNotice = (result, kind) => result.bureauInferred && result.reportedBureaus.some(name => name !== result.railBureau)
     ? `${sourceName(kind)} 返回${result.reportedBureaus.join('、')}，按${result.railRunner}推断为${result.railBureau}。` : '';
@@ -222,32 +235,38 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
   async function query(automatic) {
     let otherRunDay = false;
     const trip = tripStamp(), selectedDate = date.value;
+    const showRetryHint = () => {
+      hint.hidden = diagnosticsTrip !== tripStamp();
+      dateHint.hidden = !otherRunDay;
+    };
     try {
       const startDate = automatic ? undefined : selectedDate || undefined;
-      const input = railQuery(getRecord(), startDate);
-      const initialTime = getRecord().departureTime;
+      const record = getRecord();
+      const { departureTime, railRoute, railJourney } = record;
+      const input = railQuery(record, startDate);
       clearDiagnostics();
-      busy=true; refresh(); button.textContent='正在查询…'; status.textContent='正在查询时刻、担当单位与列车资料…';
-      request=new AbortController();
-      const result=await lookup(input,{
-        railRoute:getRecord().railRoute, railJourney:getRecord().railJourney, allowReference: !!startDate, signal:AbortSignal.any([request.signal,AbortSignal.timeout(40000)]),
+      const signal = beginRequest('正在查询时刻、担当单位与列车资料…', 40000);
+      button.textContent = '正在查询…';
+      const result = await lookup(input, {
+        railRoute, railJourney, allowReference: !!startDate, signal,
         onTimetableResponse(response) {
-          if (disposed || !form.isConnected || trip !== tripStamp()) return;
+          if (!isMounted() || trip !== tripStamp()) return;
           diagnosticsTrip = trip;
           responses.innerHTML = railResponseMarkup(response);
           const rundays = response.payload?.data?.rundays;
           otherRunDay = Array.isArray(rundays) && rundays.some(day => typeof day === 'string' && /^\d{8}$/.test(day) && day !== input.date);
         }
       });
-      if (disposed || !form.isConnected) return;
-      if (!canQuery() || form.querySelector('[type="submit"]')?.disabled || trip !== tripStamp() || selectedDate !== date.value ||
-          (automatic && getRecord().departureTime !== initialTime)) { status.textContent='查询条件已改变，本次结果未填入'; return; }
+      if (!isMounted()) return;
+      if (!canApply(trip) || selectedDate !== date.value || (automatic && getRecord().departureTime !== departureTime)) {
+        status.textContent = staleQueryMessage;
+        return;
+      }
       if (result.timetableError) {
         applyResult({ railRoute: result.railRoute }, { kind: 'rail-lookup', label: 'RailGo 铁路线路' });
         const routeLabel = railRouteReferenceLabel(result.railRoute) || '铁路线路';
         status.textContent = `已补全${routeLabel}。时刻表未填入 · ${result.timetableError}`;
-        hint.hidden = diagnosticsTrip !== tripStamp();
-        dateHint.hidden = !otherRunDay;
+        showRetryHint();
         return;
       }
       if (automatic && automaticRecord?.departureTime && result.departureTime !== automaticRecord.departureTime) {
@@ -256,55 +275,48 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
       }
       reviewResult(result, startDate, button);
     } catch (error) {
-      if (!disposed && form.isConnected) {
+      if (isMounted()) {
         if (trip !== tripStamp() || selectedDate !== date.value) {
-          status.textContent = '查询条件已改变，本次结果未填入';
+          status.textContent = staleQueryMessage;
           return;
         }
         status.textContent = error.name === 'TimeoutError' ? '查询超时，请重试或手动填写' : error.message;
-        hint.hidden = diagnosticsTrip !== tripStamp();
-        dateHint.hidden = !otherRunDay;
+        showRetryHint();
       }
-    }
-    finally {
-      busy = false;
-      if (!disposed && form.isConnected) {
+    } finally {
+      if (isMounted()) {
         if (diagnosticsTrip === tripStamp()) diagnostics.hidden = false;
         else if (diagnosticsTrip) clearDiagnostics();
-        refresh();
       }
+      finishRequest();
     }
   }
   function startQuery(automatic = false) {
-    if (busy || review || disposed || !canQuery()) return;
+    if (!canStart()) return;
     const pending = query(automatic);
     onPending?.(pending);
   }
   const queryOnClick = () => startQuery();
   async function queryHistorical(event) {
+    if (!canStart()) return;
     const trip = tripStamp();
-    if (busy || review || disposed || !canQuery()) return;
     const trigger = event.currentTarget, provider = trigger.dataset.railProvider, name = RAIL_TIMETABLE_REFERENCES[provider].name;
     const record = getRecord(), departureTime = record.departureTime;
-    const isCurrent = () => trip === tripStamp() && departureTime === getRecord().departureTime && canQuery() && !form.querySelector('[type="submit"]')?.disabled;
-    busy = true;
-    refresh();
-    status.textContent = '正在查询 ' + name + '…';
-    request = new AbortController();
+    const isCurrent = () => canApply(trip) && departureTime === getRecord().departureTime;
+    const signal = beginRequest(`正在查询 ${name}…`, 25000);
     try {
       const result = await lookupReference(provider, railQuery(record), departureTime, {
-        signal: AbortSignal.any([request.signal, AbortSignal.timeout(25000)]),
+        signal,
         requireDepartureMatch: ticketFieldLocked(record, 'departureTime')
       });
-      if (disposed || !form.isConnected) return;
-      if (!isCurrent()) { status.textContent = '查询条件已改变，本次结果未填入'; return; }
+      if (!isMounted()) return;
+      if (!isCurrent()) { status.textContent = staleQueryMessage; return; }
       reviewResult(result, undefined, trigger);
     } catch (error) {
-      if (!disposed && form.isConnected) status.textContent = !isCurrent() ? '查询条件已改变，本次结果未填入' :
+      if (isMounted()) status.textContent = !isCurrent() ? staleQueryMessage :
         error.name === 'TimeoutError' ? name + ' 查询超时，请重试' : error.message;
     } finally {
-      busy = false;
-      if (!disposed && form.isConnected) refresh();
+      finishRequest();
     }
   }
   const input=event=>{

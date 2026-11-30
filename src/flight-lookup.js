@@ -72,7 +72,7 @@ export function bindFlightLookup(form, { getRecord, getKey, canQuery, desktop, a
     try {
       const flightStr = flightTrackRequest(record);
       if (record.flightTrack?.flightStr !== flightStr ||
-          (flightTrackHasOnlyEndpoints(record.flightTrack) && normalizeFlightStop(record, record.flightStop))) return flightStr;
+          (flightTrackHasOnlyEndpoints(record.flightTrack) && currentStop())) return flightStr;
     } catch { /* The track needs an active flight with both airports resolved. */ }
   }
   async function fillRegistration(connector, original, summary) {

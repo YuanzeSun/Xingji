@@ -47,8 +47,7 @@ import { seatField, bindSeatFields } from './seat-field.js';
 import { bindDatePickers,dateControl,ticketDateField,bindTicketDates,readTicketDate,barcodeDateDay,departureReferenceHint } from './date-field.js';
 import { flightLookupMarkup, bindFlightLookup } from './flight-lookup.js';
 import { normalizeAircraftRegistration, setAircraftRegistration } from './aircraft.js';
-import { flightTrackEditorMarkup, bindFlightTrackPreview, loadFlightTrackMap } from './flight-track-preview.js';
-import { railRouteEditorMarkup, bindRailRoutePreview, loadRailRouteMap } from './rail-route-preview.js';
+import { bindRoutePreview, loadRouteMap, routePreviewMarkup } from './route-preview.js';
 import { flightStopText } from './flight-stop.js';
 import { bindFlightStopEditor, flightStopField } from './flight-stop-editor.js';
 import { railLookupMarkup, railTimetableMarkup, bindRailLookup, railTrainsetField } from './rail-lookup.js';
@@ -1063,10 +1062,8 @@ function viewRecord(id) {
   payload.addEventListener('toggle', () => {
     if (payload.open && !output.firstChild) output.textContent = JSON.stringify(record, null, 2);
   });
-  const route = dialog.querySelector('[data-rail-route]');
-  const track = dialog.querySelector('[data-flight-track]');
-  if (route) routeMapCleanup = loadRailRouteMap(route, record);
-  if (track) routeMapCleanup = loadFlightTrackMap(track, record);
+  const routeMap = dialog.querySelector('[data-rail-route], [data-flight-track]');
+  if (routeMap) routeMapCleanup = loadRouteMap(routeMap, record);
 }
 function field(key, r, options = {}) {
   if (key === 'seatClass') return seatClassField(r);
@@ -1189,7 +1186,7 @@ function flightEditorSections(record) {
     `<div data-boarding-journey>${boardingJourneyMarkup(record)}</div>`,
     editorSection('航班行程', fields('origin', 'departureTerminal', 'destination', 'arrivalTerminal', 'service') +
       `<div data-flight-number-field>${flightNumberField(record)}</div>` + flightStopField() +
-      fields('departureDate') + flightLookupMarkup() + flightTrackEditorMarkup()),
+      fields('departureDate') + flightLookupMarkup() + routePreviewMarkup('flight')),
     editorSection('计划起降', fields('departureTime') + timePair('arrivalDayOffset')),
     editorSection('旅客与登机', fields('passenger', 'identity', 'seat', 'seatClass', 'gate') + timePair('boardingDayOffset')),
     `<section class="editor-extra editor-section" data-boarding-fields="baggage">
@@ -1217,7 +1214,7 @@ function railEditorSections(record) {
     : fields(...PAPER_TICKET_NUMBERS);
   return [
     editorSection('乘车行程', fields('origin', 'destination', 'service', 'departureDate') +
-      (lookup ? railLookupMarkup(record) + railRouteEditorMarkup() : '') + fields('departureTime') + journeyTimePair(record, 'arrivalDayOffset')),
+      (lookup ? railLookupMarkup(record) + routePreviewMarkup('rail') : '') + fields('departureTime') + journeyTimePair(record, 'arrivalDayOffset')),
     editorSection('旅客与座席', fields('passenger', 'identity', 'carriage', 'seatClass',
       ...(record.railStanding ? [] : ['seat']), 'gate', 'railPlatform')),
     editorSection('列车资料', fields('railModel') + (lookup ? railTrainsetField(record) : '') +
@@ -1292,7 +1289,7 @@ function editRecord(record, {
   // openModal replaces the DOM, but keeps the editor state deliberately.
   const form = document.querySelector('#editor-form');
   form.closest('dialog').classList.add('ticket-editor-modal');
-  let displayedTicket, railRoutePreview;
+  let displayedTicket, routePreview;
   function restoreUneditedSharedFields(record) {
     for (const key of FLIGHT_SHARED_FIELDS) if (!sharedEdits.has(key)) takeField(record, original, key, true);
     return record;
@@ -1300,7 +1297,7 @@ function editRecord(record, {
   function refreshPreview() {
     if (!flight) {
       form.querySelector('#editor-preview').innerHTML = ticketSVG(draft);
-      railRoutePreview?.refresh();
+      routePreview?.refresh();
       return;
     }
     const key = flightTicketKey(draft);
@@ -1341,34 +1338,29 @@ function editRecord(record, {
   }
   form.setAttribute('autocapitalize', 'characters');
   bindUppercaseInputs(form);
-  let flightTrackPreview;
   const flightStopEditor = flight ? bindFlightStopEditor(form, draft, () => {
     editor.dirty = true;
-    flightTrackPreview?.refresh();
+    routePreview?.refresh();
   }) : null;
-  if (flight) {
-    flightTrackPreview = bindFlightTrackPreview(form, () => ({ ...draft, flightStop: flightStopEditor.preview() }), () => {
-      if (!canWrite() || state.saving || form.dataset.pending || !isArchiveContext(context) || !draft.flightTrack) return false;
+  routePreview = bindRoutePreview(form, draft.type, () => flight ? { ...draft, flightStop: flightStopEditor.preview() } : draft, () => {
+    if (!canWrite() || state.saving || form.dataset.pending || !isArchiveContext(context)) return false;
+    if (flight) {
+      if (!draft.flightTrack) return false;
       const { flightStr } = draft.flightTrack;
       delete draft.flightTrack;
       delete draft.fieldSources.flightTrack;
       editor.dirty = true;
       form.dispatchEvent(new window.CustomEvent('flight-track-removed', { detail: flightStr }));
-      return true;
-    });
-    routeMapCleanup = flightTrackPreview.dispose;
-  } else if (!isRefundReceipt(draft)) {
-    railRoutePreview = bindRailRoutePreview(form, () => draft, () => {
-      if (!canWrite() || state.saving || form.dataset.pending || pendingLookup ||
-          !isArchiveContext(context) || !draft.railRoute) return false;
+    } else {
+      if (pendingLookup || !draft.railRoute) return false;
       draft.railRoute = '';
       delete draft.fieldSources.railRoute;
       editor.dirty = true;
       form.querySelector('[data-rail-status]').textContent = '已删除线路图，保存后生效。';
-      return true;
-    });
-    routeMapCleanup = railRoutePreview.dispose;
-  }
+    }
+    return true;
+  });
+  routeMapCleanup = routePreview?.dispose;
   bindSeatClassFields(form);
   bindSeatFields(form);
   bindDatePickers(form);
@@ -1382,7 +1374,7 @@ function editRecord(record, {
   function clearEditorLookupValues() {
     writeEditorFields(clearLookupValues(draft));
     flightStopEditor?.refresh();
-    flightTrackPreview?.refresh();
+    if (flight) routePreview.refresh();
   }
   form.addEventListener('change',event=>{
     const input=event.target;
@@ -1632,7 +1624,7 @@ function editRecord(record, {
         }
         normalizePlaces(draft);
         if (changes.flightStop) flightStopEditor.refresh();
-        flightTrackPreview.refresh();
+        routePreview.refresh();
       }
       if (!draft.sources.length) draft.sources.push({ kind: 'manual', label: '录入', at: now() });
       if (source && !draft.sources.some(item => item.kind === source.kind && item.label === source.label)) draft.sources.push(source);
@@ -1646,7 +1638,7 @@ function editRecord(record, {
     applyTrack: track => {
       draft.flightTrack = track;
       editor.dirty = true;
-      flightTrackPreview.refresh();
+      routePreview.refresh();
     },
     reviewBoarding: reviewFlightBoarding, onPending: trackLookup
   });

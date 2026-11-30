@@ -1,4 +1,29 @@
-export function routePreviewMarkup({ key, label, title, mapClass = 'rail-route' }) {
+import { flightTrackRequest } from './flight-track.js';
+import { railRouteMatches } from './rail-route-snapshot.js';
+
+const previews = {
+  flight: {
+    key: 'flight-track', label: '航迹', title: '飞行航迹', mapClass: 'rail-route flight-track',
+    load: () => import('./flight-track-ui.js').then(({ mountFlightTrack }) => mountFlightTrack),
+    routeFor(record) {
+      if (!record.flightTrack) return;
+      try {
+        if (record.flightTrack.flightStr === flightTrackRequest(record)) return record.flightTrack;
+      } catch { /* An incomplete flight has no matching track to preview. */ }
+    },
+    variantFor: record => record.flightStop?.airport
+  },
+  rail: {
+    key: 'rail-route', label: '线路图', title: '铁路线路', mapClass: 'rail-route',
+    load: () => import('./rail-route-map.js').then(({ mountRailRoute }) => mountRailRoute),
+    routeFor: record => railRouteMatches(record) ? record.railRoute : undefined,
+    variantFor: ({ departureDate, departureTime, arrivalDayOffset, arrivalTime }) =>
+      JSON.stringify([departureDate, departureTime, arrivalDayOffset, arrivalTime])
+  }
+};
+
+export function routePreviewMarkup(type) {
+  const { key, label, title, mapClass } = previews[type];
   return `<section class="full-field route-preview-editor" data-${key}-editor aria-label="${title}" hidden>
     <div class="button-row">
       <button class="button secondary small" type="button" data-preview-${key} aria-expanded="false" aria-controls="${key}-preview">预览${label}</button>
@@ -8,7 +33,9 @@ export function routePreviewMarkup({ key, label, title, mapClass = 'rail-route' 
   </section>`;
 }
 
-export function loadRouteMap(container, record, { load, label }) {
+export function loadRouteMap(container, record) {
+  if (record.type === 'rail' && !railRouteMatches(record)) return;
+  const { load, label } = previews[record.type];
   let disposed = false, unmount;
   load().then(mount => {
     if (!disposed && container.isConnected) unmount = mount(container, record);
@@ -18,9 +45,10 @@ export function loadRouteMap(container, record, { load, label }) {
   return () => { disposed = true; unmount?.(); };
 }
 
-export function bindRoutePreview(form, config, getRecord, removeRoute) {
-  const { key, label, routeFor, variantFor, lookup } = config;
+export function bindRoutePreview(form, type, getRecord, removeRoute) {
+  const { key, label, routeFor, variantFor } = previews[type];
   const section = form.querySelector(`[data-${key}-editor]`);
+  if (!section) return;
   const button = section.querySelector(`[data-preview-${key}]`);
   const remove = section.querySelector(`[data-remove-${key}]`);
   const map = section.querySelector(`#${key}-preview`);
@@ -45,7 +73,7 @@ export function bindRoutePreview(form, config, getRecord, removeRoute) {
     displayedRoute = route;
     displayedVariant = variant;
     map.textContent = `正在加载${label}…`;
-    unmount = loadRouteMap(map, record, config);
+    unmount = loadRouteMap(map, record);
   }
   function toggle() {
     if (!map.hidden) { closePreview(); return; }
@@ -57,7 +85,7 @@ export function bindRoutePreview(form, config, getRecord, removeRoute) {
   function removeCurrent() {
     if (remove.disabled || !removeRoute()) return;
     refresh();
-    const next = form.querySelector(`${lookup}:not(:disabled)`) || form.querySelector('[type="submit"]:not(:disabled)');
+    const next = form.querySelector(`[data-${type}-lookup]:not(:disabled)`) || form.querySelector('[type="submit"]:not(:disabled)');
     next?.focus({ preventScroll: true });
   }
   button.addEventListener('click', toggle);

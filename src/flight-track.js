@@ -119,6 +119,7 @@ export function readStopoverFlightTrack(result, flightStr, legKeys) {
   const queriedAt = new Date().toISOString();
   const legs = legKeys.map(key => readFlightTrack(result, key, queriedAt, { requireKey: true }));
   if (legs.some(leg => !leg || flightTrackHasOnlyEndpoints(leg))) return;
-  const segments = normalizeSegments(legs.flatMap(flightTrackInDirection));
-  if (segments.length) return { flightStr, queriedAt, segments };
+  const segments = legs.flatMap(flightTrackInDirection);
+  if (!segments.length || segments.reduce((count, line) => count + line.length, 0) > MAX_POINTS) return;
+  return { flightStr, queriedAt, segments };
 }

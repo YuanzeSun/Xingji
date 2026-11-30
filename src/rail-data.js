@@ -122,7 +122,6 @@ function retainFullRoute(route, saved, stops) {
       && JSON.stringify(route.stops) === JSON.stringify(saved.stops)) {
     route.fullRoute = structuredClone(saved.fullRoute);
   }
-  return route;
 }
 
 function retainLineLabels(route, saved) {
@@ -145,7 +144,7 @@ export async function lookupRailDetails(query, { fetcher = globalThis.fetch, sig
   } catch (error) {
     if (signal?.aborted || !renumbering || previousRoute) throw error;
     timetableError = error;
-    result = { query, timetableError: error.message };
+    result = { query };
   }
   const journey = result.railJourney;
   const reference = journey?.query.referenceFor;
@@ -171,7 +170,10 @@ export async function lookupRailDetails(query, { fetcher = globalThis.fetch, sig
   if (!journey || reference) {
     if (!previousRoute) await track().catch(() => { signal?.throwIfAborted(); });
     signal?.throwIfAborted();
-    if (timetableError && !result.railRoute) throw timetableError;
+    if (timetableError) {
+      if (!result.railRoute) throw timetableError;
+      result.timetableError = timetableError.message;
+    }
     return result;
   }
   const queriedAt = journey.queriedAt;
