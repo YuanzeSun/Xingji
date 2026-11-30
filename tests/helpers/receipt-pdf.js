@@ -34,7 +34,7 @@ export function pickReceipt(window, file) {
 }
 
 
-export function receiptPage({ service = 'G21', seat = '05车08F号', seatClass = '二等座', passenger = '发票姓名',
+export function receiptPage({ service = 'G21', seat = '05车08F号', seatClass = '二等座', passenger = '发票姓名', fareMark = '',
   identity = '1101012000****0012', electronicTicketNumber = '2600000000000000000000001' } = {}) {
   // Same positions as a railway invoice, with fictional values and fragments out of reading order.
   const item = (str, x, y, height = 12) => ({ str, transform: [height, 0, 0, height, x, y], height });
@@ -48,7 +48,7 @@ export function receiptPage({ service = 'G21', seat = '05车08F号', seatClass =
       item('Nanjingnan', 411, 279), item('Beijingnan', 99, 279),
       item('2024年10月01日', 26, 253), item('08:00开', 125, 253),
       item(seat, 213, 253), item(seatClass, 360, 253),
-      item('票价:', 26, 217), item('￥', 55, 217, 18),
+      item('票价:', 26, 217), item('￥', 55, 217, 18), item(fareMark, 213, 217),
       item(identity, 26, 164), item(passenger, 213, 164),
       item('电子客票号:', 26, 107), item(electronicTicketNumber, 92, 107),
       item('购买方名称:', 26, 83), item('示例单位', 92, 83),

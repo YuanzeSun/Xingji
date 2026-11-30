@@ -63,7 +63,7 @@ test('ticket entry is in the archive and rail receipts accept one PDF journey pe
     fill('passenger', '手动姓名');
     fill('identity', 'P000001');
     fill('service', 'G1');
-    pickReceipt(window, makeFile(receiptPage({ service: 'D21', seat: '06车009号下铺', seatClass: '动卧', identity: 'AB1234**' })));
+    pickReceipt(window, makeFile(receiptPage({ service: 'D21', seat: '06车009号下铺', seatClass: '动卧', fareMark: '学', identity: 'AB1234**' })));
     await until(() => status().includes('已填入'));
     const form = document.querySelector('#editor-form');
     assert.equal(form.elements.service.value, 'D21');

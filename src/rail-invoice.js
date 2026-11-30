@@ -44,7 +44,7 @@ export function parseRailInvoicePage({ view: [left, bottom, right, top], items }
   const seat = railStanding ? '' : /^(\d{1,3}[A-Z]?)(?:号)?([上中下]铺?)?$/i
     .exec(seatText.replace(/^\d{1,3}车/, ''))?.slice(1).filter(Boolean).join('号') || '';
   const [seatClass = ''] = readRailSeatClasses(text(.61, .675, .6));
-  const price = /^票价:?[¥￥]?([\d,]+(?:\.\d{1,2})?)$/.exec(compact(text(.52, .59, 0, .5)))?.[1]?.replaceAll(',', '') || '';
+  const price = /^票价:?[¥￥]?([\d,]+(?:\.\d{1,2})?)$/.exec(compact(text(.52, .59, 0, .34)))?.[1]?.replaceAll(',', '') || '';
   const passenger = text(.39, .45, .28, .66);
   const identityHint = compact(text(.39, .45, 0, .28));
   const electronicTicketNumber = /^电子客票号:(\d{25})$/.exec(compact(text(.24, .30, 0, .64)))?.[1] || '';
