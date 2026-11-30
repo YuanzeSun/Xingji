@@ -167,6 +167,9 @@ test('the rail editor fetches, saves, reopens and counts rail metadata without c
     await wait(()=>document.querySelector('[data-rail-review]:not([hidden])'));
     const bureauConflict = [...document.querySelectorAll('[data-rail-review] fieldset')].find(row=>row.querySelector('legend').textContent==='担当路局');
     bureauConflict.querySelector('[value=use]').click();
+    for (const row of document.querySelectorAll('[data-rail-review] fieldset')) {
+      if (['车型', '车组编号'].includes(row.querySelector('legend').textContent)) row.querySelector('[value=use]').click();
+    }
     document.querySelector('[data-rail-review-apply]').click();
     assert.equal(document.querySelector('[name="railModel"]').value,'CR400AF');assert.equal(requests.length,3);
     document.querySelector('#editor-form').dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));await wait(()=>!document.querySelector('dialog'));

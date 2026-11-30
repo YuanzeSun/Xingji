@@ -5,7 +5,7 @@ import { JSDOM } from 'jsdom';
 import { createRecord, archive, readArchive } from '../src/model.js';
 import { railQuery, railDetails, railCompletion } from '../src/rail-lookup-model.js';
 import { lookupRailDetails } from '../src/rail-data.js';
-import { railLookupMarkup, railTimetableMarkup, bindRailLookup } from '../src/rail-lookup.js';
+import { railLookupMarkup, railTimetableMarkup, bindRailLookup as bindRailLookupUI } from '../src/rail-lookup.js';
 import { lookupRailTimetableReference } from '../src/rail-timetable-reference.js';
 import { applyLookupValues } from '../src/lookup-values.js';
 import { fieldSourceLabel } from '../src/field-sources.js';
@@ -16,6 +16,9 @@ import { ticketDetailsMarkup } from '../src/ticket-details.js';
 
 const record = extra => createRecord({ type:'rail', service:'G1', origin:'北京南', destination:'上海虹桥', departureDate:'2026-11-17', ...extra });
 const railEditor = ticket => railLookupMarkup(ticket) + railTimetableMarkup(ticket);
+const bindRailLookup = (form, options) => bindRailLookupUI(form, {
+  lookupReference: async () => { throw new Error('测试未返回参考资料'); }, ...options
+});
 const payload = extra => ({ success:true, data:{ bureau:'H', bureauShortName:'上局', car:'CR400BF-S', numberFull:['G1'], rundays:['20261116','20261117'], timetable:[{station:'北京南',day:0,arrive:'06:30',depart:'06:30'},{station:'南京南',day:0,arrive:'10:13',depart:'10:15'},{station:'上海虹桥',day:0,arrive:'11:24',depart:'11:24'}], ...extra } });
 
 test('RailGo requests send only public train and start-day identifiers and reject absent or mismatched data', async () => {
@@ -138,7 +141,7 @@ test('a renumbered old train can save its reference geometry without a matching 
     assert.equal(saved.railRoute.service, 'T47');
     assert.equal(saved.railRoute.sourceService, 'N17');
     assert.equal(saved.railJourney, '');
-    assert.match(form.querySelector('[data-rail-status]').textContent, /参考线路.*N17.*时刻表未填入/);
+    assert.match(form.querySelector('[data-rail-status]').textContent, /参考线路.*N17.*时刻表未填入/s);
     assert.equal(form.querySelector('[data-rail-query-hint]').hidden, false);
 
     const reference = await lookup(railQuery(ticket, '2026-11-24'), { allowReference: true });
@@ -153,7 +156,7 @@ test('a renumbered old train can save its reference geometry without a matching 
   } finally { cleanup(); dom.window.close(); }
 });
 
-test('all three providers can contribute, review differences and preserve their own data dates', async () => {
+test('one query merges all three providers and reviews differences with individual sources and data dates', async () => {
   const ticket = record({ origin: '南京南', departureTime: '00:05' });
   const dom = new JSDOM('<form>' + railEditor(ticket) + '<button type="submit">保存</button></form>');
   const form = dom.window.document.querySelector('form');
@@ -164,7 +167,7 @@ test('all three providers can contribute, review differences and preserve their 
   const trainCode = { prefix: 'G', number: 1 };
   const day = Date.parse('2026-11-16') / 86400000;
   const metadataDay = day + 1, midnight = metadataDay * 86400 - 8 * 3600;
-  let trackerArrival = 93660;
+  const trackerArrival = 93660;
   const cleanup = bindRailLookup(form, {
     getRecord: () => ticket,
     canQuery: () => true,
@@ -224,26 +227,14 @@ test('all three providers can contribute, review differences and preserve their 
     date.value = '2026-11-16';
     go.click();
     await new Promise(done => setImmediate(done));
-    assert.equal(ticket.fieldSources.railBureau, 'railgo');
-    assert.equal(ticket.railFieldDates.railBureau, '2026-11-16');
-    assert.equal(date.disabled, false);
-    assert.match(railLog.textContent, /核查/);
-    date.value = '2025-12-31';
-    railLog.click();
-    railLog.click();
-    await new Promise(done => setImmediate(done));
-    assert.deepEqual(calls.slice(0, 3), ['RailGo', '/api/train-timetables/versions', '/api/train-timetables']);
-    assert.equal(ticket.railMileage, '391');
-    assert.equal(ticket.fieldSources.railMileage, 'raillog');
-    assert.equal(fieldSourceLabel(ticket, 'railMileage'), 'RailLog · 2026-11-14');
-    assert.equal(ticket.fieldSources.arrivalTime, 'railgo');
-
-    tracker.click();
-    await new Promise(done => setImmediate(done));
+    assert.equal(calls.filter(call => call === 'RailGo').length, 1);
+    assert.ok(calls.includes('/api/train-timetables/versions'));
+    assert.ok(calls.includes('/api/v2/timetable/train/G1/history'));
     const review = form.querySelector('[data-rail-review]');
     assert.equal(review.hidden, false);
-    assert.equal(ticket.arrivalTime, '02:00');
+    assert.equal(ticket.arrivalTime, '');
     assert.equal(ticket.railTrainsets, '');
+    assert.equal(ticket.railMileage, '');
     assert.match(review.textContent, /RailGo · 2026-11-16/);
     assert.match(review.textContent, /Open CRH Tracker · 2026-11-16/);
     assert.match(review.textContent, /Open CRH Tracker · 2026-11-17/);
@@ -255,20 +246,23 @@ test('all three providers can contribute, review differences and preserve their 
     assert.equal(ticket.railTrainsets, '');
     assert.equal(tracker.disabled, false);
 
-    tracker.click();
+    go.click();
     await new Promise(done => setImmediate(done));
-    const arrival = [...review.querySelectorAll('fieldset')].find(field => field.querySelector('legend').textContent === '到达时间');
+    const group = label => [...review.querySelectorAll('fieldset')].find(field => field.querySelector('legend').textContent === label);
+    const arrival = group('到达日期与时间');
     assert.equal(arrival.querySelector('[value=keep]').checked, true);
-    arrival.querySelector('[value=use]').click();
-    const bureau = [...review.querySelectorAll('fieldset')].find(field => field.querySelector('legend').textContent === '担当路局');
-    assert.equal(bureau.querySelector('[value=use]').checked, true);
+    const selectOption = (field, text) => [...group(field).querySelectorAll('label')].find(label => label.textContent.includes(text)).querySelector('input').click();
+    selectOption('到达日期与时间', '02:01');
+    selectOption('担当路局', '哈尔滨局');
+    selectOption('车型', 'CR400BF-S');
+    selectOption('列车时刻表', 'RailGo');
     review.querySelector('[data-rail-review-apply]').click();
     const [saved] = readArchive(archive([ticket]));
     assert.equal(saved.railJourney.timetableReference, undefined);
     assert.equal(saved.railJourney.trainsets[0].id, 'CR400BF-A-5059');
     assert.equal(saved.railMileage, '391');
     assert.equal(saved.arrivalTime, '02:01');
-    assert.equal(saved.fieldSources.railMileage, 'raillog');
+    assert.equal(fieldSourceLabel(saved, 'railMileage'), 'RailLog · 2026-11-14');
     assert.equal(saved.railRunner, '齐齐哈尔客运段');
     assert.equal(saved.fieldSources.railRunner, 'open-crh-tracker');
     assert.equal(saved.fieldSources.departureTime, undefined);
@@ -486,7 +480,7 @@ test('an automatic RailGo miss leaves fields blank until the user selects an ava
     assert.equal(ticket.arrivalDayOffset, '');
     assert.equal(ticket.railJourney, '');
     const date = form.querySelector('[data-rail-query-date]');
-    assert.match(form.querySelector('.rail-query-hint').textContent, /原始返回.*开行日期.*或用下方任一服务查询/);
+    assert.match(form.querySelector('.rail-query-hint').textContent, /原始返回.*开行日期.*调整 RailGo 查询日期/);
     diagnostics.open = true;
     date.value = '2026-11-16';
     date.dispatchEvent(new dom.window.Event('change', { bubbles: true }));

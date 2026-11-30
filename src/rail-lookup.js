@@ -1,14 +1,15 @@
 import {calendarDate,sameDate} from './journey-date.js';
 import { dayOffsetLabel } from './journey-days.js';
 import { escape as e } from './html.js';
-import { railQuery, railCompletion, railLookupDataDate, RAIL_LOOKUP_LABELS } from './rail-lookup-model.js';
+import { railQuery, railLookupDataDate, RAIL_LOOKUP_LABELS } from './rail-lookup-model.js';
+import { mergeRailLookups, railLookupSource, railSourceName } from './rail-lookup-merge.js';
 import { RAIL_UNIT_FIELDS } from './rail-details.js';
 import { lookupRailDetails, RAIL_DETAILS_SOURCE } from './rail-data.js';
 import { railRouteReferenceLabel } from './rail-route.js';
 import { railJourneyMarkup, railReferenceNotice } from './rail-journey-ui.js';
-import { railJourneyMatches, railJourneyRange, RAIL_TIMETABLE_REFERENCES } from './rail-journey.js';
+import { normalizeRailTrainsets, railJourneyMatches, railJourneyRange, RAIL_TIMETABLE_REFERENCES } from './rail-journey.js';
 import { lookupRailTimetableReference } from './rail-timetable-reference.js';
-import {fieldSourceBadge,fieldSourceLabel,hasFieldValue,railTimetableSource,RAILGO_REFERENCE_SOURCE} from './field-sources.js';
+import {fieldSourceBadge,fieldSourceLabel,railTimetableSource} from './field-sources.js';
 import { ticketFieldLocked } from './barcode-fields.js';
 
 const staleQueryMessage = '查询条件已改变，本次结果未填入';
@@ -40,20 +41,21 @@ export function railLookupMarkup(record) {
   return `
     <section class="rail-lookup" aria-label="铁路资料补全">
       <div class="rail-lookup-heading">
-        <a href="${RAIL_DETAILS_SOURCE}" target="_blank" rel="noopener noreferrer">RailGo 行程补全</a>
+        <span>铁路行程补全</span>
         <button class="button secondary small" type="button" data-rail-lookup>${journey ? '重新查询' : '查询并补全'}</button>
       </div>
       <p class="rail-lookup-status" data-rail-status role="status" aria-live="polite"></p>
-      <p class="rail-query-hint" data-rail-query-hint hidden><button type="button" aria-controls="rail-lookup-diagnostics">查看 RailGo 原始返回</button><span data-rail-retry-date>，按开行日期（rundays）调整 RailGo 查询日期后重查，或用下方任一服务查询。</span></p>
-      ${providerOptions}
+      <p class="rail-query-hint" data-rail-query-hint hidden><button type="button" aria-controls="rail-lookup-diagnostics">查看 RailGo 原始返回</button><span data-rail-retry-date>，可按开行日期（rundays）调整 RailGo 查询日期。</span></p>
       <div data-rail-review hidden></div>
       <div class="code-consistency" data-rail-reference role="status" aria-live="polite" ${reference ? '' : 'hidden'}>${reference}</div>
       <details class="rail-query-date">
-        <summary>RailGo 查询日期</summary>
-        <label class="field"><span>列车始发日</span><input type="date" data-date-control data-rail-query-date value="${e(startOverride)}" min="1800-01-01" max="2200-12-31"/></label>
+        <summary>查询选项</summary>
+        <label class="field"><span>RailGo 查询日期</span><input type="date" data-date-control data-rail-query-date value="${e(startOverride)}" min="1800-01-01" max="2200-12-31"/></label>
+        ${providerOptions}
       </details>
       <details id="rail-lookup-diagnostics" class="rail-lookup-diagnostics" data-rail-diagnostics hidden>
         <summary>查看 RailGo 原始返回</summary><div data-rail-responses></div>
+        <a href="${RAIL_DETAILS_SOURCE}" target="_blank" rel="noopener noreferrer">RailGo 接口说明</a>
       </details>
     </section>`;
 }
@@ -132,75 +134,84 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
     request = undefined;
     if (isMounted()) refresh();
   }
-  const sourceName = kind => RAIL_TIMETABLE_REFERENCES[kind]?.name || (kind === RAILGO_REFERENCE_SOURCE ? 'RailGo 参考' : 'RailGo');
-  const bureauNotice = (result, kind) => result.bureauInferred && result.reportedBureaus.some(name => name !== result.railBureau)
-    ? `${sourceName(kind)} 返回${result.reportedBureaus.join('、')}，按${result.railRunner}推断为${result.railBureau}。` : '';
+  const bureauNotice = ({ result, name }) => result.bureauInferred && result.reportedBureaus.some(name => name !== result.railBureau)
+    ? `${name} 返回${result.reportedBureaus.join('、')}，按${result.railRunner}推断为${result.railBureau}。` : '';
   const timetableText = journey => railJourneyRange(journey).stops.map(stop =>
     [stop.station, stop.arrivalTime && `${calendarDate(stop.arrivalDate)} ${stop.arrivalTime} 到`,
       stop.departureTime && `${calendarDate(stop.departureDate)} ${stop.departureTime} 开`].filter(Boolean).join(' ')).join('\n');
   const displayValue = (field, value) => field === 'railJourney' ? timetableText(value) :
     field === 'arrivalDayOffset' ? dayOffsetLabel(value) : value;
 
-  function finishLookup(result, changes, selected = []) {
-    const journey = result.railJourney;
-    const record = getRecord(), saved = railJourneyMatches(record) ? record.railJourney : null;
+  const describe = dataset => ({ ...dataset, ...railLookupSource(dataset) });
+  const choiceLabel = (dataset, field) => {
+    const { name, date, result } = describe(dataset);
+    return name + ' · ' + (result.railJourney ? railLookupDataDate(result.railJourney, field) : date);
+  };
+  const reviewText = (field, fields) => field === 'arrivalTime'
+    ? [fields.arrivalDayOffset === '' || fields.arrivalDayOffset == null ? '' : dayOffsetLabel(fields.arrivalDayOffset), fields.arrivalTime].filter(Boolean).join(' · ')
+    : displayValue(field, fields[field]);
+
+  function finishLookup(datasets, choices, failed = []) {
+    const record = getRecord();
     const previousElevation = record.railRoute?.elevation;
-    const timetable = changes.railJourney || saved;
-    if (timetable && changes.railTrainsets) {
-      changes.railJourney = { ...timetable, trainsets: journey.trainsets, coupling: journey.coupling };
-    } else if (changes.railJourney && saved?.trainsets.length &&
-        sameDate(saved.query.startDate, timetable.query.startDate) && !timetable.trainsets.length) {
-      changes.railJourney = { ...timetable, trainsets: saved.trainsets, coupling: saved.coupling };
+    const saved = railJourneyMatches(record) ? record.railJourney : null;
+    const grouped = new Map();
+    for (const { dataset, values } of choices) grouped.set(dataset, { ...grouped.get(dataset), ...values });
+    const timetableChoice = choices.find(choice => choice.values.railJourney);
+    const stockChoice = choices.find(choice => choice.values.railTrainsets);
+    const timetable = timetableChoice?.values.railJourney || saved;
+    if (timetable && (timetableChoice || stockChoice)) {
+      const matchingDate = journey => journey && sameDate(journey.query.startDate, timetable.query.startDate);
+      const candidates = [saved, ...datasets.map(({ result }) => result.railJourney)].filter(matchingDate);
+      const stock = stockChoice?.dataset.result.railJourney;
+      const selectedIds = stockChoice?.values.railTrainsets || normalizeRailTrainsets(record.railTrainsets);
+      const selectedStock = [stock, ...candidates].find(journey => matchingDate(journey) &&
+        journey.trainsets.map(stock => stock.id).join(' / ') === selectedIds);
+      const coaches = timetable.coaches || candidates.find(journey => journey.coaches)?.coaches;
+      const trainsets = selectedStock?.trainsets || [];
+      if (timetableChoice || trainsets !== timetable.trainsets || coaches !== timetable.coaches) {
+        const owner = timetableChoice?.dataset || stockChoice.dataset;
+        grouped.get(owner).railJourney = { ...timetable, trainsets, coupling: selectedStock?.coupling || false, coaches: coaches || '' };
+      }
     }
-    const otherTimetable = timetable === journey ? saved : journey;
-    if (timetable && !timetable.coaches && otherTimetable?.coaches &&
-        sameDate(timetable.query.startDate, otherTimetable.query.startDate)) {
-      changes.railJourney = { ...(changes.railJourney || timetable), coaches: otherTimetable.coaches };
+    const summaries = [];
+    for (const [dataset, changes] of grouped) {
+      const { kind, date: dataDate, name, result } = describe(dataset);
+      const fieldDates = Object.fromEntries(RAIL_UNIT_FIELDS.map(key => [key, result.railJourney && railLookupDataDate(result.railJourney, key)]));
+      const unitsDate = RAIL_UNIT_FIELDS.some(key => changes[key]) && result.railJourney?.timetableReference?.unitsDate;
+      const label = `${name}（资料日期 ${dataDate}${unitsDate ? '，担当单位 ' + calendarDate(unitsDate) : ''}）`;
+      applyResult(changes, { kind, label, dataDate, fieldDates });
+      const updated = Object.keys(changes).map(key => key === 'railRoute' ? '铁路线路' : RAIL_LOOKUP_LABELS[key]);
+      if (changes.railRoute?.elevation && changes.railRoute.elevation !== previousElevation) updated.push('沿线地表海拔');
+      summaries.push(`${label} · 已补全或更新 ${updated.join('、')}`);
     }
-    const kind = railTimetableSource(journey), dataDate = railLookupDataDate(journey);
-    const fieldDates = Object.fromEntries(RAIL_UNIT_FIELDS.map(key => [key, railLookupDataDate(journey, key)]));
-    const unitsDate = RAIL_UNIT_FIELDS.some(key => changes[key]) && journey.timetableReference?.unitsDate;
-    const label = `${sourceName(kind)}（资料日期 ${dataDate}${unitsDate ? '，担当单位 ' + calendarDate(unitsDate) : ''}）`;
-    applyResult(changes, { kind, label, dataDate, fieldDates, replace: selected });
     renderResult();
-    const changedFields = Object.keys(changes);
-    const labelFor = key => key === 'railRoute' ? '铁路线路' : RAIL_LOOKUP_LABELS[key];
-    const updated = changedFields.filter(key => hasFieldValue(changes[key])).map(labelFor);
-    const elevation = changes.railRoute?.elevation;
-    if (elevation && elevation !== previousElevation) updated.push('沿线地表海拔');
-    const removed = changedFields.filter(key => !hasFieldValue(changes[key])).map(labelFor);
-    const names = [...new Set((result.railRoute?.lineLabels || []).map(item => item.name))];
-    const summary = [
-      updated.length && `已补全或更新 ${updated.join('、')}`,
-      removed.length && `已清除 ${removed.join('、')}`
-    ].filter(Boolean).join('。') || '已核查，保留已有资料';
-    status.textContent = `${label} · ${summary}`;
-    if (names.length) status.textContent += '。线路：' + names.join('、');
-    if (result.railElevationUnavailable) status.textContent += '。沿线海拔未查询到';
-    if (result.partial) status.textContent += '。部分附加资料暂不可用';
-    const notice = bureauNotice(result, kind);
-    if (notice) status.textContent += '。' + notice;
-    if (changes.railRoute?.sourceService) status.textContent += ' · ' + railRouteReferenceLabel(changes.railRoute);
+    const route = choices.find(choice => choice.values.railRoute)?.values.railRoute;
+    const notices = datasets.flatMap(dataset => [bureauNotice(describe(dataset)),
+      dataset.result.railElevationUnavailable && '沿线海拔未查询到',
+      dataset.result.partial && '部分附加资料暂不可用']);
+    const names = [...new Set((route?.lineLabels || []).map(item => item.name))];
+    status.textContent = [...(summaries.length ? summaries : ['已核查，保留已有资料']),
+      railRouteReferenceLabel(route), names.length && '线路：' + names.join('、'), ...notices, ...failed].filter(Boolean).join('\n');
   }
 
-  function reviewResult(result, startDate, trigger) {
-    const record = getRecord(), conflicts = [];
-    const changes = railCompletion(record, result, startDate, conflicts);
-    if (!conflicts.length) { finishLookup(result, changes); return; }
-    const kind = railTimetableSource(result.railJourney);
-    review = { result, changes, conflicts, trigger };
-    reviewBox.innerHTML = `<h3 tabindex="-1">铁路资料有出入</h3>${conflicts.map(({ field, current, proposed, companion }, index) => {
-      const existing = field === 'railJourney' ? `${sourceName(railTimetableSource(current))} · ${railLookupDataDate(current)}` : fieldSourceLabel(record, field);
-      const incoming = `${sourceName(kind)} · ${railLookupDataDate(result.railJourney, field)}`;
-      const proposal = [displayValue(field, proposed), ...Object.entries(companion || {}).map(([key, value]) => displayValue(key, value))].join(' · ');
-      const inferred = field === 'railBureau' && result.bureauInferred;
-      return `<fieldset class="conflict"><legend>${RAIL_LOOKUP_LABELS[field]}</legend>
-        <label><input type="radio" name="rail-review-${index}" value="keep"${inferred ? '' : ' checked'} /><span><small>保留当前 · ${e(existing)}</small><span>${e(displayValue(field, current))}</span></span></label>
-        <label><input type="radio" name="rail-review-${index}" value="use"${inferred ? ' checked' : ''} /><span><small>采用 ${e(incoming)}${inferred ? ` · 按${e(result.railRunner)}推断` : ''}</small><span>${e(proposal)}</span></span></label></fieldset>`;
+  function reviewResults(datasets, trigger, failed = []) {
+    const record = getRecord();
+    const { accepted, conflicts } = mergeRailLookups(record, datasets);
+    if (!conflicts.length) { finishLookup(datasets, accepted, failed); return; }
+    review = { datasets, accepted, conflicts, trigger, failed };
+    reviewBox.innerHTML = `<h3 tabindex="-1">核对查询差异</h3>${conflicts.map(({ field, current, choices, populated }, index) => {
+      const existing = field === 'railJourney' && populated
+        ? railSourceName(railTimetableSource(current.railJourney)) + ' · ' + railLookupDataDate(current.railJourney)
+        : fieldSourceLabel(record, field);
+      const inferred = field === 'railBureau' && choices.length === 1 && choices[0].dataset.result.bureauInferred;
+      return `<fieldset class="conflict"><legend>${field === 'arrivalTime' ? '到达日期与时间' : RAIL_LOOKUP_LABELS[field]}</legend>
+        <label><input type="radio" name="rail-review-${index}" value="keep"${inferred ? '' : ' checked'} /><span><small>${populated ? '保留当前 · ' + e(existing) : '暂不填入'}</small><span>${populated ? e(reviewText(field, current)) : ''}</span></span></label>
+        ${choices.map(({ display, datasets: sources }, option) => `<label><input type="radio" name="rail-review-${index}" value="${option === 0 ? 'use' : 'use-' + option}"${inferred ? ' checked' : ''} /><span><small>${e(sources.map(source => choiceLabel(source, field)).join(' / '))}${inferred ? ' · 按' + e(sources[0].result.railRunner) + '推断' : ''}</small><span>${e(reviewText(field, display))}</span></span></label>`).join('')}</fieldset>`;
     }).join('')}<div class="button-row"><button class="button secondary small" type="button" data-rail-review-cancel>取消查询结果</button><button class="button primary small" type="button" data-rail-review-apply>应用所选</button></div>`;
     reviewBox.hidden = false;
     reviewBox.querySelector('h3').focus();
-    status.textContent = '请核对差异。' + bureauNotice(result, kind);
+    status.textContent = ['请核对差异。', ...datasets.map(dataset => bureauNotice(describe(dataset))), ...failed].filter(Boolean).join('\n');
   }
 
   function clearReview() {
@@ -214,12 +225,13 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
   const chooseReview = event => {
     const button = event.target.closest('[data-rail-review-cancel],[data-rail-review-apply]');
     if (!button || !review || !canQuery()) return;
-    const selected = review.conflicts.filter((_, index) =>
-      reviewBox.querySelector(`[name="rail-review-${index}"][value="use"]`).checked);
-    const { result, changes, trigger } = clearReview();
+    const selected = review.conflicts.flatMap(({ choices }, index) => {
+      const choice = reviewBox.querySelector(`[name="rail-review-${index}"]:checked`).value;
+      return choice === 'keep' ? [] : [choices[choice === 'use' ? 0 : Number(choice.slice(4))]];
+    });
+    const { datasets, accepted, trigger, failed } = clearReview();
     if (button.hasAttribute('data-rail-review-apply')) {
-      for (const { field, proposed, companion } of selected) Object.assign(changes, { [field]: proposed }, companion);
-      finishLookup(result, changes, selected.map(item => item.field));
+      finishLookup(datasets, [...accepted, ...selected], failed);
     } else status.textContent = '已取消，保留原有资料。';
     refresh();
     trigger.focus({ preventScroll: true });
@@ -232,93 +244,90 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
     for (const field of Object.keys(changes)) if (!['railJourney','railRoute'].includes(field)) filled.set(field, getRecord()[field]);
     appliedTrip = tripStamp();
   };
-  async function query(automatic) {
+  async function loadReference(provider, record, signal) {
+    return lookupReference(provider, railQuery(record), record.departureTime, {
+      signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
+      requireDepartureMatch: ticketFieldLocked(record, 'departureTime')
+    });
+  }
+  async function query(automatic, trigger) {
+    const provider = trigger.dataset.railProvider;
+    const includeRailGo = !provider;
     let otherRunDay = false;
     const trip = tripStamp(), selectedDate = date.value;
-    const showRetryHint = () => {
-      hint.hidden = diagnosticsTrip !== tripStamp();
-      dateHint.hidden = !otherRunDay;
-    };
+    const record = getRecord();
+    const { departureTime, railRoute, railJourney } = record;
+    const isCurrent = () => canApply(trip) && (!includeRailGo || selectedDate === date.value) &&
+      getRecord().departureTime === departureTime;
     try {
-      const startDate = automatic ? undefined : selectedDate || undefined;
-      const record = getRecord();
-      const { departureTime, railRoute, railJourney } = record;
-      const input = railQuery(record, startDate);
-      clearDiagnostics();
-      const signal = beginRequest('正在查询时刻、担当单位与列车资料…', 40000);
-      button.textContent = '正在查询…';
-      const result = await lookup(input, {
-        railRoute, railJourney, allowReference: !!startDate, signal,
-        onTimetableResponse(response) {
-          if (!isMounted() || trip !== tripStamp()) return;
-          diagnosticsTrip = trip;
-          responses.innerHTML = railResponseMarkup(response);
-          const rundays = response.payload?.data?.rundays;
-          otherRunDay = Array.isArray(rundays) && rundays.some(day => typeof day === 'string' && /^\d{8}$/.test(day) && day !== input.date);
-        }
-      });
+      const signal = beginRequest(provider ? `正在查询 ${railSourceName(provider)}…` : '正在查询时刻、担当单位与列车资料…', 40000);
+      const startDate = includeRailGo && !automatic ? selectedDate || undefined : undefined;
+      const sources = provider ? [provider] : automatic ? [] : Object.keys(RAIL_TIMETABLE_REFERENCES);
+      const jobs = sources.map(kind => ({ kind, load: () => loadReference(kind, record, signal) }));
+      if (includeRailGo) {
+        const input = railQuery(record, startDate);
+        clearDiagnostics();
+        button.textContent = '正在查询…';
+        const load = () => lookup(input, {
+          railRoute, railJourney, allowReference: !!startDate, signal,
+          onTimetableResponse(response) {
+            if (!isMounted() || trip !== tripStamp()) return;
+            diagnosticsTrip = trip;
+            responses.innerHTML = railResponseMarkup(response);
+            const rundays = response.payload?.data?.rundays;
+            otherRunDay = Array.isArray(rundays) && rundays.some(day => typeof day === 'string' && /^\d{8}$/.test(day) && day !== input.date);
+          }
+        });
+        jobs.unshift({ kind: 'rail-lookup', load, startDate });
+      }
+      const settled = await Promise.allSettled(jobs.map(async job => job.load()));
       if (!isMounted()) return;
-      if (!canApply(trip) || selectedDate !== date.value || (automatic && getRecord().departureTime !== departureTime)) {
+      if (!isCurrent()) {
         status.textContent = staleQueryMessage;
         return;
       }
-      if (result.timetableError) {
-        applyResult({ railRoute: result.railRoute }, { kind: 'rail-lookup', label: 'RailGo 铁路线路' });
-        const routeLabel = railRouteReferenceLabel(result.railRoute) || '铁路线路';
-        status.textContent = `已补全${routeLabel}。时刻表未填入 · ${result.timetableError}`;
-        showRetryHint();
-        return;
+      const datasets = [], failed = [];
+      for (const [index, item] of settled.entries()) {
+        const job = jobs[index];
+        const name = railSourceName(job.kind);
+        if (item.status === 'rejected') {
+          const reason = item.reason;
+          failed.push(`${name} · ${reason?.name === 'TimeoutError' ? '查询超时' : reason?.message || '查询失败'}`);
+          continue;
+        }
+        const result = item.value;
+        if (automatic && result.railJourney && automaticRecord?.departureTime && result.departureTime !== automaticRecord.departureTime) {
+          failed.push('RailGo 发车时间与票面不同，请核对后手动查询');
+          continue;
+        }
+        if (result.timetableError) failed.push(`RailGo 时刻表未填入 · ${result.timetableError}`);
+        datasets.push({ result, startDate: job.startDate });
       }
-      if (automatic && automaticRecord?.departureTime && result.departureTime !== automaticRecord.departureTime) {
-        status.textContent='RailGo 发车时间与票面不同，请核对后手动查询';
-        return;
+      if (includeRailGo && (settled[0].status === 'rejected' || settled[0].value?.timetableError)) {
+        hint.hidden = diagnosticsTrip !== trip;
+        dateHint.hidden = !otherRunDay;
       }
-      reviewResult(result, startDate, button);
+      if (datasets.length) reviewResults(datasets, trigger, failed);
+      else status.textContent = failed.join('\n') || '未查到可用的铁路资料。';
     } catch (error) {
       if (isMounted()) {
-        if (trip !== tripStamp() || selectedDate !== date.value) {
-          status.textContent = staleQueryMessage;
-          return;
-        }
-        status.textContent = error.name === 'TimeoutError' ? '查询超时，请重试或手动填写' : error.message;
-        showRetryHint();
+        status.textContent = isCurrent() ? error.message : staleQueryMessage;
       }
     } finally {
-      if (isMounted()) {
+      if (includeRailGo && isMounted()) {
         if (diagnosticsTrip === tripStamp()) diagnostics.hidden = false;
         else if (diagnosticsTrip) clearDiagnostics();
       }
       finishRequest();
     }
   }
-  function startQuery(automatic = false) {
+  function startQuery(automatic = false, trigger = button) {
     if (!canStart()) return;
-    const pending = query(automatic);
+    const pending = query(automatic, trigger);
     onPending?.(pending);
   }
   const queryOnClick = () => startQuery();
-  async function queryHistorical(event) {
-    if (!canStart()) return;
-    const trip = tripStamp();
-    const trigger = event.currentTarget, provider = trigger.dataset.railProvider, name = RAIL_TIMETABLE_REFERENCES[provider].name;
-    const record = getRecord(), departureTime = record.departureTime;
-    const isCurrent = () => canApply(trip) && departureTime === getRecord().departureTime;
-    const signal = beginRequest(`正在查询 ${name}…`, 25000);
-    try {
-      const result = await lookupReference(provider, railQuery(record), departureTime, {
-        signal,
-        requireDepartureMatch: ticketFieldLocked(record, 'departureTime')
-      });
-      if (!isMounted()) return;
-      if (!isCurrent()) { status.textContent = staleQueryMessage; return; }
-      reviewResult(result, undefined, trigger);
-    } catch (error) {
-      if (isMounted()) status.textContent = !isCurrent() ? staleQueryMessage :
-        error.name === 'TimeoutError' ? name + ' 查询超时，请重试' : error.message;
-    } finally {
-      finishRequest();
-    }
-  }
+  const queryHistorical = event => startQuery(false, event.currentTarget);
   const input=event=>{
     if (event.target.closest('[data-rail-review]')) return;
     if (!applying && !disposed) {

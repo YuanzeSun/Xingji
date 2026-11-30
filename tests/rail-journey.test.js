@@ -256,7 +256,7 @@ test('lookup becomes available after the four necessary fields are complete with
 test('changing query conditions clears untouched automatic completions while keeping edits made after the query',async()=>{
   let record=ticket({origin:'北京南'}),clears=0;
   const dom=new JSDOM(`<form><input name="arrivalTime"/><input name="service"/>${railLookupMarkup(record)}${railTimetableMarkup(record)}<button type="submit">保存</button></form>`),form=dom.window.document.querySelector('form');
-  const cleanup=bindRailLookup(form,{getRecord:()=>record,canQuery:()=>true,lookup:async query=>railDetails(main({timetable:[{station:'北京南',day:0,arrive:'06:30',depart:'06:30'},{station:'上海虹桥',day:0,arrive:'11:24',depart:'11:24'}]}),query,at),apply:(changes,source)=>{Object.assign(record,changes);if(!source)clears++;}});
+  const cleanup=bindRailLookup(form,{getRecord:()=>record,canQuery:()=>true,lookupReference: async () => { throw new Error('无参考资料'); },lookup:async query=>railDetails(main({timetable:[{station:'北京南',day:0,arrive:'06:30',depart:'06:30'},{station:'上海虹桥',day:0,arrive:'11:24',depart:'11:24'}]}),query,at),apply:(changes,source)=>{Object.assign(record,changes);if(!source)clears++;}});
   form.querySelector('[data-rail-lookup]').click();await new Promise(done=>setTimeout(done,0));assert.equal(record.departureTime,'06:30');
   record.arrivalTime='11:30';form.elements.arrivalTime.dispatchEvent(new dom.window.Event('input',{bubbles:true}));
   record.service='G2';form.elements.service.dispatchEvent(new dom.window.Event('input',{bubbles:true}));

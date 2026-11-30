@@ -89,7 +89,7 @@ export function railLookupDataDate(journey, field) {
   return calendarDate(reference?.snapshotDate || journey.query.startDate);
 }
 
-function segmentTimetable(journey) {
+export function segmentTimetable(journey) {
   const day = Date.parse(calendarDate(journey.query.boardingDate));
   return JSON.stringify(railJourneyRange(journey).stops.map(({ station, arrivalDate, arrivalTime, departureDate, departureTime }, index, stops) => [
     station, index && arrivalTime ? [(Date.parse(calendarDate(arrivalDate)) - day) / 86400000, arrivalTime] : null,
@@ -97,7 +97,7 @@ function segmentTimetable(journey) {
   ]));
 }
 
-function sameRailValue(field, first, second) {
+export function sameRailValue(field, first, second) {
   if (field === 'railMileage') return Number(first) === Number(second);
   if (field === 'railBureau') return normalizeRailBureau(first) === normalizeRailBureau(second);
   if (field === 'railTrainsets') return normalizeRailTrainsets(first) === normalizeRailTrainsets(second);
