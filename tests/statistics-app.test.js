@@ -7,13 +7,14 @@ import { todayDate } from '../src/journey-date.js';
 import { createRecord } from '../src/model.js';
 import { prepareCloud } from './helpers/cloud.js';
 
-test('statistics navigation reads the current archive, preserves its range across pages and never writes archive data', async () => {
+test('statistics preserves its range and resumes the missing-data list after editing', async () => {
   const dom = new JSDOM('<div id="app"></div><div id="modal-root"></div><div id="toast-root"></div>', { url: 'http://localhost/#archive' }), { window } = dom;
   for (const key of ['window', 'document', 'location', 'history', 'sessionStorage', 'FormData', 'Image']) Object.defineProperty(globalThis, key, { value: key === 'window' ? window : window[key], configurable: true });
   Object.defineProperty(globalThis, 'navigator', { value: window.navigator, configurable: true });
   Object.defineProperty(globalThis, 'indexedDB', { value: indexedDB, configurable: true }); window.scrollTo = () => {};
   bindTestDialogs(window);
-  const train = { origin: '北京南', destination: '上海虹桥', service: 'G1', railTrainsets: 'CR400BF-B-5099' };
+  const train = { origin: '北京南', destination: '上海虹桥', service: 'G1', railTrainsets: 'CR400BF-B-5099',
+    departureTime: '08:00', passenger: '测试旅客', carriage: '01', seat: '04A', seatClass: '二等座' };
   const rows = [
     createRecord({ ...train, departureDate: '2020-01-01' }),
     createRecord({ ...train, departureDate: '2021-01-01', service: 'G21', railMileage: '1318' }),
@@ -39,9 +40,12 @@ test('statistics navigation reads the current archive, preserves its range acros
     missingDialog.querySelector('[data-action="edit"]').click();
     await wait(() => document.querySelector('#editor-form'));
     assert.equal(document.querySelector('#editor-form').elements.service.value, 'G1');
+    assert.equal(document.activeElement.name, 'railMileage');
     assert.equal(document.querySelector('.related-tickets-dialog'), null);
     document.querySelector('.ticket-editor-modal [data-action="close-modal"]').click();
-    await wait(() => !document.querySelector('#editor-form'));
+    await wait(() => document.querySelector('.related-tickets-dialog[open]'));
+    assert.equal(document.activeElement.dataset.id, rows[0].id);
+    document.querySelector('.related-tickets-dialog [data-close-related]').click();
     const repeats = document.querySelector('[data-stat-repeated="rail"]');
     repeats.querySelector('summary').click();
     repeats.querySelector('[data-action="view"]').click();
@@ -85,5 +89,25 @@ test('statistics navigation reads the current archive, preserves its range acros
     assert.equal(document.querySelector('[data-stat-from]').textContent, '2024-01-01');
     assert.equal(server.calls.some(call => ['POST', 'PATCH', 'DELETE'].includes(call.method)), false);
     assert.equal(server.records().length, 4);
+
+    document.querySelector('[data-stat-reset]').click();
+    document.querySelector('[data-stat-missing="railFare"]').click();
+    const queue = () => document.querySelector('.related-tickets-dialog[open]');
+    const waiting = () => [...queue().querySelectorAll('[data-action="edit"]')];
+    assert.deepEqual(waiting().map(button => button.dataset.id), [rows[1].id, rows[0].id]);
+    for (const [id, price] of [[rows[1].id, '200'], [rows[0].id, '100']]) {
+      waiting()[0].click();
+      const form = document.querySelector('#editor-form');
+      assert.equal(document.activeElement, form.elements.price);
+      form.elements.price.value = price;
+      form.elements.price.dispatchEvent(new window.Event('input', { bubbles: true }));
+      form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+      await wait(queue);
+      assert.equal(server.records().find(record => record.id === id).price, price);
+      assert.ok(waiting().every(button => button.dataset.id !== id));
+    }
+    assert.match(queue().textContent, /此项已补齐/);
+    assert.equal(document.querySelector('[data-stat-missing="railFare"]'), null);
+    assert.equal(document.querySelector('[data-stat-complete="railFare"]').textContent, '2 / 2 程已录入票价');
   } finally { window.dispatchEvent(new window.Event('offline')); dom.window.close(); }
 });

@@ -23,7 +23,7 @@ const missingTitles = {
 function metricCoverage(count, total, label, metric, missing) {
   if (!label) return '';
   const text = `${count} / ${total} ${label}`;
-  if (!missing[metric]?.length) return `<span>${text}</span>`;
+  if (!missing[metric]?.length) return `<span data-stat-complete="${metric}" tabindex="-1">${text}</span>`;
   return `<button type="button" class="text-button statistics-missing-link" data-stat-missing="${metric}"
     aria-label="${text}，查看${missingTitles[metric]}的票据" aria-haspopup="dialog">${text}</button>`;
 }
@@ -66,7 +66,7 @@ function unknownRankingMarkup(label, count, details) {
   return `<details class="statistics-unidentified"><summary>${summary}</summary><ul>${items}</ul></details>`;
 }
 
-export function mountStatistics(container, records, { options = {}, canEdit = () => false } = {}) {
+export function mountStatistics(container, records, { options = {}, canEdit = () => false, onEditMissing } = {}) {
   Object.assign(options, statisticsOptions(options), { dateTo: options.dateTo || '' });
   const rankingCharts = options.rankingCharts ??= {};
   const doc = container.ownerDocument, win = doc.defaultView;
@@ -216,6 +216,13 @@ export function mountStatistics(container, records, { options = {}, canEdit = ()
     else render();
   }
   const visibility = () => { if (doc.visibilityState === 'visible') refreshDay(); };
+  function showMissing(metric, position) {
+    const trigger = container.querySelector(`[data-stat-missing="${metric}"], [data-stat-complete="${metric}"]`);
+    showRelatedTickets(container, missingTitles[metric], statistics.missing[metric], trigger, {
+      edit: canEdit(), position, emptyText: '此项已补齐。',
+      onEdit: onEditMissing && (selected => onEditMissing({ metric, ...selected }))
+    });
+  }
   const change = event => {
     const target = event.target;
     if (target.matches('[data-stat-option]')) {
@@ -234,11 +241,7 @@ export function mountStatistics(container, records, { options = {}, canEdit = ()
     const date = event.target.closest('[data-stat-date]');
     if (date) { openDate(date); return; }
     const missing = event.target.closest('[data-stat-missing]');
-    if (missing) {
-      const metric = missing.dataset.statMissing;
-      showRelatedTickets(container, missingTitles[metric], statistics.missing[metric], missing, { edit: canEdit() });
-      return;
-    }
+    if (missing) { showMissing(missing.dataset.statMissing); return; }
     const view = event.target.closest('[data-stat-view]');
     if (view) {
       if (view.getAttribute('aria-pressed') === 'true') return;
@@ -273,6 +276,11 @@ export function mountStatistics(container, records, { options = {}, canEdit = ()
   doc.addEventListener('visibilitychange', visibility);
   win.addEventListener('focus', refreshDay);
   render();
+  const review = options.missingReview;
+  if (review) {
+    delete options.missingReview;
+    showMissing(review.metric, review);
+  }
   return () => {
     dateDialog?.remove();
     container.querySelector('.related-tickets-dialog')?.remove();

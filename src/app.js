@@ -742,6 +742,7 @@ const pageScroll = new Map();
 function visitPage(page, restoreScroll = false) {
   if (page !== state.page) {
     pageScroll.set(state.page, window.scrollY);
+    delete statisticsView.missingReview;
     if (editor?.imported) closeModal();
     advanceImportView();
   }
@@ -795,7 +796,11 @@ function bindPage() {
   const statisticsRoot = root.querySelector('#statistics-root');
   if (statisticsRoot) import('./statistics.js').then(({ mountStatistics }) => {
     if (statisticsRoot.isConnected) statisticsCleanup = mountStatistics(statisticsRoot, live(), {
-      options: statisticsView, canEdit: () => canWrite() && !state.saving
+      options: statisticsView, canEdit: () => canWrite() && !state.saving,
+      onEditMissing: review => {
+        const record = findRecord(review.id);
+        if (record && canWrite() && !state.saving) editRecord(record, { missingReview: review });
+      }
     });
   }).catch(error => { if (statisticsRoot.isConnected) statisticsRoot.innerHTML = '<p class="form-error">' + e(error.message) + '</p>'; });
   const mapRoot = root.querySelector('#journey-map-root'), epoch = mapEpoch;
@@ -890,11 +895,18 @@ function closeModal(force = false) {
   if (editor?.dirty && !editor.imported && !force) {
     if (!confirm('还没有保存这次修改，确定放弃吗？')) return false;
   }
+  const returning = editor;
   disposeModalBindings();
   modalRoot.querySelector('dialog')?.close(); modalRoot.innerHTML = ''; document.body.classList.remove('modal-open'); editor = null;
   setImportReference(null);
   modalFocus?.focus?.();
-  if (imports.backup && !state.showDemo && state.page === 'data') render();
+  if ((!force && resumeMissingTickets(returning?.missingReview, returning?.context)) ||
+      (imports.backup && !state.showDemo && state.page === 'data')) render();
+  return true;
+}
+function resumeMissingTickets(review, context) {
+  if (!review || state.page !== 'statistics' || !isArchiveContext(context)) return false;
+  statisticsView.missingReview = review;
   return true;
 }
 function setImportReference(image) {
@@ -1205,9 +1217,22 @@ function railEditorSections(record) {
   ].join('');
 }
 
+function focusMissingTicketField(form, record, metric) {
+  const key = { railMileage: 'railMileage', flightMileage: 'flightDistance', railFare: 'price', flightFare: 'price' }[metric];
+  const useActual = metric === 'flightTravelTime' && !record.departureTime && !record.arrivalTime &&
+    (record.actualDepartureTime || record.actualArrivalTime);
+  const times = useActual ? Object.entries(ACTUAL_FLIGHT_TIMES).flat() : ['departureTime', 'arrivalDayOffset', 'arrivalTime'];
+  const controls = (key ? [key] : times).map(name => form.elements[name]).filter(input => input && !input.disabled && !input.readOnly);
+  const target = controls.find(input => !input.value) || controls[0];
+  if (!target) return;
+  target.closest('details')?.setAttribute('open', '');
+  target.focus({ preventScroll: true });
+  target.closest('.field')?.scrollIntoView?.({ block: 'center' });
+}
+
 function editRecord(record, {
   imported = false, preserve = false, original = clone(record), photo = preserve ? editor?.photo : null,
-  scannedRail, scannedRailQR, railPointsTrip
+  scannedRail, scannedRailQR, railPointsTrip, missingReview = preserve ? editor?.missingReview : undefined
 } = {}) {
   const context = preserve && editor ? editor.context : archiveContext();
   setImportReference(photo);
@@ -1220,7 +1245,7 @@ function editRecord(record, {
   const flight = draft.type === 'flight';
   if (flight && !draft.frequentFlyerNumber) applyFlightMembership(draft, state.settings.profile);
   const sharedEdits = flight ? new Set() : undefined;
-  editor = { original, draft, imported, editingSaved, serviceFixed, context, dirty: preserve, passengerEdited, photo };
+  editor = { original, draft, imported, editingSaved, serviceFixed, context, dirty: preserve, passengerEdited, photo, missingReview };
   const ticketEntry = field('type', draft, { full: true, options: [['rail', '火车票'], ['flight', '机票']] })
     + (flight
       ? '<input type="hidden" name="template" value="air-boarding-pass" />'
@@ -1541,6 +1566,7 @@ function editRecord(record, {
         if (imported) navigate('archive');
         toast(savedMessage(result.added || result.enriched ? `已新增 ${result.added} 张，补充 ${result.enriched} 张票据` : '票夹已有这张票据'));
       } else {
+        resumeMissingTickets(missingReview, context);
         render();
         toast(savedMessage());
       }
@@ -1592,6 +1618,7 @@ function editRecord(record, {
     onPending: trackLookup
   });
   applyAccessPolicy();
+  if (missingReview && !preserve) focusMissingTicketField(form, draft, missingReview.metric);
 }
 function importStatus(message) { const el = document.querySelector('#import-status'); if (el) el.textContent = message; }
 function archiveContext() {
