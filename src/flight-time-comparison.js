@@ -6,7 +6,7 @@ import { flightSolarEvents } from './flight-solar-events.js';
 
 const dayMilliseconds = 86_400_000;
 
-export function boardingOnTimeline(record) {
+function boardingOnTimeline(record) {
   if (!record.boardingTime) return null;
   const date = record.boardingDayOffset === '' || record.boardingDayOffset == null
     ? inferredBoardingDate(record) : journeyCalendarDate(record, 'boardingDayOffset');
@@ -39,13 +39,14 @@ function solarIcon(kind) {
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${arrow}M3 20h18M7 17a5 5 0 0 1 10 0M4 14l2 1m12 0 2-1"/></svg>`;
 }
 
-export function flightTimeComparison(record, boarding = boardingOnTimeline(record), timing = flightTiming(record)) {
+export function flightTimeComparison(record, timing = flightTiming(record)) {
   const { plannedDeparture, plannedArrival, actualDeparture, actualArrival, plannedMinutes,
     actualMinutes, departureDifference, arrivalDifference } = timing;
   if (!actualMinutes) return '';
   const events = flightSolarEvents(record.flightTrack, actualDeparture, actualArrival);
   if (!plannedMinutes && !events.length) return '';
 
+  const boarding = boardingOnTimeline(record);
   const first = Math.min(plannedMinutes ? plannedDeparture : Infinity, actualDeparture, boarding?.instant ?? Infinity);
   const span = Math.max(plannedMinutes ? plannedArrival : -Infinity, actualArrival, boarding?.instant ?? -Infinity) - first;
   const position = instant => ((instant - first) / span * 100).toFixed(3) + '%';

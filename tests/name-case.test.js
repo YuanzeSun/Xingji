@@ -49,6 +49,30 @@ test('ticket input capitalization waits for composition and preserves supplied a
   dom.window.close();
 });
 
+test('aircraft entry converts full-width parentheses after paste and IME completion', () => {
+  const dom = new JSDOM('<form><input name="aircraft" data-ascii-parentheses><input name="passenger"></form>');
+  const { InputEvent, CompositionEvent } = dom.window;
+  const form = dom.window.document.querySelector('form'), { aircraft, passenger } = form.elements;
+  bindUppercaseInputs(form);
+  aircraft.value = '737-87l（wl）';
+  aircraft.setSelectionRange(8, 8);
+  aircraft.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertFromPaste' }));
+  assert.equal(aircraft.value, '737-87L(WL)');
+  assert.equal(aircraft.selectionStart, 8);
+
+  aircraft.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+  aircraft.value = '330-343（x）';
+  aircraft.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true }));
+  assert.equal(aircraft.value, '330-343（x）');
+  aircraft.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
+  assert.equal(aircraft.value, '330-343(X)');
+
+  passenger.value = '张三（同行）';
+  passenger.dispatchEvent(new InputEvent('input', { bubbles: true }));
+  assert.equal(passenger.value, '张三（同行）');
+  dom.window.close();
+});
+
 test('both printed pass sections uppercase names without rewriting the source record', () => {
   const record = createRecord({ type: 'flight', template: 'air-boarding-pass', passenger: 'Zhang/San-Ming 张三' });
   const before = structuredClone(record);

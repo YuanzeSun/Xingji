@@ -91,17 +91,24 @@ test('boarding-pass rendering and generated barcode remain based on planned time
   assert.deepEqual(code(planned),code(actual));
 });
 
-test('flight details show the boarding time in the journey when the comparison timeline is unavailable', () => {
+test('flight details show boarding only on the actual timeline', () => {
   const record = createRecord({ ...base, boardingDayOffset: -1, boardingTime: '22:55', gate: 'E23', seat: '24K', seatClass: 'Y',
     passenger: '示例旅客', identity: 'P00000000' });
   const details = JSDOM.fragment(ticketDetailsMarkup(record, {}, false));
   const journey = details.querySelector('[data-ticket-detail="journey"]');
-  assert.match(journey.querySelector('[data-detail-field="boardingTime"] dd').textContent, /^22:55/);
-  assert.equal(journey.querySelector('[data-detail-field="boardingDayOffset"] dd').textContent, '2026.11.15');
+  assert.equal(journey.querySelector('[data-detail-field="boardingTime"], [data-detail-field="boardingDayOffset"]'), null);
   assert.equal(journey.querySelector('[data-detail-field="gate"] dd').textContent, 'E23');
   assert.equal(journey.querySelector('[data-detail-field="seat"] dd').textContent, '24K · Y');
   assert.equal(details.querySelector('.flight-timing-boarding'), null);
   assert.match(details.querySelector('[data-ticket-detail="passenger"]').textContent, /P0\*{5}00/);
+
+  const complete = createRecord({ ...record, actualDepartureDayOffset: 0, actualDepartureTime: '23:40',
+    actualArrivalDayOffset: 1, actualArrivalTime: '04:21' });
+  const timedDetails = JSDOM.fragment(ticketDetailsMarkup(complete, {}, false));
+  const boarding = timedDetails.querySelector('.actual .flight-timing-boarding');
+  assert.equal(boarding.textContent, '登机 22:55');
+  assert.equal(boarding.dateTime, '2026-11-15T22:55');
+  assert.equal(timedDetails.querySelector('[data-detail-field="boardingTime"], [data-detail-field="boardingDayOffset"]'), null);
 });
 
 test('flight details mark a track crossing with an icon on the actual timeline', () => {

@@ -12,7 +12,8 @@ export function bindUppercaseInputs(form, selector = 'input, textarea') {
     if (!event.isTrusted && !(event instanceof InputEvent || event instanceof CompositionEvent)) return;
     if (event.isComposing || composing.has(input)) return;
     if (!input.matches(selector) || !textTypes.has(input.type) || input.readOnly || input.matches(':disabled')) return;
-    const before = input.value, value = uppercaseName(before);
+    const before = input.value, upper = uppercaseName(before);
+    const value = input.hasAttribute('data-ascii-parentheses') ? upper.replaceAll('（', '(').replaceAll('）', ')') : upper;
     if (value === before) return;
     const start = input.selectionStart, end = input.selectionEnd, direction = input.selectionDirection;
     input.value = value;

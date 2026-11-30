@@ -17,7 +17,7 @@ import { isRefundReceipt } from './record-kind.js';
 import { fareLabel } from './ticket-fare.js';
 import { ticketFieldLabel } from './ticket-form.js';
 import { fieldSourceBadge, isRailLookupSource } from './field-sources.js';
-import { boardingOnTimeline, flightConnectionTimeline, flightTimeComparison } from './flight-time-comparison.js';
+import { flightConnectionTimeline, flightTimeComparison } from './flight-time-comparison.js';
 import { flightTiming } from './journey-duration.js';
 import { airlineNameForLabel } from './airline-codes.js';
 import { flightCarrier } from './flight-number.js';
@@ -86,15 +86,13 @@ function detailLabel(record, key, labels) {
 
 export function ticketDetailsMarkup(record, labels, hasRenderedCode, records = []) {
   const flight = record.type === 'flight';
-  const boardingPoint = flight && boardingOnTimeline(record);
   const timing = flight && flightTiming(record);
-  const comparison = flight && flightTimeComparison(record, boardingPoint, timing);
+  const comparison = flight && flightTimeComparison(record, timing);
   const plannedOnTimeline = comparison && timing.plannedMinutes;
   const stop = flight && record.flightStop?.airport;
   const boarding = flight && (readBoardingCode(record.boardingCode, record.boardingLegIndex) || {});
   const passenger = flight ? flightPassengerName(record, boarding) : record.passenger;
   const arrivalDate = journeyCalendarDate(record, 'arrivalDayOffset');
-  const boardingDate = flight && !(comparison && boardingPoint) && journeyCalendarDate(record, 'boardingDayOffset');
   const seat = [
     !flight && record.carriage && record.carriage + '车',
     record.railStanding ? '无座' : record.seat,
@@ -115,9 +113,7 @@ export function ticketDetailsMarkup(record, labels, hasRenderedCode, records = [
       ['arrivalTime', !plannedOnTimeline && record.arrivalTime],
       ...(flight ? [
         ['gate', record.gate],
-        ['seat', seat],
-        ['boardingDayOffset', boardingDate && formatDate(boardingDate)],
-        ['boardingTime', !(comparison && boardingPoint) && record.boardingTime]
+        ['seat', seat]
       ] : []),
       ...values(record, flight ? 'flightDistance' : 'railMileage'),
       ['flightStop', stop && flightAirport({ type: 'flight', originCode: stop }, 'origin')]

@@ -1077,7 +1077,8 @@ function field(key, r, options = {}) {
   const hintText = dayOffset ? departureReferenceHint(calendarDate(r.departureDate), r.type)
     : options.hint ?? (r.type === 'flight' ? flightTimeZoneLabel(key) : '');
   const description = hintText ? `aria-describedby="${key}-hint"` : '';
-  const control = choices ? `<select name="${key}" ${requiredAttrs} ${description}>${selectOptions(choices, r[key])}</select>` : `<input name="${key}" ${requiredAttrs} type="${type}" value="${e(r[key])}" placeholder="${e(placeholders[key] || '')}" ${inputMode} ${noSuggestions} ${description} />`;
+  const asciiParentheses = key === 'aircraft' ? ' data-ascii-parentheses' : '';
+  const control = choices ? `<select name="${key}" ${requiredAttrs} ${description}>${selectOptions(choices, r[key])}</select>` : `<input name="${key}" ${requiredAttrs} type="${type}" value="${e(r[key])}" placeholder="${e(placeholders[key] || '')}" ${inputMode} ${noSuggestions} ${description}${asciiParentheses} />`;
   const content = ['origin','destination'].includes(key) ? `<span class="airport-picker">${control}<span class="airport-suggestions" role="listbox" hidden></span></span>` : control;
   const label = key === 'price' && isRefundReceipt(r) ? '退票费（元）'
     : key === 'issuer' && r.template === 'rail-supplement' ? '出票客运段'
