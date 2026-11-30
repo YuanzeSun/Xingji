@@ -26,6 +26,10 @@ test('single-leg BCBP round-trips fixed-width fields and rejects invalid values 
     [fields.passenger, fields.pnr, fields.origin, fields.destination, fields.carrier, 'AC834', 226, 'F', '1A']);
   assert.equal(encodeBCBP({...values(),date:'2024-12-31'}).slice(44,47),'366');
   assert.equal(encodeBCBP({...values(),carrier:'u2',flightNumber:'12a',seat:'INF',sequence:'A12'}).slice(36,44),'U2 0012A');
+  const blankSequence = encodeBCBP({ ...values(), sequence: ' ' });
+  assert.equal(blankSequence.slice(52, 58), '     1');
+  assert.equal(readBCBP(blankSequence).sequence, '');
+  for (const sequence of ['', '  ', '\t']) assert.throws(() => encodeBCBP({ ...values(), sequence }), /值机序号/);
   assert.equal(raw[22],' ');
   for(const [key,value] of [['passenger','姓名'],['passenger','SURNAME/GIVENNAMETOOLONG'],['pnr','ABCD1234'],['origin','PE'],['flightNumber','12345'],['date','2025-02-29'],['date','2024'],['seat','12345A'],['sequence','123456'],['status',''],['cabin','K1']])assert.throws(()=>encodeBCBP({...values(),[key]:value}));
   for (const malformed of ['https://example.com', raw.slice(0, 59), 'M2' + raw.slice(2),
@@ -75,7 +79,7 @@ test('all generated symbologies decode to the complete BCBP and survive metadata
   await prepareZXingModule({overrides:{wasmBinary:await readFile('node_modules/zxing-wasm/dist/reader/zxing_reader.wasm')},fireImmediately:true});
   for(const format of BCBP_FORMATS){
     const input={...values(),origin:'DQA',destination:'PEK',carrier:'CA',identity:'200000200001010018',
-      ticketNumber:'7840000000001',passengerChinese:'李明',gate:'2',boardingTime:'15:20'};
+      ticketNumber:'7840000000001',passengerChinese:'李明',gate:'2',boardingTime:'15:20',sequence:' '};
     const code=createBoardingCode(input,format),image=symbolImage(symbolFromCodeData(code),'flight');
     const result=(await readBarcodes(image,{formats:[format],textMode:'Plain',tryHarder:true})).find(result=>result.isValid);
     assert.ok(result,format);assert.equal(result.text,encodeBCBP(input));assert.deepEqual(result.bytes,codeBytes(code.rawBytes));

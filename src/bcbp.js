@@ -46,7 +46,7 @@ export function encodeBCBP(input) {
   // Preserve the recorded one-letter code, including issuer-specific values.
   const cabin=field(input.cabin,/^[A-Z]$/,'生成条码时，舱位代码须为单个英文字母','seatClass');
   const seat=field(input.seat,/^[A-Z0-9]{1,4}$/,'请填写最多四位座位代码，如 12A 或 INF','seat');
-  const sequence=field(input.sequence,/^[A-Z0-9]{1,5}$/,'请填写最多五位值机序号');
+  const sequence=input.sequence===' ' ? ' ' : field(input.sequence,/^[A-Z0-9]{1,5}$/,'请填写最多五位值机序号或一个空格');
   const status=field(input.status,/^[0-9]$/,'请填写一位旅客状态代码，如 1 表示已值机');
   const identity=domestic ? maskBoardingIdentity(input.identity) : '';
   const ticketNumber=domestic ? flightTicketNumber(input.ticketNumber) : '';
@@ -72,7 +72,9 @@ export function readBoardingCode(code,legIndex=0) {
     const text=String.fromCharCode(...codeBytes(code.rawBytes));
     const read=readBCBP(text);
     if(!read||!read.legs[Number(legIndex)])return null;
-    const legs=read.legs.map(leg=>({...leg,origin:leg.originCode,destination:leg.destinationCode,format:code.format,legCount:read.legCount}));
+    // A single space in the form represents a deliberately blank sequence.
+    const legs=read.legs.map(leg=>({...leg,sequence:leg.sequence || ' ',
+      origin:leg.originCode,destination:leg.destinationCode,format:code.format,legCount:read.legCount}));
     return {...legs[Number(legIndex)],legs};
   }catch{return null;}
 }
