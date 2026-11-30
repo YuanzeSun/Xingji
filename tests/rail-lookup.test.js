@@ -59,6 +59,23 @@ test('a boarding day is checked against the first-station date, including an aft
   assert.deepEqual(railCompletion({...ticket,destination:'苏州北'},result,'2026-11-16'),{});
 });
 
+test('RailGo corrects a conflicting bureau using the named passenger department, regardless of vehicle ownership', () => {
+  const ticket = record({ service: 'T47', origin: '北京', destination: '齐齐哈尔', departureDate: '2026-11-24' });
+  const data = payload({ bureau: 'P', bureauShortName: '京局', runner: '齐齐哈尔客运段', carOwner: '齐齐哈尔北车辆段',
+    numberFull: ['T47'], rundays: ['20261124'], timetable: [
+      { station: '北京', day: 0, depart: '19:10' }, { station: '齐齐哈尔', day: 1, arrive: '09:15' }
+    ] });
+  const query = railQuery(ticket), result = railDetails(data, query);
+  assert.equal(result.railBureau, '哈尔滨局');
+  assert.equal(result.bureauCorrected, true);
+  assert.equal(result.railRunner, '齐齐哈尔客运段');
+  assert.equal(result.railCarOwner, '齐齐哈尔北车辆段');
+  assert.equal(railCompletion(ticket, result).railBureau, '哈尔滨局');
+  const unknown = railDetails({ ...data, data: { ...data.data, runner: '' } }, query);
+  assert.equal(unknown.railBureau, '北京局');
+  assert.equal(unknown.bureauCorrected, false);
+});
+
 test('new prefixes pass the lookup and snapshot checks, including combined numbers', async () => {
   for (const [service, trainNum] of [['N3', 'N3'], ['V1066/7', 'V1066']]) {
     const ticket = record({ service, departureDate: '2026-11-25' });

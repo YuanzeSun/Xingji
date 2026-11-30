@@ -18,20 +18,22 @@ import { airlineLogo } from './airline-logo.js';
 import { AIRLINE_LOGO_DEFAULT_SOURCE } from './data/airline-logos.js';
 import { isRefundReceipt } from './record-kind.js';
 import { POINTS_FARE_LABEL, RAIL_POINTS_FARE } from './ticket-fare.js';
-import { isAnonymousRedTemplate, isOldRedTemplate, isRailReceiptTemplate } from './rail-template.js';
+import { ELECTRONIC_RAIL_RECEIPT, isAnonymousRedTemplate, isOldRedTemplate, isRailReceiptTemplate } from './rail-template.js';
 import { PINYIN_ADVANCES, PINYIN_TRACKING } from './data/rail-pinyin-metrics.js';
 const text = (x, y, value, size = 30, family = 'TicketSong', attrs = '') => value ? `<text x="${x}" y="${y}" font-size="${size}" font-family="${family},TicketRailFallback,TicketSong,serif" ${attrs}>${esc(value)}</text>` : '';
 const railBody = r => isRailReceiptTemplate(r.template) ? 'TicketFang' : 'TicketSong';
 const softPaper = Object.freeze({ width: 900, height: 600 });
+const bluePaper = Object.freeze({ width: 856, height: 540 });
 const dim = Object.freeze({
   'rail-red-barcode': softPaper,
   'rail-red-qr': softPaper,
   'rail-red-classic': softPaper,
   'rail-red': softPaper,
   'rail-supplement': softPaper,
-  'rail-blue': Object.freeze({ width: 856, height: 540 }),
-  'rail-receipt': Object.freeze({ width: 856, height: 540 }),
-  'rail-refund-receipt': Object.freeze({ width: 856, height: 540 }),
+  'rail-blue': bluePaper,
+  'rail-receipt': bluePaper,
+  [ELECTRONIC_RAIL_RECEIPT]: bluePaper,
+  'rail-refund-receipt': bluePaper,
   'air-boarding-pass': Object.freeze({ width: 1230, height: 500 })
 });
 const baggageOverhang = 171;
@@ -197,12 +199,14 @@ function trainWatermark() {
 }
 function blue(r) {
   const thermal = isRailReceiptTemplate(r.template);
+  const electronic = r.template === ELECTRONIC_RAIL_RECEIPT;
+  const footerCode = electronic ? r.railInvoice?.electronicTicketNumber : r.saleCode;
   const body = railBody(r);
   const origin = railwayStop(r, 'origin'), destination = railwayStop(r, 'destination');
   const pattern = `fine-${esc(r.id)}`;
   const issuer = r.issuer && (!thermal || r.railShowIssuer === true) ? r.issuer.replace(/站$/, '') + '站售' : '';
   const printed = `<g fill="#172226" stroke="#172226" stroke-width="${thermal ? '.5' : '.65'}" paint-order="stroke">
-    ${text(48, 57, r.ticketNumber, 44, 'TicketOCR', 'fill="#c45766" letter-spacing="2" stroke="none"')}
+    ${electronic ? '' : text(48, 57, r.ticketNumber, 44, 'TicketOCR', 'fill="#c45766" letter-spacing="2" stroke="none"')}
     ${text(803, 52, r.gate ? `检票:${r.gate}` : '', 29, body, 'text-anchor="end"')}
     ${station(origin.name, 83, 128, 222, { thermal })}${station(destination.name, 551, 128, 227, { thermal })}
     ${pinyin(origin.pinyin, 192, 166)}${pinyin(destination.pinyin, 667, 166)}
@@ -214,7 +218,7 @@ function blue(r) {
     ${thermal ? text(60, 352, '仅供报销使用', 29, body) : ''}
     ${passenger(r, 57, 390, 433)}${renderTicketCode(r, 669, 335, 141)}
     ${notice(99, 404, 497, thermal)}
-    ${text(59, 519, r.saleCode, thermal ? 25 : 40, thermal ? 'TicketOCR' : 'TicketRailNarrow', 'letter-spacing=".5" stroke="none"')}${text(450, 519, issuer, 31, body)}
+    ${text(59, 519, footerCode, thermal ? 25 : 40, thermal ? 'TicketOCR' : 'TicketRailNarrow', 'letter-spacing=".5" stroke="none"')}${text(450, 519, issuer, 31, body)}
   </g>`;
   return `<defs>${paperPattern(pattern, false)}<clipPath id="cut-${esc(r.id)}"><rect width="856" height="540" rx="20"/></clipPath></defs><g clip-path="url(#cut-${esc(r.id)})"><rect width="856" height="540" fill="#c6e2e7"/><rect width="856" height="540" fill="url(#${pattern})"/>${trainWatermark()}<rect y="485" width="856" height="55" fill="#67b8d0"/><g fill="#91c5d1" font-family="TicketLatin" font-size="7">${Array.from({ length: 61 }, (_, i) => `<text x="${i * 14}" y="481">CR</text>`).join('')}</g>${printed}</g>`;
 }

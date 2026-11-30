@@ -10,7 +10,7 @@
 
 铁路查询在 `fieldSources` 中记录每个已采用字段的来源，并可在 `railFieldDates` 中按同一字段名记录资料日期（`YYYY-MM-DD`）。同一张票可采用多家服务的字段。当前显示的时刻表保存在 `railJourney`，RailLog 附资料快照日期，Open CRH Tracker 的担当单位可另有资料日期。
 
-铁路电子发票导入可附带 `railInvoice`，其中只保存 `electronicTicketNumber`（电子客票号）。纸票的 `ticketNumber` 与 `saleCode` 分别保存。
+铁路电子发票导入可附带 `railInvoice`，其中只保存 `electronicTicketNumber`（电子客票号）。网页版的电子报销凭证票面省略 `ticketNumber` 与 `saleCode`。
 
 `orderNumber` 用于火车票订单号。
 

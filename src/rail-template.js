@@ -1,6 +1,9 @@
 export const DEFAULT_RAIL_TEMPLATE = 'rail-receipt';
+export const ELECTRONIC_RAIL_RECEIPT = 'rail-electronic-receipt';
+export const PAPER_TICKET_NUMBERS = ['ticketNumber', 'saleCode'];
 export const TEMPLATES = Object.freeze({
   'rail-receipt': '纸质报销凭证',
+  [ELECTRONIC_RAIL_RECEIPT]: '电子报销凭证',
   'rail-blue': '蓝色磁介质票 · 2015 版',
   'rail-red': '红色软纸票 · 2015 版',
   'rail-red-classic': '红色软纸票 · 实名旧版',
@@ -19,7 +22,8 @@ export const SUPPLEMENT_FIELDS = Object.freeze({
 
 export const isOldRedTemplate = template => template.startsWith('rail-red-');
 export const isAnonymousRedTemplate = template => template === 'rail-red-qr' || template === 'rail-red-barcode';
-export const isRailReceiptTemplate = template => template === 'rail-receipt' || template === 'rail-refund-receipt';
+export const isRailReceiptTemplate = template =>
+  template === DEFAULT_RAIL_TEMPLATE || template === ELECTRONIC_RAIL_RECEIPT || template === 'rail-refund-receipt';
 
 export function ticketTemplateChoices({ archive = false } = {}) {
   const entries = Object.entries(TEMPLATES);
@@ -27,6 +31,7 @@ export function ticketTemplateChoices({ archive = false } = {}) {
   const other = ['rail-supplement', ...(archive ? ['rail-refund-receipt', 'air-boarding-pass'] : [])];
   return [
     [DEFAULT_RAIL_TEMPLATE, TEMPLATES[DEFAULT_RAIL_TEMPLATE]],
+    [ELECTRONIC_RAIL_RECEIPT, TEMPLATES[ELECTRONIC_RAIL_RECEIPT]],
     ['rail-blue', TEMPLATES['rail-blue']],
     ['红色软纸票', red],
     ...other.map(key => [key, TEMPLATES[key]])

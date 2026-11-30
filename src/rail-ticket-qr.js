@@ -1,7 +1,7 @@
 import { codeBytes } from './barcode-data.js';
 import { calendarDate, journeyDate } from './journey-date.js';
 import { resolvePlace } from './places.js';
-import { isAnonymousRedTemplate } from './rail-template.js';
+import { ELECTRONIC_RAIL_RECEIPT, isAnonymousRedTemplate } from './rail-template.js';
 import { decodeRailQR, encodeRailQR } from './rail-qr-codec.js';
 import { RAIL_SERVICE_PREFIXES } from './rail-service.js';
 
@@ -11,7 +11,7 @@ const SEAT_CLASSES = [
   '混编软座', '混编软卧', '一等座', '', '二等座', '特等座', '多功能座', '一等包座', '二等包座', '', '', '', '无座',
 ];
 const supportsGeneratedRailQR = record => record.type === 'rail' && !record.deleted &&
-  !['rail-red-barcode', 'rail-refund-receipt', 'rail-supplement'].includes(record.template);
+  !['rail-red-barcode', 'rail-refund-receipt', 'rail-supplement', ELECTRONIC_RAIL_RECEIPT].includes(record.template);
 const ticketQRPrefix = new RegExp(`^[${RAIL_SERVICE_PREFIXES}P]?$`);
 const requiredQRFields = new Set(['origin', 'destination', 'service', 'departureDate', 'departureTime', 'price', 'seatClass', 'saleCode']);
 export const railQRNeedsField = (record, key) => supportsGeneratedRailQR(record) &&

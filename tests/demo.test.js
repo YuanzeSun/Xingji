@@ -12,13 +12,16 @@ import {validateTicketForm} from '../src/ticket-form.js';
 import {journeyStatistics} from '../src/statistics-model.js';
 import {ticketSVG} from '../src/tickets.js';
 import {boardingBaggageIndex,withBoardingBaggage} from '../src/boarding-baggage.js';
+import { ELECTRONIC_RAIL_RECEIPT } from '../src/rail-template.js';
 
 test('recent sample journeys follow the date across month and year boundaries while historical tickets keep their dates',()=>{
   for(const today of ['2026-11-17','2027-01-02']){
     const rows=demoRecords(today),recent=rows.filter(record=>Date.parse(today)-Date.parse(calendarDate(record.departureDate))>0 && Date.parse(today)-Date.parse(calendarDate(record.departureDate))<=3*86400000);
     assert.equal(rows.length,12);assert.equal(recent.length,5);assert.equal(recent.filter(record=>record.type==='rail').length,2);assert.equal(recent.filter(record=>record.type==='flight').length,3);
     assert.equal(calendarDate(rows.find(record=>record.template==='rail-blue').departureDate),'2018-10-01');assert.equal(calendarDate(rows.find(record=>record.template==='rail-red-classic').departureDate),'2014-07-12');assert.equal(calendarDate(rows.find(record=>record.template==='rail-red').departureDate),'2017-09-10');
-    for(const record of rows){assert.doesNotThrow(()=>validateTicketForm(record));assert.ok(calendarDate(record.departureDate)<=journeyCalendarDate(record, 'arrivalDayOffset'));for(const key of ['passenger','identity','origin','destination','departureTime','arrivalTime','price','gate','ticketNumber','departureZone','arrivalZone'])assert.ok(record[key],record.id+' '+key);assert.equal(Object.hasOwn(record, 'orderNumber'),record.type==='rail');}
+    for(const record of rows){assert.doesNotThrow(()=>validateTicketForm(record));assert.ok(calendarDate(record.departureDate)<=journeyCalendarDate(record, 'arrivalDayOffset'));for(const key of ['passenger','identity','origin','destination','departureTime','arrivalTime','price','gate','departureZone','arrivalZone'])assert.ok(record[key],record.id+' '+key);assert.equal(Object.hasOwn(record, 'orderNumber'),record.type==='rail');
+      assert.ok(record.template === ELECTRONIC_RAIL_RECEIPT ? record.railInvoice?.electronicTicketNumber : record.ticketNumber, record.id);
+    }
     const statistics=journeyStatistics(rows,{dateTo:today},today);
     assert.equal(statistics.flight,6);assert.equal(statistics.rail,6);
     assert.equal(statistics.fares.flight.cents, 612000);
@@ -34,7 +37,15 @@ test('every sample train has an offline route with line names, a complete timeta
     assert.equal(railRouteMatches(record),true,record.service);assert.equal(railJourneyMatches(record),true,record.service);
     assert.ok(record.railRoute.lineLabels?.length || record.railRoute.fullRoute?.lineLabels?.length);
     assert.ok(record.railRoute.elevation.values.length > 1);
-    for(const key of ['carriage','seat','seatClass','issuer','saleCode','railBureau','railModel','railPowerSupply','railMileage','railRunner','railCarOwner','railPlatform','ticketCode'])assert.ok(record[key],record.service+' '+key);
+    for(const key of ['carriage','seat','seatClass','issuer','railBureau','railModel','railPowerSupply','railMileage','railRunner','railCarOwner','railPlatform'])assert.ok(record[key],record.service+' '+key);
+    if (record.template === ELECTRONIC_RAIL_RECEIPT) {
+      assert.match(record.railInvoice.electronicTicketNumber, /^\d{25}$/);
+      assert.equal(Object.hasOwn(record, 'ticketNumber'), false);
+      assert.equal(Object.hasOwn(record, 'saleCode'), false);
+    } else {
+      assert.ok(record.saleCode);
+      assert.ok(record.ticketCode);
+    }
     const range=railJourneyRange(record.railJourney);assert.equal(calendarDate(record.railJourney.stops[range.from].departureDate),calendarDate(record.departureDate));assert.equal(calendarDate(record.railJourney.stops[range.to].arrivalDate),journeyCalendarDate(record, 'arrivalDayOffset'));
     assert.match(railJourneyMarkup(record,rows),/列车全程/);
     const access=record.railJourney.access[0];assert.equal(access.station,record.origin);assert.equal(access.platform,record.railPlatform);assert.equal(calendarDate(access.date),calendarDate(record.departureDate));assert.ok(access.gates.length);

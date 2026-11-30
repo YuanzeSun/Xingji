@@ -1,5 +1,6 @@
 import { journeyDate } from './journey-date.js';
 import { readRailSeatClasses } from './seat-classes.js';
+import { ELECTRONIC_RAIL_RECEIPT } from './rail-template.js';
 
 const compact = value => value.normalize('NFKC').replace(/\s+/g, '');
 
@@ -9,7 +10,7 @@ export function normalizeRailInvoice(value) {
   const { electronicTicketNumber = '' } = value;
   if (electronicTicketNumber === '') return undefined;
   if (typeof electronicTicketNumber !== 'string' || !/^\d{25}$/.test(electronicTicketNumber)) {
-    throw new Error('铁路电子发票资料格式不正确');
+    throw Object.assign(new Error('电子客票号须为 25 位数字'), { fields: ['electronicTicketNumber'] });
   }
   return { electronicTicketNumber };
 }
@@ -59,7 +60,7 @@ export function parseRailInvoicePage({ view: [left, bottom, right, top], items }
   const [, year, month, day] = date;
   const departureDate = journeyDate(year + '-' + month.padStart(2, '0') + '-' + day.padStart(2, '0'));
   return {
-    type: 'rail', origin, destination, originCode, destinationCode, service, departureDate,
+    type: 'rail', template: ELECTRONIC_RAIL_RECEIPT, origin, destination, originCode, destinationCode, service, departureDate,
     departureTime: time[1].padStart(2, '0') + ':' + time[2], carriage, seat, seatClass, railStanding,
     price, ticketMarks, passenger: passenger.includes('*') ? '' : passenger, identityHint, railInvoice: { electronicTicketNumber }
   };

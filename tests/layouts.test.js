@@ -85,6 +85,21 @@ test('old red and new reimbursement layouts preserve their distinct label placem
   assert.doesNotMatch(receipt, /fill="#c45766"[^>]*>报销凭证/);
   assert.doesNotMatch(receipt, /ARCHIVE/);
 });
+test('the electronic receipt uses the paper layout with only the electronic ticket number', () => {
+  const electronicTicketNumber = '2600000000000000000000001';
+  const paper = { ticketNumber: 'X000002', saleCode: '30497000000910X000002' };
+  const ticket = record('rail-electronic-receipt', { ...paper, railInvoice: { electronicTicketNumber },
+    fieldSources: { ticketNumber: 'manual', saleCode: 'barcode' }, lockedFields: ['ticketNumber', 'saleCode'] });
+  assert.equal(Object.hasOwn(ticket, 'ticketNumber'), false);
+  assert.equal(Object.hasOwn(ticket, 'saleCode'), false);
+  assert.deepEqual(ticket.lockedFields, []);
+  assert.equal(ticket.fieldSources.ticketNumber, undefined);
+  assert.equal(ticket.fieldSources.saleCode, undefined);
+  const svg = ticketSVG(ticket);
+  assert.match(svg, /<text x="59" y="519"[^>]*>2600000000000000000000001<\/text>/);
+  assert.match(svg, /仅供报销使用/);
+  assert.doesNotMatch(svg, /X000002|data-ticket-code/);
+});
 test('paper receipts only print the issuing station on an explicit opt-in', () => {
   for (const template of ['rail-receipt', 'rail-refund-receipt']) {
     const values = { issuer: '无锡', saleCode: '30497000000910X000002' };

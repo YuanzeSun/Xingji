@@ -77,8 +77,11 @@ test('ticket entry is in the archive and rail receipts accept one PDF journey pe
     assert.equal(form.elements['markShape-0'].value, 'plain');
     assert.ok(form.querySelector('#editor-preview [data-ticket-mark="学"][data-mark-shape="plain"]'));
     assert.equal(form.querySelector('[data-field-source="ticketMarks"]').dataset.sourceKind, 'pdf');
-    assert.equal(form.elements.ticketNumber.value, '');
-    assert.equal(form.elements.saleCode.value, '');
+    assert.equal(form.elements.template.value, 'rail-electronic-receipt');
+    assert.equal(form.elements.ticketNumber, undefined);
+    assert.equal(form.elements.saleCode, undefined);
+    assert.equal(form.elements.electronicTicketNumber.value, '2600000000000000000000001');
+    assert.equal(form.elements.electronicTicketNumber.readOnly, true);
     assert.equal(form.elements.identity.required, false);
     assert.equal(form.elements.identity.value, 'P000001');
     assert.equal(form.elements.identity.readOnly, false);
@@ -97,7 +100,7 @@ test('ticket entry is in the archive and rail receipts accept one PDF journey pe
     assert.equal(form.elements.departureDateYear.value, '2024');
     assert.doesNotMatch(form.textContent, /1101012000\*{4}0012/);
     assert.equal(form.querySelector('[data-field-source="service"]').dataset.sourceKind, 'pdf');
-    assert.match(form.textContent, /电子报销凭证资料.*电子客票号.*2600000000000000000000001/s);
+    assert.match(form.querySelector('#editor-preview').textContent, /2600000000000000000000001/);
     assert.doesNotMatch(form.textContent, /购买方名称|统一社会信用代码|示例单位|100000000000000001/);
     assert.deepEqual(github.records(), []);
     form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
@@ -111,7 +114,7 @@ test('ticket entry is in the archive and rail receipts accept one PDF journey pe
     assert.equal(saved.ticketCode, '');
     assert.doesNotMatch(JSON.stringify(saved), /26000000000000000001(?!\d)|2026-06-01|1101012000\*{4}0012|示例单位|100000000000000001/);
 
-    const printed = createRecord({ ...saved, id: 'printed-ticket', ticketNumber: 'A000001', railInvoice: undefined,
+    const printed = createRecord({ ...saved, id: 'printed-ticket', template: 'rail-receipt', ticketNumber: 'A000001', railInvoice: undefined,
       fieldSources: {service:'manual',departureTime:'manual'}, lockedFields: ['service','departureTime'] });
     const merged = mergeBackupRecords([printed], [{ ...saved, id: printed.id }]);
     assert.equal(merged.length, 1);

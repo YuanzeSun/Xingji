@@ -8,6 +8,7 @@ import {LOOKUP_FIELDS} from './lookup-values.js';
 import {hasFieldValue,markFieldSources} from './field-sources.js';
 import {flightTrackRequest} from './flight-track.js';
 import {flightQuery} from './flight-query.js';
+import { ELECTRONIC_RAIL_RECEIPT } from './rail-template.js';
 
 const verifiedAt='2026-11-17T00:00:00.000Z';
 
@@ -68,7 +69,7 @@ export function demoRecords(today=todayDate()){
     {...domesticFlight,id:'demo-2',departureDate:recent(1),service:'MU5403',aircraft:'A321-200',aircraftRegistration:'B-1813',pnr:'DEMO01',ticketNumber:'7810000000001'},
     {id:'demo-3',type:'rail',template:'rail-blue',departureDate:'2018-10-01',origin:'杭州东',destination:'南京南',service:'G7602',carriage:'03',seat:'12A',seatClass:'二等座',price:'117.5',issuer:'杭州东',gate:'7',railPlatform:'7',provenance:'reconstruction'},
     {id:'demo-4',type:'rail',template:'rail-red-classic',departureDate:'2014-07-12',origin:'北京',destination:'齐齐哈尔',service:'Z83',carriage:'09',seat:'015号下铺',seatClass:'硬卧',price:'363.0',issuer:'北京',gate:'2',railPlatform:'5',provenance:'reconstruction'},
-    {id:'demo-5',type:'rail',template:'rail-receipt',departureDate:recent(2),origin:'广州南',destination:'深圳北',service:'G6203',carriage:'07',seat:'06C',seatClass:'二等座',price:'74.5',issuer:'广州南',gate:'B18',railPlatform:'18'},
+    {id:'demo-5',type:'rail',template:ELECTRONIC_RAIL_RECEIPT,departureDate:recent(2),origin:'广州南',destination:'深圳北',service:'G6203',carriage:'07',seat:'06C',seatClass:'二等座',price:'74.5',issuer:'广州南',gate:'B18',railPlatform:'18',railInvoice:{electronicTicketNumber:'2600000000000000000000005'}},
     {
       ...tokyoConnection, id: 'demo-6', service: 'CA181',
       origin: '北京首都', destination: '东京羽田', originCode: 'PEK', destinationCode: 'HND',
@@ -81,7 +82,7 @@ export function demoRecords(today=todayDate()){
     {...g21,id:'demo-11',departureDate:recent(7),seat:'10A'},
     onward
   ];
-  const marks={'demo-1':[{text:'网',shape:'circle'}],'demo-3':[{text:'网',shape:'plain'}],'demo-4':[{text:'网',shape:'circle'}],'demo-5':[{text:'网',shape:'circle'},{text:'学',shape:'circle'}],'demo-7':[{text:'网',shape:'plain'}]};
+  const marks={'demo-1':[{text:'网',shape:'circle'}],'demo-3':[{text:'网',shape:'plain'}],'demo-4':[{text:'网',shape:'circle'}],'demo-5':[{text:'学',shape:'plain'}],'demo-7':[{text:'网',shape:'plain'}]};
   return rows.map((row,index)=>{
     const serial = String(index + 1);
     const values={passenger:'示例旅客',identity:'110101199001010000',provenance:'commemorative',createdAt:verifiedAt,updatedAt:verifiedAt,...row};
@@ -91,11 +92,13 @@ export function demoRecords(today=todayDate()){
     values.fieldSources={};
     if(row.type==='rail'){
       values.orderNumber='EX'+serial.padStart(8,'0');
-      values.ticketNumber='X'+serial.padStart(6,'0');
-      values.saleCode=serial.padStart(21,'0');
+      if (row.template !== ELECTRONIC_RAIL_RECEIPT) {
+        values.ticketNumber='X'+serial.padStart(6,'0');
+        values.saleCode=serial.padStart(21,'0');
+        values.ticketCode=DEMO_TICKET_CODE;
+      }
       values.ticketMarks=marks[row.id] || [];
       Object.assign(values,railExample(values));
-      values.ticketCode=DEMO_TICKET_CODE;
       values.sources.push({kind:'rail-lookup',label:'RailGo 列车与铁路线路快照（示例日期用于展示）',at:values.railJourney.queriedAt});
     }else{
       values.arrivalDayOffset = values.actualDepartureDayOffset = values.actualArrivalDayOffset = values.boardingDayOffset = 0;

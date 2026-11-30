@@ -116,6 +116,9 @@
     "rail-refund-receipt": "退票费报销凭证",
     "air-boarding-pass": "登机牌"
   },
+  "webOnlyTemplates": {
+    "rail-electronic-receipt": "电子报销凭证"
+  },
   "dateFields": [
     "departureDate",
     "arrivalDate",

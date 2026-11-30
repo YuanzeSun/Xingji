@@ -6,7 +6,7 @@ import { ticketFieldLocked } from './barcode-fields.js';
 import { railRouteNeedsSave } from './rail-route-snapshot.js';
 import { validDate } from './model.js';
 import { resolvePlace } from './places.js';
-import { bureauFromCode, normalizeRailBureau, parseRailGoModel, RAIL_UNIT_FIELDS } from './rail-details.js';
+import { bureauFromCode, bureauFromPassengerDepartment, normalizeRailBureau, parseRailGoModel, RAIL_UNIT_FIELDS } from './rail-details.js';
 import { railText as clean, railStation as stationName, railService as service, railTime, normalizeRailJourney, normalizeRailTrainsets, railJourneyMatches, railJourneyRange, sameRailTimetable } from './rail-journey.js';
 import { isRailService } from './rail-service.js';
 
@@ -53,7 +53,10 @@ export function railDetails(payload, query, queriedAt = new Date().toISOString()
   const reference = boardingDate !== query.boardingDate;
   if (reference && !allowReference) throw new Error(`查询结果对应的上车日为 ${boardingDate}，未填入`);
   const codeBureau = bureauFromCode(clean(row.bureau)), shortBureau = normalizeRailBureau(clean(row.bureauShortName));
-  if (codeBureau && shortBureau && codeBureau !== shortBureau) throw new Error('返回路局信息不一致，未填入');
+  const railRunner = clean(row.runner), departmentBureau = bureauFromPassengerDepartment(railRunner);
+  if (!departmentBureau && codeBureau && shortBureau && codeBureau !== shortBureau) throw new Error('返回路局信息不一致，未填入');
+  const railBureau = departmentBureau || codeBureau || shortBureau;
+  const bureauCorrected = Boolean(departmentBureau && [codeBureau, shortBureau].some(name => name && name !== departmentBureau));
   const stops = row.timetable.map(item => {
     if (!Number.isInteger(item?.day) || item.day < 0 || item.day > 7) throw new Error('经停站跨日资料异常，未填入');
     const arrivalTime = railTime(item.arrive), departureTime = railTime(item.depart);
@@ -71,7 +74,7 @@ export function railDetails(payload, query, queriedAt = new Date().toISOString()
     stops
   });
   const model=parseRailGoModel(clean(row.car));
-  return { query, railBureau:codeBureau || shortBureau, railModel:model.model, railPowerSupply:model.powerSupply, railRunner:clean(row.runner), railCarOwner:clean(row.carOwner), departureTime:stops[from].departureTime, arrivalDate:calendarDate(stops[to].arrivalDate), arrivalTime:stops[to].arrivalTime, railJourney };
+  return { query, railBureau, bureauCorrected, railModel:model.model, railPowerSupply:model.powerSupply, railRunner, railCarOwner:clean(row.carOwner), departureTime:stops[from].departureTime, arrivalDate:calendarDate(stops[to].arrivalDate), arrivalTime:stops[to].arrivalTime, railJourney };
 }
 export const RAIL_LOOKUP_LABELS = {
   railBureau: '担当路局', railRunner: '担当客运段', railCarOwner: '车辆归属单位',

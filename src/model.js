@@ -25,7 +25,7 @@ import { flightCarrierCode, flightNumber, flightNumberKey } from './flight-numbe
 import { normalizeRailJourney, railJourneyMatches, normalizeRailTrainsets } from './rail-journey.js';
 import { requireCompleteIdentity } from './identity.js';
 import { normalizeRailInvoice } from './rail-invoice.js';
-import { DEFAULT_RAIL_TEMPLATE, SUPPLEMENT_FIELDS, TEMPLATES, isRailReceiptTemplate } from './rail-template.js';
+import { DEFAULT_RAIL_TEMPLATE, ELECTRONIC_RAIL_RECEIPT, PAPER_TICKET_NUMBERS, SUPPLEMENT_FIELDS, TEMPLATES, isRailReceiptTemplate } from './rail-template.js';
 export { DEFAULT_RAIL_TEMPLATE, TEMPLATES };
 export const SCHEMA_VERSION = 2;
 const OPTIONAL_FIELDS = ['railInvoice', 'flightTrack', 'flightStop', 'railShowIssuer', 'marketingFlightNumber'];
@@ -143,6 +143,13 @@ export function validateRecord(input) {
   out.sources = (Array.isArray(input.sources) ? input.sources : []).slice(0, 200).filter(s => s && typeof s === 'object').map(s => ({ kind: String(s.kind || 'manual').slice(0, 80), label: String(s.label || '').slice(0, 300), at: String(s.at || now()).slice(0, 40) }));
   out.sources.sort((a, b) => wireOrder(JSON.stringify(a), JSON.stringify(b)));
   out.lockedFields = [...new Set((Array.isArray(input.lockedFields) ? input.lockedFields : []).filter(field => isLockableField(field, fields)))].sort();
+  if (out.template === ELECTRONIC_RAIL_RECEIPT) {
+    for (const field of PAPER_TICKET_NUMBERS) {
+      delete out[field];
+      delete out.fieldSources[field];
+    }
+    out.lockedFields = out.lockedFields.filter(field => !PAPER_TICKET_NUMBERS.includes(field));
+  }
   if (out.type !== 'flight' || !out.boardingCode) {
     for (const field of BOARDING_FIELDS) out[field] = '';
   } else {

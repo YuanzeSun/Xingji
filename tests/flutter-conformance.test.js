@@ -15,11 +15,11 @@ test('shared rail line fixtures track the verified browser geometry matcher',asy
 const flutterOnlyFields = ['airline', 'boardingCodeOperatingFlight', 'arrivalDate', 'actualDepartureDate', 'actualArrivalDate'];
 const sharedRecord = record => Object.fromEntries(Object.entries(record).filter(([field]) =>
   !flutterOnlyFields.includes(field) && !DAY_OFFSET_FIELDS.includes(field)));
-test('shared Flutter and Web archive fields match outside Web date offsets',()=>{
+test('shared Flutter and Web archive fields match with documented Web additions',()=>{
   assert.deepEqual(fields.fields.filter(field => !flutterOnlyFields.includes(field)),
     FIELDS.filter(field => !DAY_OFFSET_FIELDS.includes(field)));
   assert.equal(fields.schemaVersion,SCHEMA_VERSION);
-  assert.deepEqual(fields.templates,TEMPLATES);
+  assert.deepEqual({...fields.templates, ...fields.webOnlyTemplates},TEMPLATES);
 });
 for(const row of fixture.dates)test(`shared date fixture ${row.input}`,()=>{
   assert.equal(calendarDate(row.stored),row.calendar);assert.equal(dateLabel(row.stored),row.label);

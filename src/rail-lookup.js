@@ -18,6 +18,7 @@ function railResponseMarkup({ trainNum, date, httpStatus, payload }) {
   const fields = {
     success: payload?.success, code: payload?.code, msg: payload?.msg, message: payload?.message,
     number: row?.number, numberFull: row?.numberFull, rundays: row?.rundays,
+    bureau: row?.bureau, bureauShortName: row?.bureauShortName, runner: row?.runner, carOwner: row?.carOwner,
     'timetable[].station': Array.isArray(row?.timetable) ? row.timetable.map(stop => stop?.station) : undefined
   };
   const raw = Object.entries(fields).filter(([, value]) => value !== undefined)
@@ -156,6 +157,7 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
       removed.length && `已清除 ${removed.join('、')}`
     ].filter(Boolean).join('。') || '已核查，保留已有资料';
     status.textContent = `${label} · ${summary}`;
+    if (result.bureauCorrected) status.textContent += `。按客运段核对，担当路局为${result.railBureau}`;
     if (names.length) status.textContent += '。线路：' + names.join('、');
     if (result.railElevationUnavailable) status.textContent += '。沿线海拔未查询到';
     if (result.partial) status.textContent += '。部分附加资料暂不可用';
