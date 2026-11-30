@@ -13,12 +13,16 @@ async function requestJSON(url, { fetcher, signal }, onResponse) {
   const response = await fetcher.call(globalThis, url.href, { credentials:'omit', referrerPolicy:'no-referrer', signal:signal ? AbortSignal.any([signal, AbortSignal.timeout(12000)]) : AbortSignal.timeout(12000) });
   let payload;
   try {
+    if (response.ok || (onResponse && response.headers.get('content-type')?.includes('json'))) {
+      const text = await response.text();
+      if (text.length <= 1000000) {
+        try { payload = JSON.parse(text); }
+        catch { if (response.ok) throw new Error('未识别 RailGo 返回内容，未填入'); }
+      } else if (response.ok) throw new Error('列车资料过大，未填入');
+    }
     if (response.status === 400 || response.status === 404) throw new Error('未查到该日期的列车资料');
     if (response.status === 429) throw new Error('RailGo 请求较频繁，请稍后再试');
     if (!response.ok) throw new Error('RailGo 暂时无法查询，请稍后重试或手动填写');
-    const text = await response.text();
-    if (text.length > 1000000) throw new Error('列车资料过大，未填入');
-    try { payload = JSON.parse(text); } catch { throw new Error('未识别 RailGo 返回内容，未填入'); }
     return payload;
   } finally {
     onResponse?.({ httpStatus: response.status, payload });
@@ -173,6 +177,7 @@ export async function lookupRailDetails(query, { fetcher = globalThis.fetch, sig
     if (timetableError) {
       if (!result.railRoute) throw timetableError;
       result.timetableError = timetableError.message;
+      result.retryDate = timetableError.retryDate;
     }
     return result;
   }

@@ -31,6 +31,22 @@ export function railQuery(record, startDate = record.departureDate) {
 
 const runDateLabel = value => `${value.slice(0, 4)}-${value.slice(4, 6)}-${value.slice(6)}`;
 
+function railRunDayError(message, rundays, query, offset) {
+  const target = Date.parse(shiftRailDate(query.boardingDate, -offset));
+  let nearest = '', distance = Infinity;
+  for (const day of rundays) {
+    if (typeof day !== 'string' || !/^[0-9]{8}$/.test(day) || day === query.date) continue;
+    const date = runDateLabel(day), timestamp = Date.parse(date);
+    if (!Number.isFinite(timestamp) || date < '1800-01-01' || date > '2200-12-31' ||
+        new Date(timestamp).toISOString().slice(0, 10) !== date) continue;
+    const delta = Math.abs(timestamp - target);
+    if (delta > distance || (delta === distance && date > nearest)) continue;
+    nearest = date;
+    distance = delta;
+  }
+  return Object.assign(new Error(message), { retryDate: nearest });
+}
+
 export function railDetails(payload, query, queriedAt = new Date().toISOString(), { allowReference = false } = {}) {
   const row = payload?.data;
   if (payload?.success !== true || !row || Array.isArray(row)) throw new Error('未查到该日期的列车资料');
@@ -45,12 +61,14 @@ export function railDetails(payload, query, queriedAt = new Date().toISOString()
   }
   const stop = row.timetable[from];
   if (!Number.isInteger(stop.day) || stop.day < 0 || stop.day > 7 || !railTime(stop.depart)) throw new Error('无法确认该站的发车日期，未填入');
-  if (!Array.isArray(row.rundays) || !row.rundays.includes(query.date)) throw new Error('RailGo 未确认查询日期开行，未填入');
+  const rundays = row.rundays;
+  if (!Array.isArray(rundays) || !rundays.length) throw new Error('RailGo 返回了时刻表，但未提供开行日期，未填入');
   const offset = railDepartureDay(stop.day, railTime(stop.arrive), railTime(stop.depart));
+  if (!rundays.includes(query.date)) throw railRunDayError('RailGo 未确认查询日期开行，未填入', rundays, query, offset);
   const startDate = runDateLabel(query.date);
   const boardingDate = shiftRailDate(startDate, offset);
   const reference = boardingDate !== query.boardingDate;
-  if (reference && !allowReference) throw new Error(`查询结果对应的上车日为 ${boardingDate}，未填入`);
+  if (reference && !allowReference) throw railRunDayError(`查询结果对应的上车日为 ${boardingDate}，未填入`, rundays, query, offset);
   const railRunner = clean(row.runner);
   const bureau = resolveRailBureau(clean(row.bureau), clean(row.bureauShortName), railRunner);
   if (!bureau.railBureau && bureau.reportedBureaus.length > 1) throw new Error('返回路局信息不一致，未填入');

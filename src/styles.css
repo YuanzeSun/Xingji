@@ -670,6 +670,7 @@ dialog.related-tickets-dialog.with-flight-comparison{width:min(700px,calc(100% -
 .rail-lookup-status:empty{display:none}
 .rail-query-hint{margin:8px 0 0;font-size:12px;line-height:1.6;color:var(--muted)}
 .rail-query-hint button{border:0;background:none;padding:0;color:var(--green);text-decoration:underline;text-underline-offset:2px}
+.rail-query-hint button+button{margin-inline-start:12px}
 [data-rail-providers]{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 [data-rail-lookup],[data-rail-providers] .button,[data-rail-review] .button{min-height:44px}
 [data-rail-review]{margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:7px;background:var(--surface)}

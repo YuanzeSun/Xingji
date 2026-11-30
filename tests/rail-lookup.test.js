@@ -33,6 +33,7 @@ test('RailGo requests send only public train and start-day identifiers and rejec
   assert.throws(()=>railQuery({...ticket,type:'flight'}),/火车行程/);
   assert.throws(()=>railQuery({...ticket,template:'rail-refund-receipt'}),/火车行程/);
   assert.throws(()=>railDetails(payload({rundays:['20261118']}),query),/未确认/);
+  assert.throws(()=>railDetails(payload({rundays:[]}),query),/返回了时刻表，但未提供开行日期/);
   assert.throws(()=>railDetails(payload({numberFull:['G2']}),query),/未确认/);
   assert.throws(()=>railDetails(payload({bureauShortName:'京局'}),query),/不一致/);
   assert.throws(()=>railDetails(payload(),{...query,origin:'深圳北'}),/已返回时刻表.*缺少「深圳北」/);
@@ -43,7 +44,9 @@ test('RailGo requests send only public train and start-day identifiers and rejec
 test('a boarding day is checked against the first-station date, including an after-midnight station departure', () => {
   const ticket=record({origin:'南京南'}), wrong=railQuery(ticket);
   const data=payload({timetable:[{station:'北京南',day:0,arrive:'19:00',depart:'19:00'},{station:'南京南',day:0,arrive:'23:58',depart:'00:05'},{station:'上海虹桥',day:1,arrive:'02:00',depart:'02:00'}]});
-  assert.throws(()=>railDetails(data,wrong),/上车日为 2026-11-18，未填入/);
+  assert.throws(() => railDetails(data, wrong), {
+    message: '查询结果对应的上车日为 2026-11-18，未填入', retryDate: '2026-11-16',
+  });
   const sameDay = railQuery(record({ departureDate: '2025-09-30' }), '2025-10-01');
   assert.throws(() => railDetails(payload({ rundays: ['20251001'] }), sameDay),
     /上车日为 2025-10-01，未填入/);
@@ -78,6 +81,16 @@ test('RailGo corrects a conflicting bureau using the named passenger department,
   const unknown = railDetails({ ...data, data: { ...data.data, runner: '' } }, query);
   assert.equal(unknown.railBureau, '北京局');
   assert.equal(unknown.bureauInferred, false);
+});
+
+test('RailGo suggests the closest available start day from the matching timetable', () => {
+  const query = railQuery(record({ departureDate: '2026-03-01' }));
+  const rundays = ['20260302', '20260231', '20260228', '20260320'];
+  assert.throws(() => railDetails(payload({ rundays }), query), {
+    message: 'RailGo 未确认查询日期开行，未填入', retryDate: '2026-02-28',
+  });
+  assert.throws(() => railDetails(payload({ rundays, numberFull: ['G2'] }), query), error =>
+    error.message === 'RailGo 未确认所查车次' && !error.retryDate);
 });
 
 test('new prefixes pass the lookup and snapshot checks, including combined numbers', async () => {
@@ -480,10 +493,11 @@ test('an automatic RailGo miss leaves fields blank until the user selects an ava
     assert.equal(ticket.arrivalDayOffset, '');
     assert.equal(ticket.railJourney, '');
     const date = form.querySelector('[data-rail-query-date]');
-    assert.match(form.querySelector('.rail-query-hint').textContent, /原始返回.*开行日期.*调整 RailGo 查询日期/);
+    assert.equal(form.querySelector('[data-rail-retry-date]').textContent, '改查 2026-11-16');
     diagnostics.open = true;
     date.value = '2026-11-16';
     date.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+    assert.equal(form.querySelector('[data-rail-retry-date]').hidden, true);
     assert.equal(diagnostics.hidden, false);
     assert.equal(diagnostics.open, true);
     assert.deepEqual(calls, ['20261117']);
@@ -563,6 +577,7 @@ test('RailGo diagnostics remain available when a response is rejected and reset 
     getRecord: () => ticket, canQuery: () => true, apply: () => assert.fail('Rejected data must stay out of the ticket'),
     lookup: (query, options) => lookupRailDetails(query, { ...options, enrich: false, fetcher: async () => {
       if (++fetchCount === 2) return new Response(null, { status: 429 });
+      if (fetchCount === 3) return Response.json({ success: false, msg: "Train data doesn't exist" }, { status: 400 });
       return Response.json({ ...payload(), msg: '<b>example</b>' });
     } })
   });
@@ -592,6 +607,11 @@ test('RailGo diagnostics remain available when a response is rejected and reset 
   assert.equal(diagnostics.hidden, false);
   assert.match(diagnostics.textContent, /HTTP 429/);
   assert.equal(diagnostics.querySelector('pre'), null);
+  button.click();
+  await new Promise(done => setImmediate(done));
+  assert.match(status.textContent, /未查到该日期的列车资料/);
+  assert.match(diagnostics.textContent, /HTTP 400/);
+  assert.match(diagnostics.querySelector('pre').textContent, /Train data doesn't exist/);
   diagnostics.open = true;
   cleanup();
   assert.equal(diagnostics.hidden, true);
