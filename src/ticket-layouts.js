@@ -18,7 +18,7 @@ import { airlineLogo } from './airline-logo.js';
 import { AIRLINE_LOGO_DEFAULT_SOURCE } from './data/airline-logos.js';
 import { isRefundReceipt } from './record-kind.js';
 import { POINTS_FARE_LABEL, RAIL_POINTS_FARE } from './ticket-fare.js';
-import { ELECTRONIC_RAIL_RECEIPT, isAnonymousRedTemplate, isOldRedTemplate, isRailReceiptTemplate } from './rail-template.js';
+import { ELECTRONIC_RAIL_RECEIPT, isAnonymousRedTemplate, isElectronicRailReceipt, isOldRedTemplate, isRailReceiptTemplate } from './rail-template.js';
 import { PINYIN_ADVANCES, PINYIN_TRACKING } from './data/rail-pinyin-metrics.js';
 const text = (x, y, value, size = 30, family = 'TicketSong', attrs = '') => value ? `<text x="${x}" y="${y}" font-size="${size}" font-family="${family},TicketRailFallback,TicketSong,serif" ${attrs}>${esc(value)}</text>` : '';
 const railBody = r => isRailReceiptTemplate(r.template) ? 'TicketFang' : 'TicketSong';
@@ -199,7 +199,7 @@ function trainWatermark() {
 }
 function blue(r) {
   const thermal = isRailReceiptTemplate(r.template);
-  const electronic = r.template === ELECTRONIC_RAIL_RECEIPT;
+  const electronic = isElectronicRailReceipt(r);
   const footerCode = electronic ? r.railInvoice?.electronicTicketNumber : r.saleCode;
   const body = railBody(r);
   const origin = railwayStop(r, 'origin'), destination = railwayStop(r, 'destination');

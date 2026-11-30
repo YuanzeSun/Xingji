@@ -24,6 +24,8 @@ export const isOldRedTemplate = template => template.startsWith('rail-red-');
 export const isAnonymousRedTemplate = template => template === 'rail-red-qr' || template === 'rail-red-barcode';
 export const isRailReceiptTemplate = template =>
   template === DEFAULT_RAIL_TEMPLATE || template === ELECTRONIC_RAIL_RECEIPT || template === 'rail-refund-receipt';
+export const isElectronicRailReceipt = ({ template, railInvoice }) =>
+  template === ELECTRONIC_RAIL_RECEIPT || (template === 'rail-refund-receipt' && !!railInvoice?.electronicTicketNumber);
 
 export function ticketTemplateChoices({ archive = false } = {}) {
   const entries = Object.entries(TEMPLATES);

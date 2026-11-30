@@ -16,7 +16,7 @@ import { archiveSelectionMarkup, reconcileSelection } from './archive-selection.
 import { renderCodeData } from './barcode-data.js';
 import { barcodePayloadMarkup } from './barcode-payload.js';
 import { createRecord, validateRecord, deletionMarker, DEFAULT_RAIL_TEMPLATE, FIELDS, now, clone, formatDate } from './model.js';
-import { ELECTRONIC_RAIL_RECEIPT, PAPER_TICKET_NUMBERS, SUPPLEMENT_FIELDS, isRailReceiptTemplate, ticketTemplateChoices } from './rail-template.js';
+import { PAPER_TICKET_NUMBERS, SUPPLEMENT_FIELDS, isElectronicRailReceipt, isRailReceiptTemplate, ticketTemplateChoices } from './rail-template.js';
 import { hasRailQRCode, railTicketFaceCode } from './ticket-code.js';
 import { fareLabel, POINTS_FARE_LABEL, RAIL_POINTS_FARE } from './ticket-fare.js';
 import * as db from './db.js';
@@ -501,6 +501,9 @@ function bindRailReceipt(form, activeEditor) {
     try {
       const { record, identityHint } = await readRailInvoicePDF(selected);
       if (!active()) return;
+      if (activeEditor.editingSaved && isRefundReceipt(draft) !== isRefundReceipt(record)) {
+        throw new Error('乘车凭证和退票费凭证需分别录入');
+      }
       const changes = Object.fromEntries(Object.entries(record.fieldSources).filter(([key, kind]) =>
         kind === 'pdf' && FIELDS.includes(key) && !['type', 'template', 'provenance'].includes(key) && hasFieldValue(record[key])
       ).map(([key]) => [key, record[key]]));
@@ -1082,7 +1085,7 @@ function field(key, r, options = {}) {
     : options.hint ?? (r.type === 'flight' ? flightTimeZoneLabel(key) : '');
   const description = hintText ? `aria-describedby="${key}-hint"` : '';
   const asciiParentheses = key === 'aircraft' ? ' data-ascii-parentheses' : '';
-  const control = choices ? `<select name="${key}" ${requiredAttrs} ${description}>${selectOptions(choices, r[key])}</select>` : `<input name="${key}" ${requiredAttrs} type="${type}" value="${e(r[key])}" placeholder="${e(placeholders[key] || '')}" ${inputMode} ${noSuggestions} ${description}${asciiParentheses} />`;
+  const control = choices ? `<select name="${key}" ${requiredAttrs} ${description}${options.disabled ? ' disabled' : ''}>${selectOptions(choices, r[key])}</select>` : `<input name="${key}" ${requiredAttrs} type="${type}" value="${e(r[key])}" placeholder="${e(placeholders[key] || '')}" ${inputMode} ${noSuggestions} ${description}${asciiParentheses} />`;
   const content = ['origin','destination'].includes(key) ? `<span class="airport-picker">${control}<span class="airport-suggestions" role="listbox" hidden></span></span>` : control;
   const label = key === 'price' && isRefundReceipt(r) ? '退票费（元）'
     : key === 'issuer' && r.template === 'rail-supplement' ? '出票客运段'
@@ -1124,7 +1127,8 @@ function collectMarks(form) {
 function railTicketOptions(draft) {
   const refund = isRefundReceipt(draft);
   const receipt = isRailReceiptTemplate(draft.template);
-  const refundOption = receipt && draft.template !== ELECTRONIC_RAIL_RECEIPT
+  const electronic = isElectronicRailReceipt(draft), electronicRefund = electronic && refund;
+  const refundOption = receipt && !electronic
     ? `<label class="checkbox-row"><input type="checkbox" data-refund-receipt ${refund ? 'checked' : ''} />退票费凭证${fieldSourceBadge('template', draft)}</label>`
     : '';
   const standingOption = `<label class="checkbox-row"><input type="checkbox" data-rail-standing ${draft.railStanding ? 'checked' : ''} />无座${fieldSourceBadge('railStanding', draft)}</label>`;
@@ -1132,7 +1136,9 @@ function railTicketOptions(draft) {
     ? `<label class="checkbox-row"><input type="checkbox" data-rail-show-issuer ${draft.railShowIssuer === true ? 'checked' : ''} />票面显示售票站</label>`
     : '';
   return `<div class="rail-ticket-options full-field" role="group" aria-label="票面选项">
-    ${field('template', { ...draft, template: refund ? 'rail-receipt' : draft.template }, { options: ticketTemplateChoices() })}
+    ${field('template', { ...draft, template: refund && !electronic ? 'rail-receipt' : draft.template }, {
+      options: electronicRefund ? [[draft.template, '电子退票费报销凭证']] : ticketTemplateChoices(), disabled: electronicRefund
+    })}
     <div class="rail-ticket-flags">${refundOption}${standingOption}${issuerOption}</div>
   </div>`;
 }
@@ -1207,7 +1213,7 @@ function railEditorSections(record) {
   const fare = lookup ? `<div class="rail-fare-entry">${price}
     <label class="checkbox-row"><input type="checkbox" data-rail-points-fare />${POINTS_FARE_LABEL}</label>
   </div>` : price;
-  const electronic = record.template === ELECTRONIC_RAIL_RECEIPT;
+  const electronic = isElectronicRailReceipt(record);
   const invoiceRows = electronic ? [] : railInvoiceDetails(record.railInvoice);
   const receiptNumber = electronic
     ? `<label class="field"><span>电子客票号${fieldSourceBadge('railInvoice', record)}</span><input name="electronicTicketNumber" type="text" inputmode="numeric" maxlength="25" value="${e(record.railInvoice?.electronicTicketNumber || '')}"${ticketFieldLocked(record, 'railInvoice') ? ' readonly' : ''} /></label>`
@@ -1260,7 +1266,7 @@ function editRecord(record, {
       ? '<input type="hidden" name="template" value="air-boarding-pass" />'
         + ticketCodeEditor(draft, { editingSaved })
       : ticketCodeEditor(draft, { fromScan:!!localFileURL, editingSaved }) + railReceiptControls() + railPhotoControls() + railTicketOptions(draft));
-  const barcodeHint = draft.template === ELECTRONIC_RAIL_RECEIPT ? '' : `<span><b class="required-mark barcode-required-mark" role="img" aria-label="蓝色星号">*</b> 生成${flight ? '条码' : '二维码'}必填</span>`;
+  const barcodeHint = isElectronicRailReceipt(draft) ? '' : `<span><b class="required-mark barcode-required-mark" role="img" aria-label="蓝色星号">*</b> 生成${flight ? '条码' : '二维码'}必填</span>`;
   const requiredHint = `<span class="editor-required-hint"><span><b class="required-mark" role="img" aria-label="红色星号">*</b> 保存必填</span>${barcodeHint}</span>`;
   openModal(modalHead(imported ? '核对这张票据' : editingSaved ? '编辑票据' : '添加一张票据', requiredHint) + `
     <form id="editor-form" novalidate>

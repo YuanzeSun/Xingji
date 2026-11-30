@@ -7,12 +7,26 @@ import { refineRailService, refineRailTemplate, preferEnhancedRailRead } from '.
 import { railPaperFromPixels } from '../src/rail-template.js';
 import { printedRailNumber, railFareFromLine, railSeatFromLine } from '../src/rail-ticket.js';
 import { validateTicketForm } from '../src/ticket-form.js';
+import { isJourneyRecord } from '../src/record-kind.js';
 import { railPointsRecords } from '../src/rail-points.js';
 import { parseRailInvoicePage } from '../src/rail-invoice.js';
 import { receiptPage } from './helpers/receipt-pdf.js';
 
 const layout = entries => '1\t1\t0\t0\t0\t0\t0\t0\t1000\t630\t-1\t\n' + entries.map(([text,x,y,w,h,confidence=90],i) => `5\t1\t1\t1\t1\t${i+1}\t${x}\t${y}\t${w}\t${h}\t${confidence}\t${text}`).join('\n');
 const picture = (service='D3759') => `X000001\n柳州站 ${service} 来宾北站\nLiuzhou Laibinbei\n2023年05月26日 15:06开 03车15F号\n￥24.0元 二等座\n仅供报销使用\n报销凭证 遗失不补`;
+
+test('a PDF refund fee remains an electronic receipt outside the trip archive', () => {
+  const refund = parseRailInvoicePage(receiptPage({ fareLabel: '退票费', price: '10.50' }));
+  const record = createRecord({ ...refund, ticketNumber: 'A000001', saleCode: '000000000000000000001' });
+  validateTicketForm(record);
+  assert.equal(record.template, 'rail-refund-receipt');
+  assert.equal(record.price, '10.50');
+  assert.equal(record.railInvoice.electronicTicketNumber, '2600000000000000000000001');
+  assert.equal(record.ticketNumber, undefined);
+  assert.equal(record.saleCode, undefined);
+  assert.equal(isJourneyRecord(record), false);
+  assert.deepEqual(reviewTicketImport([createRecord(parseRailInvoicePage(receiptPage()))], record), []);
+});
 
 test('new passenger service prefixes survive photo, order screenshot, receipt and points import', () => {
   for (const service of ['N3', 'V587', 'V6061', 'V7777', 'X11']) {
