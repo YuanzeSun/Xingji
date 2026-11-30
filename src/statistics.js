@@ -58,13 +58,17 @@ const rankings = {
   'rail-lines': { title: '铁路线足迹', data: 'railLines', unit: '条线路', emptyText: '暂无已识别的铁路线' }
 };
 
-function unknownRankingMarkup(label, count, details) {
+function unknownRankingMarkup(label, count, details, editable) {
   if (!count) return '';
   const summary = `${label} · ${count} 次`;
   if (!details) return `<p class="fine-print">${summary}</p>`;
   const items = details.map(({ name, count, trips }) => `<li>
     <div class="statistics-unidentified-model"><strong>${e(name)}</strong><span>${count} 次</span></div>
-    <ul>${trips.map(trip => `<li>${e(ticketService(trip) || '航班号未填')} <span>${e(dateLabel(trip.departureDate))}</span></li>`).join('')}</ul>
+    <ul>${trips.map(trip => {
+      const flight = ticketService(trip) || '航班号未填', date = dateLabel(trip.departureDate);
+      return `<li><button type="button" class="statistics-unidentified-edit" data-action="edit" data-id="${e(trip.id)}"
+        aria-label="${e(`编辑 ${flight} ${date} 的票据`)}"${editable ? '' : ' disabled'}><span>${e(flight)}</span> <span>${e(date)}</span></button></li>`;
+    }).join('')}</ul>
   </li>`).join('');
   return `<details class="statistics-unidentified"><summary>${summary}</summary><ul>${items}</ul></details>`;
 }
@@ -93,7 +97,7 @@ export function mountStatistics(container, records, { options = {}, canEdit = ()
     const grouping = kind === 'airlines'
       ? `<div class="statistics-airline-basis" role="radiogroup" aria-labelledby="statistics-airline-basis-label"><span id="statistics-airline-basis-label">代码共享航班</span>${[['operating', '按实际承运'], ['marketing', '按购票航司']].map(([value, name]) => `<label><input type="radio" name="airline-basis" value="${value}" data-stat-option="marketingAirlines" ${options.marketingAirlines === (value === 'marketing') ? 'checked' : ''}/>${name}</label>`).join('')}</div>`
       : option ? `<label><input type="checkbox" data-stat-option="${option}" ${options[option] ? 'checked' : ''}/>${label}</label>` : '';
-    const unidentified = unknownRankingMarkup(unknownLabel, statistics[unknown], statistics[unknownDetails]);
+    const unidentified = unknownRankingMarkup(unknownLabel, statistics[unknown], statistics[unknownDetails], canEdit());
     const coverage = kind === 'rail-lines'
       ? `<p class="statistics-coverage">${statistics.railLineTrips} / ${statistics.rail} 程已识别线路</p>` : '';
     return `<section class="statistics-panel statistics-ranking" data-stat-ranking="${kind}"><header><h2>${title}</h2><span>${rows.length} ${unit}</span></header><div class="statistics-ranking-controls"><div class="statistics-view-picker" role="group" aria-label="${title}图表样式">${chooser}</div>${grouping}</div><div data-stat-plot>${rankingPlot(kind, view)}</div>${unidentified}${coverage}</section>`;

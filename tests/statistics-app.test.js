@@ -18,7 +18,7 @@ test('statistics preserves its range and resumes the missing-data list after edi
   const rows = [
     createRecord({ ...train, departureDate: '2020-01-01' }),
     createRecord({ ...train, departureDate: '2021-01-01', service: 'G21', railMileage: '1318' }),
-    createRecord({ type: 'flight', template: 'air-boarding-pass', origin: 'PEK', destination: 'HND', departureDate: '2024-01-01', aircraft: 'A320' }),
+    createRecord({ type: 'flight', template: 'air-boarding-pass', service: 'CA181', origin: 'PEK', destination: 'HND', departureDate: '2024-01-01', aircraft: '实验机型 <X>' }),
     createRecord({ departureDate: '2200-01-01' })
   ];
   const server = await prepareCloud(rows);
@@ -54,6 +54,20 @@ test('statistics preserves its range and resumes the missing-data list after edi
     document.querySelector('.ticket-detail-modal [data-action="close-modal"]').click();
     await wait(() => !document.querySelector('.ticket-detail-modal'));
     assert.equal(repeats.querySelector('details').open, true);
+    const unidentified = document.querySelector('.statistics-unidentified');
+    unidentified.querySelector('summary').click();
+    const editFlight = unidentified.querySelector('[data-action="edit"]');
+    assert.equal(editFlight.dataset.id, rows[2].id);
+    assert.equal(editFlight.disabled, false);
+    editFlight.focus();
+    editFlight.click();
+    await wait(() => document.querySelector('#editor-form'));
+    assert.equal(document.querySelector('#editor-form').elements.service.value, 'CA181');
+    assert.equal(document.querySelector('#editor-form').elements.aircraft.value, '实验机型 <X>');
+    document.querySelector('.ticket-editor-modal [data-action="close-modal"]').click();
+    await wait(() => !document.querySelector('#editor-form'));
+    assert.equal(unidentified.open, true);
+    assert.equal(document.activeElement, editFlight);
     const from = document.querySelector('[data-stat-from]');
     from.click();
     const dialog = document.querySelector('.statistics-date-dialog');
