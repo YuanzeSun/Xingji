@@ -138,7 +138,7 @@ test('map playback reveals trips in departure order for one year or the whole ar
   assert.equal(playback(), null);
 });
 
-test('the separate flight track control replaces the flight arcs and replays saved geometry', t => {
+test('the aviation switch groups three choices and replays saved track geometry', t => {
   const dom = new JSDOM('<div id="map"></div>');
   const { window } = dom, previous = globalThis.window;
   globalThis.window = window;
@@ -159,8 +159,9 @@ test('the separate flight track control replaces the flight arcs and replays sav
   const select = selector => container.querySelector(selector);
   const layer = name => select(`[data-map-layer="${name}"]`);
   const total = () => select('.map-totals strong').textContent;
-  assert.equal(layer('airway').parentElement, layer('flight').parentElement);
-  assert.notEqual(layer('airway').parentElement, layer('flight-track').parentElement);
+  const groups = [...container.querySelectorAll('.map-layer-actions .map-type-tabs')];
+  assert.deepEqual(groups.map(group => [...group.children].map(button => button.textContent)),
+    [['火车', '铁路线'], ['飞机', '航线', '航迹']]);
   assert.equal(select('.map-route.map-flight-track'), null);
 
   layer('flight-track').click();

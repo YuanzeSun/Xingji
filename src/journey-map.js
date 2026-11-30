@@ -12,11 +12,11 @@ import {railLineAnnotations} from './rail-line-names.js';
 import { showRelatedTickets } from './related-tickets.js';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
-const railLayers = [['rail', '火车'], ['railway', '铁路线']];
-const flightLayers = [['flight', '飞机'], ['airway', '航线']];
-const flightTrackLayer = ['flight-track', '真实航迹'];
-const layers = [...railLayers, ...flightLayers, flightTrackLayer];
-const layerGroups = [railLayers, [...flightLayers, flightTrackLayer]].map(group => group.map(([value]) => value));
+const layerGroups = [
+  { label: '铁路图层', layers: [['rail', '火车'], ['railway', '铁路线']] },
+  { label: '航空图层', layers: [['flight', '飞机'], ['airway', '航线'], ['flight-track', '航迹']] }
+];
+const layers = layerGroups.flatMap(group => group.layers);
 const worldCopies = [-1000, 0, 1000];
 let mapSequence = 0;
 
@@ -73,17 +73,15 @@ export function mountJourneyMap(container, records, { icon, options = {} }) {
     if (!selected) options.selected = '';
     if (!node) options.node = '';
     const bitmap=typeof window.Path2D==='function';
-    const layerButton = ([value, label], check = true) => {
+    const layerButton = ([value, label]) => {
       const enabled = options.layers.includes(value);
-      return `<button type="button" data-map-layer="${value}" aria-pressed="${enabled}" class="${enabled ? 'active' : ''}">${check ? `<span class="map-layer-check" aria-hidden="true">${enabled ? '✓' : ''}</span>` : ''}${label}</button>`;
+      return `<button type="button" data-map-layer="${value}" aria-pressed="${enabled}">${label}</button>`;
     };
     const layerControls = `<div class="map-layer-actions" role="group" aria-label="地图图层">
-      <div class="map-type-tabs" role="group" aria-label="铁路图层">${railLayers.map(layer => layerButton(layer)).join('')}</div>
-      <div class="map-type-tabs map-flight-switch" role="group" aria-label="飞机与航线">${flightLayers.map(layer => layerButton(layer, false)).join('')}</div>
-      <div class="map-type-tabs">${layerButton(flightTrackLayer)}</div>
+      ${layerGroups.map(group => `<div class="map-type-tabs" role="group" aria-label="${group.label}">${group.layers.map(layerButton).join('')}</div>`).join('')}
     </div>`;
     const emptyMessage = !options.layers.length ? '请选择要显示的图层'
-      : flightTracks && options.layers.length === 1 ? '暂无已保存的真实航迹' : '暂无可绘制的行程';
+      : flightTracks && options.layers.length === 1 ? '暂无已保存的航迹' : '暂无可绘制的行程';
     const background=()=>`<defs><path id="journey-map-land" d="${LAND_PATH}" vector-effect="non-scaling-stroke" fill-rule="evenodd" /><path id="journey-map-countries" d="${COUNTRY_PATH}" vector-effect="non-scaling-stroke" /><path id="journey-map-provinces" d="${PROVINCE_PATH}" vector-effect="non-scaling-stroke" /></defs><g class="map-land">${[-2000, -1000, 0, 1000, 2000].map(x => `<use href="#journey-map-land" transform="translate(${x},0)"/>`).join('')}</g><g class="map-countries">${[-1000, 0, 1000].map(x => `<use href="#journey-map-countries" transform="translate(${x},0)"/>`).join('')}</g><g class="map-provinces">${[-1000, 0, 1000].map(x => `<use href="#journey-map-provinces" transform="translate(${x},0)"/>`).join('')}</g>`;
     const grid=Array.from({length:73},(_,i)=>`<path d="M${i*1000/12-2000},0v500"/>`).join('')+Array.from({length:5},(_,i)=>`<path d="M-2000,${(i+1)*1000/12}h5000"/>`).join('');
     container.innerHTML = `<div class="journey-map-layout"><section class="map-card" aria-label="行程地图"><div class="journey-map-toolbar">${layerControls}<div class="map-year-actions"><label class="map-year"><span class="visually-hidden">地图年份</span><select data-map-year aria-label="地图年份"><option value="all">全部年份</option>${years.map(year => `<option ${options.year === year ? 'selected' : ''}>${year}</option>`).join('')}${departureYears.has('') ? `<option value="unknown" ${options.year === 'unknown' ? 'selected' : ''}>日期未知</option>` : ''}</select></label>${playbackScope ? `<button type="button" class="map-playback-button" data-map-playback-button ${trips.length ? '' : 'disabled'}>播放${playbackScope}</button>` : ''}</div></div><div class="map-frame">${bitmap ? '<canvas class="map-base-canvas" aria-hidden="true"></canvas>' : ''}<svg class="journey-map-canvas" tabindex="0" role="group" aria-label="行程地图，可拖动或使用方向键移动，用加减键缩放">${bitmap ? '' : background()}<g class="map-graticule">${grid}</g><g class="map-real-tracks" aria-hidden="true"></g><g class="map-routes"></g><g class="map-playback" aria-hidden="true"></g><g class="map-nodes"></g><g class="map-labels" aria-hidden="true"></g><g class="map-rail-line-names" aria-hidden="true"></g></svg>${playbackScope ? '<p class="map-playback-status" data-map-playback-status role="status" hidden></p>' : ''}<div class="map-controls"><button data-map-zoom="in" aria-label="放大地图" title="放大">＋</button><button data-map-zoom="out" aria-label="缩小地图" title="缩小">−</button><button data-map-fit aria-label="显示全部路线" title="显示全部路线">${icon('map')}</button></div>${!hasGeometry ? '<div class="map-empty"><strong>' + emptyMessage + '</strong></div>' : ''}<div class="map-legend">${layers.filter(([value]) => options.layers.includes(value)).map(([value, label]) => `<span class="${value === 'airway' ? 'flight airway' : value === 'flight-track' ? 'map-flight-track' : value}">${label}</span>`).join('')}</div></div><div class="map-totals"><span><strong>${mapped}</strong>行程</span><span><strong>${routeCount}</strong>路线</span><span><strong>${geometry.nodes.length}</strong>地点</span></div></section></div>`;
@@ -311,8 +309,8 @@ export function mountJourneyMap(container, records, { icon, options = {} }) {
     const target = event.target.closest('[data-map-layer]'); if (!target) return;
     const layer = target.dataset.mapLayer;
     const enabled = options.layers.includes(layer);
-    const group = layerGroups.find(values => values.includes(layer));
-    options.layers = options.layers.filter(value => !group.includes(value));
+    const group = layerGroups.find(group => group.layers.some(([value]) => value === layer));
+    options.layers = options.layers.filter(value => !group.layers.some(([key]) => key === value));
     if (!enabled) options.layers.push(layer);
     resetView();
     container.querySelector(`[data-map-layer="${layer}"]`).focus({ preventScroll: true });

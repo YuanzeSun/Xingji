@@ -11,7 +11,7 @@ import { airlineIataForName } from './airline-codes.js';
 const empty = text => `<p class="statistics-empty">${text}</p>`;
 const metricMarkup = (value, unit, maximumFractionDigits = 0, minimumFractionDigits = 0) =>
   `${value.toLocaleString('zh-CN', { maximumFractionDigits, minimumFractionDigits })}<small> ${unit}</small>`;
-const fareMetric = ({ cents, trips }, metric) => ['总金额', metricMarkup(cents / 100, '元', 2, 2), trips, '程已录入票价', metric];
+const fareMetric = ({ cents, trips }, metric) => ['总金额', metricMarkup(cents / 100, '元', 2, 2), trips, metric];
 const missingTitles = {
   railMileage: '缺少铁路里程',
   flightMileage: '缺少飞行里程',
@@ -20,9 +20,9 @@ const missingTitles = {
   railFare: '缺少火车票价',
   flightFare: '缺少航班票价'
 };
-function metricCoverage(count, total, label, metric, missing) {
-  if (!label) return '';
-  const text = `${count} / ${total} ${label}`;
+function metricCoverage(count, total, metric, missing) {
+  if (!metric) return '';
+  const text = `${count} / ${total}`;
   if (!missing[metric]?.length) return `<span data-stat-complete="${metric}" tabindex="-1">${text}</span>`;
   return `<button type="button" class="text-button statistics-missing-link" data-stat-missing="${metric}"
     aria-label="${text}，查看${missingTitles[metric]}的票据" aria-haspopup="dialog">${text}</button>`;
@@ -111,22 +111,22 @@ export function mountStatistics(container, records, { options = {}, canEdit = ()
       ['火车', data.rail, [
         ['乘坐次数', metricMarkup(data.rail, '次')],
         ['火车站数', metricMarkup(data.stations.length, '个')],
-        ['铁路里程', metricMarkup(data.railMileage, 'km', 3), data.railMileageTrips, '程已收录里程', 'railMileage'],
-        ['总在途时间', durationMarkup(rail.minutes), rail.trips, '程可计算', 'railTravelTime'],
+        ['铁路里程', metricMarkup(data.railMileage, 'km', 3), data.railMileageTrips, 'railMileage'],
+        ['总在途时间', durationMarkup(rail.minutes), rail.trips, 'railTravelTime'],
         fareMetric(data.fares.rail, 'railFare')
       ]],
       ['飞机', data.flight, [
         ['航班数', metricMarkup(data.flight, '班')],
         ['机场数', metricMarkup(data.airports.length, '个')],
-        ['飞行里程', metricMarkup(data.flightMileage, 'km', 1), data.flightMileageTrips, '程已收录里程', 'flightMileage'],
-        ['总在途时间', durationMarkup(flight.minutes), flight.trips, '程可计算', 'flightTravelTime'],
+        ['飞行里程', metricMarkup(data.flightMileage, 'km', 1), data.flightMileageTrips, 'flightMileage'],
+        ['总在途时间', durationMarkup(flight.minutes), flight.trips, 'flightTravelTime'],
         fareMetric(data.fares.flight, 'flightFare')
       ]]
     ];
     container.innerHTML = `<section class="statistics-range" aria-label="统计日期范围"><div>${rangeButton('dateFrom', '起始日期', 'data-stat-from')}<span class="statistics-range-dash">—</span>${rangeButton('dateTo', '截止日期', 'data-stat-to')}<button type="button" class="text-button" data-stat-reset aria-label="恢复默认日期" title="恢复默认日期"><span class="statistics-reset-symbol" aria-hidden="true">↺</span><span class="statistics-reset-label">恢复默认</span></button></div><p class="form-error" role="alert" ${data.error ? '' : 'hidden'}>${e(data.error)}</p></section>${data.error ? '' : `
       <section class="statistics-columns statistics-journey-metrics" aria-label="所选日期范围的行程统计">${transportMetrics.map(([transport, total, metrics]) =>
-        `<section class="statistics-panel statistics-journey-card"><h2>${transport}</h2><dl>${metrics.map(([label, value, count, coverage, metric]) =>
-          `<div><dt>${label}</dt><dd><strong>${count === 0 ? '—' : value}</strong>${metricCoverage(count, total, coverage, metric, data.missing)}</dd></div>`).join('')}</dl></section>`).join('')}</section>
+        `<section class="statistics-panel statistics-journey-card"><h2>${transport}</h2><dl>${metrics.map(([label, value, count, metric]) =>
+          `<div><dt>${label}</dt><dd><strong>${count === 0 ? '—' : value}</strong>${metricCoverage(count, total, metric, data.missing)}</dd></div>`).join('')}</dl></section>`).join('')}</section>
       <section class="statistics-panel statistics-trend"><header><h2>乘坐次数</h2><div class="statistics-period-controls"><div role="group" aria-label="统计图时间粒度">${[['year', '按年'], ['month', '按月']].map(([value, label]) => `<button data-stat-scale="${value}" aria-pressed="${options.period === value}">${label}</button>`).join('')}</div><label ${options.period === 'month' ? '' : 'hidden'}><span class="visually-hidden">月度图年份</span><select data-stat-year aria-label="月度图年份">${[...yearChoices].reverse().map(year => `<option ${options.year === year ? 'selected' : ''}>${e(year)}</option>`).join('')}</select></label></div></header>${tripChartMarkup(series,{zoom:options.chartZoom,viewportWidth:container.clientWidth || 720})}</section>
       <section class="statistics-panel" data-stat-arrival-delays><header><h2>落地延误分布</h2><span>${data.arrivalDelayTrips} / ${data.flight} 班可比较</span></header>
         ${data.arrivalDelayTrips ? `<figure class="statistics-delay-plot" data-stat-delay-plot aria-label="落地延误分布，负值为提前，正值为延误">

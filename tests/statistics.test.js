@@ -83,7 +83,8 @@ test('rail and flight mileage count recorded values within the date range indepe
   const unmount = mountStatistics(root, rows, { options: { ...range } });
   const [railCard, flightCard] = root.querySelectorAll('.statistics-journey-metrics > section');
   assert.match(railCard.textContent, /铁路里程.*1,318 km.*1 \/ 1/);
-  assert.match(flightCard.textContent, /飞行里程.*10,749\.5 km.*2 \/ 3 程已收录里程/);
+  assert.match(flightCard.textContent, /飞行里程.*10,749\.5 km/);
+  assert.equal(flightCard.querySelector('[data-stat-missing="flightMileage"]').textContent, '2 / 3');
   assert.equal(railCard.querySelector('[data-stat-missing="railMileage"]'), null);
   bindTestDialogs(dom.window);
   flightCard.querySelector('[data-stat-missing="flightMileage"]').click();
@@ -124,12 +125,12 @@ test('rail and flight travel times are totaled independently across dates, time 
     ['乘坐次数', '火车站数', '铁路里程', '总在途时间', '总金额'], ['航班数', '机场数', '飞行里程', '总在途时间', '总金额']
   ]);
   const duration = index => [...cards()[index].querySelectorAll('dt')].find(label => label.textContent === '总在途时间').parentElement.textContent;
-  assert.match(duration(0), /总在途时间.*1 小时 40 分.*1 \/ 3 程可计算/);
-  assert.match(duration(1), /总在途时间.*21 小时 15 分.*4 \/ 6 程可计算/);
+  assert.match(duration(0), /总在途时间.*1 小时 40 分.*1 \/ 3$/);
+  assert.match(duration(1), /总在途时间.*21 小时 15 分.*4 \/ 6$/);
   bindTestDialogs(dom.window);
   applyStatisticsDate(root, '[data-stat-to]', '2024-02-29');
-  assert.match(duration(0), /1 小时 40 分.*1 \/ 3 程可计算/);
-  assert.match(duration(1), /—.*0 \/ 0 程可计算/);
+  assert.match(duration(0), /1 小时 40 分.*1 \/ 3$/);
+  assert.match(duration(1), /—.*0 \/ 0$/);
   unmount();
   dom.window.close();
 });
@@ -153,7 +154,7 @@ test('ticket fare totals follow the journey date range and distinguish zero pric
   const amounts = () => [...root.querySelectorAll('.statistics-journey-card')].map(card =>
     [...card.querySelectorAll('dt')].find(label => label.textContent === '总金额').nextElementSibling.textContent);
   try {
-    assert.deepEqual(amounts(), ['0.30 元3 / 4 程已录入票价', '1,024.57 元2 / 3 程已录入票价']);
+    assert.deepEqual(amounts(), ['0.30 元3 / 4', '1,024.57 元2 / 3']);
     for (const [metric, id] of [['railFare', 'missing-rail-fare'], ['flightFare', 'missing-flight-fare']]) {
       root.querySelector(`[data-stat-missing="${metric}"]`).click();
       const dialog = root.querySelector('.related-tickets-dialog');
@@ -161,10 +162,10 @@ test('ticket fare totals follow the journey date range and distinguish zero pric
       dialog.querySelector('[data-close-related]').click();
     }
     applyStatisticsDate(root, '[data-stat-to]', '2024-03-01');
-    assert.deepEqual(amounts(), ['0.30 元3 / 4 程已录入票价', '0.00 元1 / 1 程已录入票价']);
+    assert.deepEqual(amounts(), ['0.30 元3 / 4', '0.00 元1 / 1']);
     assert.equal(root.querySelector('[data-stat-missing="flightFare"]'), null);
     applyStatisticsDate(root, '[data-stat-to]', '2024-02-29');
-    assert.deepEqual(amounts(), ['0.30 元3 / 4 程已录入票价', '—0 / 0 程已录入票价']);
+    assert.deepEqual(amounts(), ['0.30 元3 / 4', '—0 / 0']);
   } finally {
     unmount();
     dom.window.close();

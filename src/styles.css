@@ -374,10 +374,9 @@ dialog:is(.ticket-editor-modal,.ticket-detail-modal)::backdrop{backdrop-filter:n
 .map-loading{min-height:400px;display:grid;place-items:center;color:var(--muted)}
 .journey-map-toolbar{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:20px}
 .map-type-tabs{display:flex;padding:4px;background:#eaece5;border:1px solid #dfe3d8;border-radius:10px;gap:3px}
-.map-type-tabs button{border:0;background:transparent;color:#68766b;display:flex;gap:7px;align-items:center;padding:10px 17px;border-radius:7px;font:inherit;font-size:15px;min-height:42px;white-space:nowrap}
-.map-type-tabs button.active{background:#fffefa;color:var(--green);box-shadow:0 1px 4px #23392f12;font-weight:600}
-.map-layer-check{display:inline-flex;justify-content:center;align-items:center;width:13px;height:13px;flex-shrink:0;border:1px solid currentColor;border-radius:3px;font-size:11px;line-height:1}
-.map-type-tabs .icon{width:17px;height:17px}.map-year select{min-height:46px;max-width:160px;padding:9px 13px;border:1px solid var(--line);background:#fffefa;border-radius:8px;font:inherit;font-size:15px;color:var(--ink)}
+.map-type-tabs button{border:0;background:transparent;color:#68766b;padding:10px 17px;border-radius:7px;font:inherit;font-size:15px;min-width:44px;min-height:44px;white-space:nowrap}
+.map-type-tabs button[aria-pressed="true"]{font-weight:600}
+.map-year select{min-height:46px;max-width:160px;padding:9px 13px;border:1px solid var(--line);background:#fffefa;border-radius:8px;font:inherit;font-size:15px;color:var(--ink)}
 .map-totals{display:flex;flex-wrap:wrap;gap:24px;color:#6b796e;font-size:14px;margin-bottom:20px}.map-totals strong{font-size:25px;font-weight:650;color:var(--ink);margin-right:3px;font-variant-numeric:tabular-nums}
 .journey-map-layout{display:block}
 .map-card{background:#eaf0ec;border:1px solid #dce3da;border-radius:14px;overflow:hidden;min-width:0}
@@ -401,16 +400,15 @@ dialog:is(.ticket-editor-modal,.ticket-detail-modal)::backdrop{backdrop-filter:n
 
 .map-empty{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;color:#667f6b}.map-empty strong{font-size:17px;padding:15px 20px;background:#fffefaec;border-radius:9px;font-weight:500}
 
-@media(max-width:680px){.journey-map-toolbar{gap:9px;margin-bottom:17px}.map-type-tabs{padding:3px;gap:1px;border-radius:9px}.map-type-tabs button{font-size:13px;padding:8px 10px;gap:4px;min-height:40px}.map-type-tabs .icon{width:15px;height:15px}.map-year select{font-size:13px;padding:8px;min-height:46px;max-width:112px}.map-totals{gap:18px;margin-bottom:17px;font-size:12px}.map-totals strong{font-size:23px}.map-frame{height:clamp(320px,calc(100dvh - 390px),560px)}.map-controls{top:12px;right:12px}.map-controls button{height:40px;width:40px}.map-legend{left:12px;bottom:12px}.journey-map-layout{gap:16px}}
-@media(max-width:360px){.map-type-tabs button{padding:8px;font-size:12px}.map-type-tabs .icon{display:none}.map-year select{max-width:103px}.map-frame{height:clamp(320px,calc(100dvh - 390px),560px)}.map-totals{gap:12px}}
+@media(max-width:680px){.journey-map-toolbar{gap:9px;margin-bottom:17px}.map-type-tabs{padding:3px;gap:1px;border-radius:9px}.map-type-tabs button{font-size:13px;padding:8px 10px}.map-year select{font-size:13px;padding:8px;min-height:46px;max-width:112px}.map-totals{gap:18px;margin-bottom:17px;font-size:12px}.map-totals strong{font-size:23px}.map-frame{height:clamp(320px,calc(100dvh - 390px),560px)}.map-controls{top:12px;right:12px}.map-controls button{height:40px;width:40px}.map-legend{left:12px;bottom:12px}.journey-map-layout{gap:16px}}
+@media(max-width:360px){.map-type-tabs button{padding:8px;font-size:12px}.map-year select{max-width:103px}.map-frame{height:clamp(320px,calc(100dvh - 390px),560px)}.map-totals{gap:12px}}
 
 /* Map-first layout: clear arcs over a quiet night map, with totals in its footer. */
 .map-card{background:#11283d;border-color:#1f3c52;box-shadow:0 9px 28px #14334c0c}
 .journey-map-toolbar{padding:14px 16px;margin:0;border-bottom:1px solid #284257;background:#122b41}
 .map-layer-actions{display:flex;align-items:center;flex-wrap:wrap;gap:7px;min-width:0}
 .map-type-tabs{background:#0d2033;border-color:#2b4358;padding:3px}.map-type-tabs button{color:#a5bacb;padding:9px 14px}
-.map-type-tabs button.active{color:#143c59;background:#f1f9fd;box-shadow:none}
-.map-flight-switch button{justify-content:center;min-width:44px}
+.map-type-tabs button[aria-pressed="true"]{color:#143c59;background:#f1f9fd}
 .map-year select{color:#d4e3ec;border-color:#355067;background:#183449;min-height:44px}
 .map-frame{background:radial-gradient(ellipse at 40% 35%,#193b55 0,#112d45 55%,#0c2035 100%)}
 .map-land{fill:#24435a;stroke:#486379;stroke-width:.65}
@@ -705,7 +703,7 @@ dialog.related-tickets-dialog.with-flight-comparison{width:min(700px,calc(100% -
   .statistics-columns{grid-template-columns:1fr;gap:16px}.statistics-panel{padding:18px}.statistics-panel>header{flex-wrap:wrap;gap:12px;margin-bottom:17px}
   .statistics-panel h2{font-size:17px}.statistics-period-controls{width:100%;justify-content:space-between}
   .statistics-routes td{padding:10px 6px}.statistics-routes td:last-child{width:38px}.statistics-route-pair{grid-template-columns:minmax(0,1fr) 18px minmax(0,1fr);gap:5px}.statistics-place-list{max-height:280px}
-  .journey-map-toolbar{flex-wrap:wrap}.map-type-tabs{max-width:100%}.map-type-tabs button{padding:8px;font-size:12px}.map-type-tabs .icon{display:none}
+  .journey-map-toolbar{flex-wrap:wrap}.map-type-tabs{max-width:100%}.map-type-tabs button{padding:8px;font-size:12px}
 }
 .rail-query-date{margin-top:12px;font-size:13px;color:var(--muted)}.rail-query-date summary{margin-top:14px;border-top:1px solid #dce5d4;padding-top:8px;font-size:13px}
 .rail-lookup-result{min-width:0;margin:0 26px 24px}

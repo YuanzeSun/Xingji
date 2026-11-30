@@ -32,7 +32,7 @@ test('statistics preserves its range and resumes the missing-data list after edi
     await wait(() => document.querySelector('.sync-button')?.textContent.includes('已同步'));
     assert.equal(location.hash, '#statistics'); assert.deepEqual(counts(), [['2 次', '2 个'], ['1 班', '2 个']]);
     const missingMileage = document.querySelector('[data-stat-missing="railMileage"]');
-    assert.equal(missingMileage.textContent, '1 / 2 程已收录里程');
+    assert.equal(missingMileage.textContent, '1 / 2');
     missingMileage.click();
     let missingDialog = document.querySelector('.related-tickets-dialog');
     assert.equal(missingDialog.querySelector('h2').textContent, '缺少铁路里程');
@@ -108,6 +108,6 @@ test('statistics preserves its range and resumes the missing-data list after edi
     }
     assert.match(queue().textContent, /此项已补齐/);
     assert.equal(document.querySelector('[data-stat-missing="railFare"]'), null);
-    assert.equal(document.querySelector('[data-stat-complete="railFare"]').textContent, '2 / 2 程已录入票价');
+    assert.equal(document.querySelector('[data-stat-complete="railFare"]').textContent, '2 / 2');
   } finally { window.dispatchEvent(new window.Event('offline')); dom.window.close(); }
 });
