@@ -56,8 +56,7 @@ const durationMinutes = (departure, arrival) => arrival > departure ? Math.round
 
 export function flightTiming(record) {
   const { departureZone, arrivalZone } = record;
-  const plannedDeparture = localInstant(record.departureDate, record.departureTime, departureZone);
-  const plannedArrival = localInstant(journeyCalendarDate(record, 'arrivalDayOffset'), record.arrivalTime, arrivalZone);
+  const { departure: plannedDeparture, arrival: plannedArrival } = scheduledJourneyTiming(record);
   const actualDeparture = localInstant(journeyCalendarDate(record, 'actualDepartureDayOffset'), record.actualDepartureTime, departureZone);
   const actualArrival = localInstant(journeyCalendarDate(record, 'actualArrivalDayOffset'), record.actualArrivalTime, arrivalZone);
   return {
@@ -69,7 +68,7 @@ export function flightTiming(record) {
   };
 }
 
-export function railTiming(record) {
+export function scheduledJourneyTiming(record) {
   return {
     departure: localInstant(record.departureDate, record.departureTime, record.departureZone),
     arrival: localInstant(journeyCalendarDate(record, 'arrivalDayOffset'), record.arrivalTime, record.arrivalZone)
@@ -81,6 +80,6 @@ export function journeyTiming(record) {
     const { plannedMinutes, actualMinutes, arrivalDifference } = flightTiming(record);
     return { minutes: actualMinutes || plannedMinutes, arrivalDifference };
   }
-  const { departure, arrival } = railTiming(record);
+  const { departure, arrival } = scheduledJourneyTiming(record);
   return { minutes: durationMinutes(departure, arrival), arrivalDifference: NaN };
 }

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRecord } from '../src/model.js';
-import { mapPoint, journeyNetwork, routeArc, longitudeCenter, networkGeometry } from '../src/journey-map-model.js';
+import { mapPoint, journeyNetwork, routeArc, networkGeometry } from '../src/journey-map-model.js';
+import { longitudeCenter } from '../src/geo.js';
 import { LAND_PATH, PROVINCE_PATH, COUNTRY_PATH, MAP_REFERENCE } from '../src/data/map-reference.js';
 import { railwayGeometry } from '../src/railway-network.js';
 

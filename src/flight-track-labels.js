@@ -1,6 +1,7 @@
-import { AIRPORT_POINTS, CITY_POINTS, PROVINCE_LABELS } from './data/map-reference.js';
+import { CITY_POINTS, PROVINCE_LABELS } from './data/map-reference.js';
+import { AIRPORT_POINTS } from './data/airport-points.js';
 import { FLIGHT_MAP_CITIES } from './data/flight-map-cities.js';
-import { projectPoint } from './journey-map-model.js';
+import { projectPoint } from './geo.js';
 import { resolveCity } from './locations.js';
 import { resolvePlace } from './places.js';
 import { escape as e } from './html.js';

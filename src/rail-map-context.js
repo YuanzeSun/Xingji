@@ -1,6 +1,6 @@
 import {railLineAnnotations} from './rail-line-names.js';
 import { CITY_POINTS, PROVINCE_LABELS } from './data/map-reference.js';
-import { projectPoint } from './journey-map-model.js';
+import { projectPoint } from './geo.js';
 import { mapLabelPlacer } from './map-labels.js';
 
 const cities = Object.entries(CITY_POINTS).map(([name, coordinates]) => ({ name, point: projectPoint(coordinates) }));

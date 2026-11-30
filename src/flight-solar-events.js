@@ -1,6 +1,5 @@
-import { distanceKm, pathDistanceKm } from './geo-distance.js';
+import { distanceKm, pathDistanceKm, unwrapLongitude } from './geo.js';
 import { flightTrackInDirection } from './flight-track.js';
-import { unwrapLongitude } from './journey-map-model.js';
 import { solarHorizon } from './solar-terminator.js';
 
 const sampleInterval = 5 * 60_000;

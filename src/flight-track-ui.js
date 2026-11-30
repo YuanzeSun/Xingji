@@ -1,12 +1,12 @@
 import { FLIGHT_TRACK_SOURCE, flightTrackDistanceKm, flightTrackInDirection } from './flight-track.js';
-import { longitudeCenter, projectPoint } from './journey-map-model.js';
-import { distanceKm } from './geo-distance.js';
+import { distanceKm, longitudeCenter, projectPoint } from './geo.js';
 import { createMapBasemap } from './map-basemap.js';
 import { flightTrackLabelRenderer } from './flight-track-labels.js';
-import { bindDetailMapControls, detailMapControls, ROUTE_PLAYBACK_MS } from './detail-map-controls.js';
-import { AIRPORT_POINTS, LAND_PATH, COUNTRY_PATH, PROVINCE_PATH } from './data/map-reference.js';
+import { bindDetailMapControls, detailMapControls } from './detail-map-controls.js';
+import { LAND_PATH, COUNTRY_PATH, PROVINCE_PATH } from './data/map-reference.js';
+import { AIRPORT_POINTS } from './data/airport-points.js';
 import { flightTiming } from './journey-duration.js';
-import { routeDaylightMarkup, routeDaylightPainter } from './route-daylight.js';
+import { detailRoutePlayback, routeDaylightMarkup } from './detail-route-playback.js';
 
 const clamp = value => Math.max(0, Math.min(1, value));
 
@@ -17,7 +17,7 @@ function playbackPeriod(record) {
   return null;
 }
 
-function mountTrackMap(frame, track, record) {
+function mountTrackMap(frame, track, record, onFinish) {
   const view = frame.ownerDocument.defaultView, svg = frame.querySelector('svg');
   const basemap = createMapBasemap(frame.querySelector('canvas'), view, { provinceContrast: true });
   const stopCode = record.flightStop?.airport, stopCoordinates = AIRPORT_POINTS[stopCode];
@@ -42,7 +42,7 @@ function mountTrackMap(frame, track, record) {
       const dx = to[0] - from[0], dy = to[1] - from[1], projectedLength = Math.hypot(dx, dy);
       const length = distanceKm(trackLines[segment][index - 1], trackLines[segment][index]);
       if (!length) continue;
-      edges.push({ from, dx, dy, start: distance, length, segment, projected, projectedLength, angle: Math.atan2(dy, dx) * 180 / Math.PI });
+      edges.push({ from, dx, dy, start: distance, length, projected, projectedLength, angle: Math.atan2(dy, dx) * 180 / Math.PI });
       distance += length;
       projected += projectedLength;
     }
@@ -56,11 +56,10 @@ function mountTrackMap(frame, track, record) {
   const overlay = [...svg.querySelector('.flight-track-highlight').children];
   const labelLayer = svg.querySelector('[data-flight-track-labels]');
   const aircraft = svg.querySelector('[data-flight-track-aircraft]');
-  const paintDaylight = period ? routeDaylightPainter(svg, period, center) : undefined;
-  let unit = 1, animation = 0, started, traveled = 0, edgeIndex = 0, playing = false;
+  let unit = 1, traveled = 0, edgeIndex = 0, playing = false;
 
   function positionAircraft() {
-    if (!playing || !edges.length) return;
+    if (!playing) return;
     while (edgeIndex < edges.length - 1 && traveled >= edges[edgeIndex].start + edges[edgeIndex].length) edgeIndex++;
     const { from, dx, dy, start, length, angle } = edges[edgeIndex];
     const progress = clamp((traveled - start) / length);
@@ -88,44 +87,31 @@ function mountTrackMap(frame, track, record) {
     positionAircraft();
     const edge = edges[edgeIndex];
     for (const [index, { start, end, projected }] of segments.entries()) {
-      const shown = progress === 1 || traveled >= end ? 1 : traveled <= start || !projected ? 0 :
+      const shown = traveled >= end ? 1 : traveled <= start || !projected ? 0 :
         (edge.projected + edge.projectedLength * clamp((traveled - edge.start) / edge.length)) / projected;
       const offset = String(1 - shown);
       if (overlay[index].style.strokeDashoffset !== offset) overlay[index].style.strokeDashoffset = offset;
     }
-    paintDaylight?.(progress);
   }
 
-  function play(finished) {
-    view.cancelAnimationFrame(animation);
-    started = undefined;
+  const playback = detailRoutePlayback(svg, {
+    paint, period, center,
+    finish() {
+      playing = false;
+      svg.removeAttribute('data-flight-track-playing');
+      onFinish();
+    }
+  });
+  function play() {
     edgeIndex = 0;
     svg.setAttribute('data-flight-track-played', '');
     playing = distance > 0;
     svg.toggleAttribute('data-flight-track-playing', playing);
-    svg.toggleAttribute('data-route-daylight', playing && Boolean(period));
-    function tick(timestamp) {
-      started ??= timestamp;
-      const progress = playing ? clamp((timestamp - started) / ROUTE_PLAYBACK_MS) : 1;
-      paint(progress);
-      if (progress < 1) animation = view.requestAnimationFrame(tick);
-      else {
-        animation = 0;
-        playing = false;
-        svg.removeAttribute('data-flight-track-playing');
-        svg.removeAttribute('data-route-daylight');
-        finished();
-      }
-    }
-    if (!playing) tick(0);
-    else {
-      paint(0);
-      animation = view.requestAnimationFrame(tick);
-    }
+    playback.play(playing);
   }
 
   const unbind = bindDetailMapControls(frame, { fitViewport, draw });
-  return { play, dispose() { view.cancelAnimationFrame(animation); unbind(); } };
+  return { play, dispose() { playback.dispose(); unbind(); } };
 }
 
 export function mountFlightTrack(container, record) {
@@ -138,12 +124,14 @@ export function mountFlightTrack(container, record) {
   container.innerHTML = `<div class="rail-route-heading"><h3>飞行航迹</h3><button class="button secondary small" type="button" data-flight-track-play>播放航迹</button></div><p class="flight-track-status visually-hidden" role="status"></p><div class="flight-track-frame rail-route-frame"><canvas aria-hidden="true"></canvas><svg tabindex="0" role="group" aria-label="${dep} 至 ${arr}飞行航迹图，可拖动及缩放"></svg>${detailMapControls('飞行航迹')}</div><p class="rail-route-caption" data-flight-track-source>${attribution}<span> · ${dep} → ${arr} · 航迹约 ${distance} km${queriedAt}</span></p>`;
   const playButton = container.querySelector('[data-flight-track-play]');
   const status = container.querySelector('[role=status]');
-  const map = mountTrackMap(container.querySelector('.flight-track-frame'), track, record);
+  const map = mountTrackMap(container.querySelector('.flight-track-frame'), track, record, () => {
+    status.textContent = '航迹播放完成';
+  });
 
   function play() {
     playButton.textContent = '重播航迹';
     status.textContent = '正在播放航迹';
-    map.play(() => { status.textContent = '航迹播放完成'; });
+    map.play();
   }
   playButton.addEventListener('click', play);
   return () => {

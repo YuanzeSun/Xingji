@@ -1,6 +1,5 @@
-import { distanceKm } from './geo-distance.js';
+import { distanceKm, projectPoint } from './geo.js';
 import { railWgs84Point } from './rail-projection.js';
-import { projectPoint } from './journey-map-model.js';
 
 const maximumSamples = 100;
 const sampleSpacingKm = 2;

@@ -1,7 +1,9 @@
 import {calendarDate} from './journey-date.js';
 import { resolveCity } from './locations.js';
 import { resolvePlace } from './places.js';
-import { CITY_POINTS, AIRPORT_POINTS } from './data/map-reference.js';
+import { CITY_POINTS } from './data/map-reference.js';
+import { AIRPORT_POINTS } from './data/airport-points.js';
+import { longitudeCenter, projectPoint, unwrapLongitude } from './geo.js';
 import { isJourneyRecord } from './record-kind.js';
 
 export function mapPoint(record, side) {
@@ -33,20 +35,6 @@ export function journeyNetwork(records, { type = 'all', year = 'all', deduplicat
   for (const route of routes.values()) route.records.sort((a, b) => calendarDate(b.departureDate).localeCompare(calendarDate(a.departureDate)) || a.id.localeCompare(b.id));
   return { records: rows, mapped: rows.length - unresolved.length, unresolved, nodes: [...nodes.values()], routes: [...routes.values()].sort((a, b) => b.records.length - a.records.length || a.id.localeCompare(b.id)) };
 }
-
-const normalize = lon => ((lon + 180) % 360 + 360) % 360 - 180;
-export function longitudeCenter(longitudes) {
-  if (!longitudes.length) return 105;
-  const values = longitudes.map(lon => ((lon % 360) + 360) % 360).sort((a, b) => a - b);
-  let gap = -1, start = values[0];
-  for (let i = 0; i < values.length; i++) {
-    const next = values[(i + 1) % values.length] + (i === values.length - 1 ? 360 : 0), candidate = next - values[i];
-    if (candidate > gap) { gap = candidate; start = next; }
-  }
-  return normalize(start + (360 - gap) / 2);
-}
-export function unwrapLongitude(lon, center) { return center + normalize(lon - center); }
-export function projectPoint([lon, lat], center = 0) { return [(unwrapLongitude(lon, center) + 180) / 360 * 1000, (90 - lat) / 360 * 1000]; }
 
 export function routeArc(a, b, type = 'flight', bendOffset = 0) {
   const dx = b[0] - a[0], dy = b[1] - a[1], length = Math.hypot(dx, dy);

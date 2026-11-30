@@ -1,7 +1,7 @@
 import { flightQuery } from './flight-query.js';
 import { isFlightJourney } from './record-kind.js';
-import { distanceKm, pathDistanceKm } from './geo-distance.js';
-import { AIRPORT_POINTS } from './data/map-reference.js';
+import { distanceKm, pathDistanceKm } from './geo.js';
+import { AIRPORT_POINTS } from './data/airport-points.js';
 
 export const FLIGHT_TRACK_SOURCE = 'https://cmcp.variflight.com/tools/#getFlightTrackLine';
 const MAX_POINTS = 12000;

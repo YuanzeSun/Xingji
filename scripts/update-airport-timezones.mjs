@@ -1,7 +1,7 @@
 import { find } from 'geo-tz';
 import { writeFile } from 'node:fs/promises';
 import { AIRPORTS } from '../src/data/location-reference.js';
-import { AIRPORT_POINTS } from '../src/data/map-reference.js';
+import { AIRPORT_POINTS } from '../src/data/airport-points.js';
 
 const groups = new Map(), missing = [];
 const domestic = { CN: 'Asia/Shanghai', HK: 'Asia/Hong_Kong', MO: 'Asia/Macau', TW: 'Asia/Taipei' };

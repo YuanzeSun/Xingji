@@ -1,4 +1,4 @@
-import { unwrapLongitude } from './journey-map-model.js';
+import { unwrapLongitude } from './geo.js';
 
 const dayMs = 86_400_000;
 const radians = Math.PI / 180;

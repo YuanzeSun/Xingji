@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { projectPoint } from '../src/journey-map-model.js';
+import { projectPoint } from '../src/geo.js';
 import { createRailMapContext, railMapAnnotations } from '../src/rail-map-context.js';
 
 const line = [[109.387, 24.309], [109.33, 24.1], [109.24, 23.75]].map(point => projectPoint(point));

@@ -6,7 +6,7 @@ import {boardingJourneyMarkup} from './boarding-details.js';
 import {calendarDate,JOURNEY_DATE_FIELDS} from './journey-date.js';
 import {ticketFieldLocked,refreshTicketFieldLocks} from './barcode-fields.js';
 import {flightTimeWarnings, flightTimeZoneLabel} from './flight-times.js';
-import {ACTUAL_FLIGHT_TIMES, DAY_OFFSET_FIELDS, FLIGHT_TIME_PAIRS, dayOffsetLabel, dayOffsets, isDayOffset} from './journey-days.js';
+import {ACTUAL_FLIGHT_FIELDS, ACTUAL_FLIGHT_TIMES, DAY_OFFSET_FIELDS, FLIGHT_TIME_PAIRS, dayOffsetLabel, dayOffsets, isDayOffset} from './journey-days.js';
 import {boardingGeneratorMarkup,refreshBoardingPassenger} from './boarding-code-generator.js';
 import {fieldSourceBadge,hasFieldValue,isRailPointsRecord,markFieldSources,railImportFieldLocked,refreshFieldSources} from './field-sources.js';
 import { bindIdentityInput, maskIdentity, printedIdentityHint } from './identity.js';
@@ -44,7 +44,7 @@ import {mountTicketSpace} from './ticket-space.js';
 import { requiredRecordFields, ticketRequiredMark, ticketFieldLabel, validateTicketForm, ticketFormFeedback } from './ticket-form.js';
 import { seatClassField, bindSeatClassFields } from './seat-class-field.js';
 import { seatField, bindSeatFields } from './seat-field.js';
-import { bindDatePickers,dateControl,ticketDateField,bindTicketDates,readTicketDate,writeTicketDate,barcodeDateDay,departureReferenceHint } from './date-field.js';
+import { bindDatePickers,dateControl,ticketDateField,bindTicketDates,readTicketDate,barcodeDateDay,departureReferenceHint } from './date-field.js';
 import { flightLookupMarkup, bindFlightLookup } from './flight-lookup.js';
 import { normalizeAircraftRegistration, setAircraftRegistration } from './aircraft.js';
 import { flightTrackEditorMarkup, bindFlightTrackPreview, loadFlightTrackMap } from './flight-track-preview.js';
@@ -1221,7 +1221,7 @@ function focusMissingTicketField(form, record, metric) {
   const key = { railMileage: 'railMileage', flightMileage: 'flightDistance', railFare: 'price', flightFare: 'price' }[metric];
   const useActual = metric === 'flightTravelTime' && !record.departureTime && !record.arrivalTime &&
     (record.actualDepartureTime || record.actualArrivalTime);
-  const times = useActual ? Object.entries(ACTUAL_FLIGHT_TIMES).flat() : ['departureTime', 'arrivalDayOffset', 'arrivalTime'];
+  const times = useActual ? ACTUAL_FLIGHT_FIELDS : ['departureTime', 'arrivalDayOffset', 'arrivalTime'];
   const controls = (key ? [key] : times).map(name => form.elements[name]).filter(input => input && !input.disabled && !input.readOnly);
   const target = controls.find(input => !input.value) || controls[0];
   if (!target) return;
@@ -1347,8 +1347,8 @@ function editRecord(record, {
   bindPlaceFields(form);
   function writeEditorFields(changes) {
     for (const [key, value] of Object.entries(changes)) {
-      if (JOURNEY_DATE_FIELDS.includes(key)) writeTicketDate(form, key, value);
-      else if (form.elements[key]) form.elements[key].value = value;
+      const input = form.elements[key];
+      if (input) input.value = value;
     }
   }
   function clearEditorLookupValues() {

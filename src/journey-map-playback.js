@@ -1,6 +1,6 @@
 import { ticketService } from './record-kind.js';
 import { calendarDate } from './journey-date.js';
-import { pathDistanceKm } from './geo-distance.js';
+import { pathDistanceKm } from './geo.js';
 import { mapPoint } from './journey-map-model.js';
 import { railMapPoint } from './rail-projection.js';
 

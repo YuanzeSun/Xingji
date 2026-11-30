@@ -1,4 +1,4 @@
-import { projectPoint } from './journey-map-model.js';
+import { projectPoint } from './geo.js';
 
 // RailGo supplies GCJ-02; the local country/province basemap uses WGS84.
 export function railWgs84Point([longitude, latitude]) {

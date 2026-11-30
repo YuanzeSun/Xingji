@@ -4,15 +4,15 @@ import { railMapPoint } from './rail-projection.js';
 import { createMapBasemap } from './map-basemap.js';
 import { createRailMapContext, railMapAnnotations } from './rail-map-context.js';
 import { geographicLabelMarkup, mapLabelText } from './map-labels.js';
-import { bindDetailMapControls, detailMapControls, ROUTE_PLAYBACK_MS } from './detail-map-controls.js';
+import { bindDetailMapControls, detailMapControls } from './detail-map-controls.js';
 import { LAND_PATH, COUNTRY_PATH, PROVINCE_PATH } from './data/map-reference.js';
 import { escape as e } from './html.js';
 import {RAIL_LINE_SOURCE} from './rail-line-names.js';
 import { bindRailElevation } from './rail-elevation-ui.js';
-import { railTiming } from './journey-duration.js';
-import { routeDaylightMarkup, routeDaylightPainter } from './route-daylight.js';
+import { scheduledJourneyTiming } from './journey-duration.js';
+import { detailRoutePlayback, routeDaylightMarkup } from './detail-route-playback.js';
 
-function bindRailPlayback(container, svg, segments, route, followElevation, paintDaylight) {
+function bindRailPlayback(container, svg, segments, route, followElevation, period) {
   const button = container.querySelector('[data-rail-play-route]');
   const status = container.querySelector('[data-rail-play-status]');
   const track = svg.querySelector('.rail-track');
@@ -41,8 +41,7 @@ function bindRailPlayback(container, svg, segments, route, followElevation, pain
   arrivals.set(route.origin, 0);
   arrivals.set(route.destination, total);
 
-  const view = container.ownerDocument.defaultView;
-  let animation = 0, startedAt, traveled = -1, stations = [];
+  let traveled = -1, stations = [];
   function updateStations() {
     for (const { element, arrival } of stations) {
       element.toggleAttribute('data-rail-stop-lit', traveled >= arrival || traveled === total);
@@ -61,35 +60,18 @@ function bindRailPlayback(container, svg, segments, route, followElevation, pain
     updateStations();
     followElevation?.(distance, distance < total);
   }
-  function animate(timestamp) {
-    startedAt ??= timestamp;
-    const progress = total ? Math.min(1, (timestamp - startedAt) / ROUTE_PLAYBACK_MS) : 1;
-    paintDaylight?.(progress);
-    paint(progress * total);
-    if (progress < 1) {
-      animation = view.requestAnimationFrame(animate);
-    } else {
-      animation = 0;
-      svg.removeAttribute('data-route-daylight');
+  const playback = detailRoutePlayback(svg, {
+    period,
+    paint: progress => paint(progress * total),
+    finish() {
       status.textContent = `已点亮${route.origin}至${route.destination}`;
     }
-  }
+  });
   function play() {
-    view.cancelAnimationFrame(animation);
-    startedAt = undefined;
     status.textContent = '';
     svg.setAttribute('data-rail-playback', '');
-    if (paintDaylight) {
-      paintDaylight(0);
-      svg.setAttribute('data-route-daylight', '');
-    }
     button.textContent = '重播行程';
-    if (!total) {
-      animate(0);
-    } else {
-      paint(0);
-      animation = view.requestAnimationFrame(animate);
-    }
+    playback.play(total > 0);
   }
   button.addEventListener('click', play);
 
@@ -101,7 +83,7 @@ function bindRailPlayback(container, svg, segments, route, followElevation, pain
       updateStations();
     },
     dispose() {
-      if (animation) view.cancelAnimationFrame(animation);
+      playback.dispose();
       button.removeEventListener('click', play);
     },
   };
@@ -118,8 +100,9 @@ function mountMap(container, route, lineLabels, record) {
   const background = basemap ? '' : `<g class="rail-base"><path class="rail-land" d="${LAND_PATH}"/><path class="rail-countries" d="${COUNTRY_PATH}"/><path class="rail-provinces" d="${PROVINCE_PATH}"/></g>`;
   const paths=lines=>lines.map(line=>`<path d="M${line.map(point=>point.map(value=>value.toFixed(5)).join(',')).join('L')}"/>`).join('');
   const track=paths(segments);
-  const { departure, arrival } = railTiming(record);
-  const daylight = arrival > departure ? routeDaylightMarkup : '';
+  const { departure, arrival } = scheduledJourneyTiming(record);
+  const period = arrival > departure ? { start: departure, end: arrival } : undefined;
+  const daylight = period ? routeDaylightMarkup : '';
   svg.innerHTML = `${background}${daylight}<g class="rail-full-track">${route.fullRoute ? paths(fullSegments) : ''}</g><g class="rail-track-halo">${track}</g><g class="rail-track">${track}</g><g data-rail-lines></g><g data-rail-context></g><g data-rail-stops></g><g data-rail-elevation-marker aria-hidden="true"><circle r="6"/><circle r="2"/></g>`;
   const stationLayer = svg.querySelector('[data-rail-stops]');
   const lineLayer = svg.querySelector('[data-rail-lines]');
@@ -131,8 +114,7 @@ function mountMap(container, route, lineLabels, record) {
     if (markerPoint && mapUnit) marker.setAttribute('transform', `translate(${markerPoint.join(' ')}) scale(${mapUnit})`);
   }
   const elevation = bindRailElevation(container, route, segments, point => { markerPoint = point; drawMarker(); });
-  const paintDaylight = daylight ? routeDaylightPainter(svg, { start: departure, end: arrival }) : undefined;
-  const playback = bindRailPlayback(container, svg, segments, route, elevation?.follow, paintDaylight);
+  const playback = bindRailPlayback(container, svg, segments, route, elevation?.follow, period);
   function fitViewport(width, height) {
     const [left, top, right, bottom] = context.bounds;
     return { x: (left + right) / 2, y: (top + bottom) / 2, zoom: Math.min(1000 / Math.max(.02, right - left) * .72, 1000 * height / width / Math.max(.02, bottom - top) * .65) };

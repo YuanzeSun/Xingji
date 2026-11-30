@@ -5,10 +5,11 @@ import { indexedDB } from 'fake-indexeddb';
 import { createRecord, validateRecord } from '../src/model.js';
 import { flightTrackDistanceKm, flightTrackRequest, readFlightTrack } from '../src/flight-track.js';
 import { flightSolarEvents } from '../src/flight-solar-events.js';
-import { journeyNetwork, longitudeCenter, networkGeometry } from '../src/journey-map-model.js';
+import { journeyNetwork, networkGeometry } from '../src/journey-map-model.js';
+import { longitudeCenter } from '../src/geo.js';
 import { prepareCloud } from './helpers/cloud.js';
 import { solarTerminator, subsolarPoint } from '../src/solar-terminator.js';
-import { AIRPORT_POINTS } from '../src/data/map-reference.js';
+import { AIRPORT_POINTS } from '../src/data/airport-points.js';
 
 const flight = createRecord({
   id: 'test-flight', type: 'flight', template: 'air-boarding-pass', service: 'JL62',
