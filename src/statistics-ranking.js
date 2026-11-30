@@ -8,17 +8,26 @@ const sliceColors = [
 ];
 const otherColor = '#8a8b83';
 const proportion = new Intl.NumberFormat('zh-CN', { style: 'percent', maximumFractionDigits: 1 });
-const share = (count, total) => count / total < .001 ? '&lt;0.1%' : proportion.format(count / total);
+const share = (count, total) => count / total < .001 ? '<0.1%' : proportion.format(count / total);
+const ringRadius = 41;
+function ringPoint(fraction) {
+  const angle = fraction * 2 * Math.PI;
+  return `${50 + ringRadius * Math.sin(angle)} ${50 - ringRadius * Math.cos(angle)}`;
+}
 
 function donutMarkup(title, rows) {
   const total = rows.reduce((sum, row) => sum + row.count, 0);
-  const stops = [];
+  const slices = [];
   let end = 0;
-  const entry = ({ name, count }) => `<span class="statistics-ring-name">${e(name)}</span><span class="statistics-ring-count">${count} 次</span><span class="statistics-ring-share">${share(count, total)}</span>`;
+  const entry = ({ name, count }) => `<span class="statistics-ring-name">${e(name)}</span><span class="statistics-ring-count">${count} 次</span><span class="statistics-ring-share">${e(share(count, total))}</span>`;
   const wedge = (row, color) => {
-    const start = end;
+    const start = end / total;
     end += row.count;
-    stops.push(`${color} ${start / total * 100}% ${end / total * 100}%`);
+    const label = `${row.name} · ${row.count} 次 · ${share(row.count, total)}`;
+    const attrs = `stroke="${color}" data-stat-slice="${e(label)}"`;
+    slices.push(row.count === total
+      ? `<circle cx="50" cy="50" r="${ringRadius}" ${attrs}/>`
+      : `<path d="M${ringPoint(start)} A${ringRadius} ${ringRadius} 0 ${row.count > total / 2 ? 1 : 0} 1 ${ringPoint(end / total)}" ${attrs}/>`);
     return `<span class="statistics-ring-swatch" style="--slice:${color}" aria-hidden="true"></span>${entry(row)}`;
   };
   const legend = rows.slice(0, sliceColors.length).map((row, index) =>
@@ -28,7 +37,26 @@ function donutMarkup(title, rows) {
     const group = { name: `其他（${other.length} 项）`, count: other.reduce((sum, row) => sum + row.count, 0) };
     legend.push(`<li><details class="statistics-ring-other"><summary class="statistics-ring-entry">${wedge(group, otherColor)}</summary><ul>${other.map(row => `<li class="statistics-ring-entry">${entry(row)}</li>`).join('')}</ul></details></li>`);
   }
-  return `<div class="statistics-donut"><div class="statistics-ring" style="--slices:${stops.join(',')}" aria-label="合计 ${total} 次"><strong>${total}</strong><span>次</span></div><ul class="statistics-ring-legend" tabindex="0" aria-label="${e(title)}环形图图例">${legend.join('')}</ul></div>`;
+  return `<div class="statistics-donut"><div class="statistics-ring" role="img" aria-label="${e(title)}环形图，合计 ${total} 次">
+    <svg viewBox="0 0 100 100" fill="none" stroke-width="18" aria-hidden="true">${slices.join('')}</svg><strong>${total}</strong><span>次</span>
+    <div class="statistics-ring-tooltip" hidden aria-hidden="true"></div>
+  </div><ul class="statistics-ring-legend" tabindex="0" aria-label="${e(title)}环形图图例">${legend.join('')}</ul></div>`;
+}
+
+export function bindRankingTooltips(container) {
+  const update = event => {
+    const slice = event.target.closest('[data-stat-slice]');
+    if (!slice || event.pointerType === 'touch') return;
+    const tooltip = slice.closest('.statistics-ring').querySelector('.statistics-ring-tooltip');
+    tooltip.hidden = event.type === 'pointerout';
+    if (!tooltip.hidden) tooltip.textContent = slice.dataset.statSlice;
+  };
+  container.addEventListener('pointerover', update);
+  container.addEventListener('pointerout', update);
+  return () => {
+    container.removeEventListener('pointerover', update);
+    container.removeEventListener('pointerout', update);
+  };
 }
 
 export function rankingChartMarkup(title, rows, view) {

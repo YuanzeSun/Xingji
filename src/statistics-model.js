@@ -25,12 +25,12 @@ const fareCents = record => Math.round(Number(record.price) * 100);
 function incrementCount(counts, key) {
   counts.set(key, (counts.get(key) || 0) + 1);
 }
-function addVehicleTrip(collection, name, record) {
+function addTrip(collection, name, record) {
   if (!collection.has(name)) collection.set(name, []);
   collection.get(name).push(record);
 }
-function repeatedVehicleTrips(collection) {
-  return [...collection].filter(([, trips]) => trips.length >= 2)
+function rankedTripGroups(collection, minimum = 1) {
+  return [...collection].filter(([, trips]) => trips.length >= minimum)
     .map(([name, trips]) => ({
       name, count: trips.length,
       trips: trips.sort(compareRecentDepartures)
@@ -67,7 +67,7 @@ export function journeyStatistics(records, input = {}, today = todayDate()) {
   const options = statisticsOptions(input, today), range = filterStatisticsRange(records, options), rows = range.records;
   const airports = new Map(), stations = new Map(), countries = new Map(), continents = new Set(), routes = new Map(), aircraft = new Map();
   const railModels = new Map(), railBureaus = new Map(), airlines = new Map(), railLines = new Map();
-  const trainsets = new Map(), registrations = new Map(), unknownAircraftCounts = new Map();
+  const trainsets = new Map(), registrations = new Map(), unknownAircraftTrips = new Map();
   let unknownAirlines = 0;
   let rail = 0, flight = 0, railMileage = 0, flightMileage = 0;
   let railLineTrips = 0, arrivalDelayTrips = 0;
@@ -108,7 +108,7 @@ export function journeyStatistics(records, input = {}, today = todayDate()) {
         for (const name of new Set(lineLabels.map(label => label.name))) incrementCount(railLines, name);
       }
       for (const model of railModelsForRecord(record, options)) incrementCount(railModels, model);
-      for (const id of railTrainsetIds(record)) if (railText(id)) addVehicleTrip(trainsets, id, record);
+      for (const id of railTrainsetIds(record)) if (railText(id)) addTrip(trainsets, id, record);
       let bureau = normalizeRailBureau(record.railBureau);
       if (options.railUnits) {
         const owner = String(record.railCarOwner || '').trim();
@@ -136,7 +136,7 @@ export function journeyStatistics(records, input = {}, today = todayDate()) {
       airports.set(code, { id: code, code, name, country });
     }
     const registration = normalizeAircraftRegistration(record.aircraftRegistration);
-    if (registration) addVehicleTrip(registrations, registration, record);
+    if (registration) addTrip(registrations, registration, record);
     const airline = airlineNameForCode(flightCarrier(record, { marketing: options.marketingAirlines }));
     if (airline) incrementCount(airlines, airline);
     else unknownAirlines++;
@@ -148,7 +148,7 @@ export function journeyStatistics(records, input = {}, today = todayDate()) {
       incrementCount(aircraft, model);
     } else {
       const name = String(record.aircraft ?? '').trim();
-      if (name) incrementCount(unknownAircraftCounts, name);
+      if (name) addTrip(unknownAircraftTrips, name, record);
     }
     if (endpoints.some(place => !place)) continue;
     const pair = options.mergeDirections ? [...endpoints].sort((a,b)=>a.code.localeCompare(b.code)) : endpoints, id=pair.map(place=>place.code).join('-');
@@ -159,7 +159,7 @@ export function journeyStatistics(records, input = {}, today = todayDate()) {
   const byName = values => [...values].sort((a, b) => compare(a.name, b.name));
   const years = [...new Set(rows.map(record => calendarDate(record.departureDate).slice(0, 4)))].sort();
   const ranked = collection => [...collection].map(([name, count]) => ({ name, count })).sort(rankOrder);
-  const unidentifiedAircraft = ranked(unknownAircraftCounts);
+  const unidentifiedAircraft = rankedTripGroups(unknownAircraftTrips);
   return { ...range, rail, flight,
     years, airports: byName(airports.values()), stations: byName(stations.values()), countries: byName(countries.values()),
     continents: [...continents].sort().map(code => ({ code, name: CONTINENTS[code] })),
@@ -172,7 +172,7 @@ export function journeyStatistics(records, input = {}, today = todayDate()) {
     railModels: ranked(railModels), railBureaus: ranked(railBureaus),
     railLines: ranked(railLines), railLineTrips, arrivalDelayTrips,
     arrivalDelays: [...arrivalDelays].sort(([a], [b]) => a - b).map(([minutes, count]) => ({ minutes, count })),
-    repeatedTrainsets: repeatedVehicleTrips(trainsets), repeatedAircraft: repeatedVehicleTrips(registrations),
+    repeatedTrainsets: rankedTripGroups(trainsets, 2), repeatedAircraft: rankedTripGroups(registrations, 2),
     routes: [...routes.values()].sort((a, b) => b.count - a.count || a.id.localeCompare(b.id)),
     unknownAircraft: unidentifiedAircraft.reduce((sum, { count }) => sum + count, 0), unknownAirlines };
 }

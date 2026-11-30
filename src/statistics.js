@@ -4,7 +4,7 @@ import { bindArrivalDelayChart } from './arrival-delay-chart.js';
 import { escape as e } from './html.js';
 import { dateLabel, todayDate } from './journey-date.js';
 import { journeyStatistics, statisticsOptions, tripSeries, countryName } from './statistics-model.js';
-import { rankingViews, rankingChartMarkup } from './statistics-ranking.js';
+import { rankingViews, rankingChartMarkup, bindRankingTooltips } from './statistics-ranking.js';
 import { showRelatedTickets } from './related-tickets.js';
 import { airlineIataForName } from './airline-codes.js';
 
@@ -62,7 +62,10 @@ function unknownRankingMarkup(label, count, details) {
   if (!count) return '';
   const summary = `${label} · ${count} 次`;
   if (!details) return `<p class="fine-print">${summary}</p>`;
-  const items = details.map(({ name, count }) => `<li><span>${e(name)}</span><span>${count} 次</span></li>`).join('');
+  const items = details.map(({ name, count, trips }) => `<li>
+    <div class="statistics-unidentified-model"><strong>${e(name)}</strong><span>${count} 次</span></div>
+    <ul>${trips.map(trip => `<li>${e(ticketService(trip) || '航班号未填')} <span>${e(dateLabel(trip.departureDate))}</span></li>`).join('')}</ul>
+  </li>`).join('');
   return `<details class="statistics-unidentified"><summary>${summary}</summary><ul>${items}</ul></details>`;
 }
 
@@ -272,6 +275,7 @@ export function mountStatistics(container, records, { options = {}, canEdit = ()
   container.addEventListener('change', change);
   container.addEventListener('click', click);
   container.addEventListener('scroll', scrolled, true);
+  const stopRankingTooltips = bindRankingTooltips(container);
   doc.addEventListener('visibilitychange', visibility);
   win.addEventListener('focus', refreshDay);
   render();
@@ -284,6 +288,7 @@ export function mountStatistics(container, records, { options = {}, canEdit = ()
     dateDialog?.remove();
     container.querySelector('.related-tickets-dialog')?.remove();
     chartCleanup();
+    stopRankingTooltips();
     container.removeEventListener('change', change);
     container.removeEventListener('click', click);
     container.removeEventListener('scroll', scrolled, true);

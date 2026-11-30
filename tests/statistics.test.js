@@ -652,7 +652,8 @@ test('each ranking switches charts independently and keeps its grouping and date
   const rows = [
     rail({ railModel: '25GDC600V', railBureau: '上海局', railCarOwner: '上海动车段' }),
     rail({ railModel: '25GAC380V', railBureau: '上海局', railCarOwner: '南京动车段' }),
-    ...['737-800', '737-200', 'A320', 'A321', 'A380', '787-9', 'DHC-8-400', '未知型号', '未知型号', '实验机型 <X>', ''].map(aircraft => flight({ aircraft }))
+    ...['737-800', '737-200', 'A320', 'A321', 'A380', '787-9', 'DHC-8-400', '未知型号', '未知型号', '实验机型 <X>', ''].map((aircraft, index) =>
+      flight({ aircraft, service: `CA${100 + index}`, departureDate: index === 8 ? '2024-03-02' : '2024-03-01' }))
   ];
   const dom = new JSDOM('<div id="root"></div>'), root = dom.window.document.querySelector('#root');
   const options = { ...range };
@@ -675,20 +676,30 @@ test('each ranking switches charts independently and keeps its grouping and date
     const aircraft = card('aircraft');
     const entries = [...aircraft.querySelectorAll('.statistics-ring-entry')];
     const colors = entries.map(entry => entry.querySelector('.statistics-ring-swatch').style.getPropertyValue('--slice'));
-    const slices = aircraft.querySelector('.statistics-ring').style.getPropertyValue('--slices');
+    const slices = [...aircraft.querySelectorAll('[data-stat-slice]')];
     const unknown = aircraft.querySelector('.statistics-unidentified');
     assert.equal(unknown.open, false);
     assert.equal(unknown.querySelector('summary').textContent, '未识别机型 · 3 次');
     unknown.querySelector('summary').click();
     assert.equal(unknown.open, true);
-    const unknownRows = [...unknown.querySelectorAll('li')].map(row => [...row.children].map(cell => cell.textContent));
-    assert.deepEqual(Object.fromEntries(unknownRows), { '未知型号': '2 次', '实验机型 <X>': '1 次' });
+    const unknownRows = [...unknown.querySelectorAll(':scope > ul > li')];
+    assert.deepEqual(unknownRows.map(row => row.querySelector('.statistics-unidentified-model').textContent),
+      ['未知型号2 次', '实验机型 <X>1 次']);
+    assert.deepEqual(unknownRows.map(row => [...row.querySelectorAll('li')].map(trip => trip.textContent)),
+      [['CA108 2024.03.02', 'CA107 2024.03.01'], ['CA109 2024.03.01']]);
     assert.doesNotMatch(aircraft.textContent, /其他（/);
     assert.equal(entries.length, 7);
     assert.equal(new Set(colors).size, entries.length);
-    for (const color of colors) assert.ok(slices.includes(color));
+    assert.deepEqual(slices.map(slice => slice.getAttribute('stroke')), colors);
     assert.deepEqual(entries.map(entry => entry.querySelector('.statistics-ring-share').textContent), Array(7).fill('14.3%'));
     assert.equal(card('aircraft').querySelector('.statistics-ring strong').textContent, '7');
+    const tooltip = aircraft.querySelector('.statistics-ring-tooltip');
+    assert.equal(tooltip.hidden, true);
+    slices[0].dispatchEvent(new dom.window.Event('pointerover', { bubbles: true }));
+    assert.equal(tooltip.hidden, false);
+    assert.equal(tooltip.textContent, `${entries[0].querySelector('.statistics-ring-name').textContent} · 1 次 · 14.3%`);
+    slices[0].dispatchEvent(new dom.window.Event('pointerout', { bubbles: true }));
+    assert.equal(tooltip.hidden, true);
     change('[data-stat-option=railSubtypes]', { checked: false });
     assert.equal(picked('rail-models'), 'columns');
     assert.doesNotMatch(card('rail-models').textContent, /DC600V/);
@@ -725,10 +736,15 @@ test('donuts show fifteen named colors before grouping the remaining categories'
     assert.equal(new Set(colors).size, 16);
     assert.equal(group.open, false);
     assert.match(group.querySelector('summary').textContent, /其他（4 项）4 次21\.1%/);
+    const slices = [...document.querySelectorAll('[data-stat-slice]')];
+    assert.equal(slices.length, 16);
+    assert.equal(slices.at(-1).dataset.statSlice, '其他（4 项） · 4 次 · 21.1%');
     assert.deepEqual([...group.querySelectorAll('ul > li > .statistics-ring-name')].map(entry => entry.textContent),
       rows.slice(15).map(row => row.name));
     document.body.innerHTML = rankingChartMarkup('铁路线足迹', rows.slice(0, 15), 'donut');
     assert.equal(document.querySelector('.statistics-ring-other'), null);
+    document.body.innerHTML = rankingChartMarkup('铁路线足迹', rows.slice(0, 1), 'donut');
+    assert.equal(document.querySelector('circle[data-stat-slice]').dataset.statSlice, '线路 1 · 1 次 · 100%');
   } finally { dom.window.close(); }
 });
 
