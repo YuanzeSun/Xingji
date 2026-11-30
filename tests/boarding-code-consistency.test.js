@@ -248,13 +248,15 @@ test('a saved hand-entered booking can adopt the carrier shown by a matching cod
     passenger: 'ZHANG/SAN', seatClass: 'Y', fieldSources: { service: 'manual' } };
   const draft = flight(booking), page = savedEditor(draft);
   try {
+    const generated = structuredClone(draft.boardingCode);
     await page.scan(code);
     const choice = value => page.form.querySelector('[name="scan-service"][value="' + value + '"]').click();
     const confirm = () => page.form.querySelector('[data-scan-confirm]').click();
     assert.match(page.form.querySelector('[data-scan-conflict="service"]').textContent, /购票 LH4321.*CA1234/);
     choice('existing'); confirm();
     assert.equal(draft.service, 'LH4321');
-    assert.equal(draft.boardingCode, '');
+    assert.equal(draft.boardingCodeSource, 'generated');
+    assert.deepEqual(draft.boardingCode, generated);
     await page.scan(code);
     choice('scanned'); confirm();
     const [saved] = readArchive(archive([draft]));
@@ -355,6 +357,8 @@ test('scanning fills and locks decoded facts and enables manual editing and gene
     page.form.querySelector('#code-remove').click();assert.equal(page.form.querySelector('[data-bcbp-fields]').disabled,false);
     assert.equal(page.form.elements.passenger.readOnly,false);assert.equal(page.form.elements.pnr.readOnly,false);
     assert.equal(page.form.querySelector('[data-bcbp="sequence"]').value,'');
-    page.submit();assert.equal(draft.boardingCode,'');
+    page.submit();
+    assert.equal(draft.boardingCodeSource, 'generated');
+    assert.equal(readBoardingCode(draft.boardingCode).sequence, '');
   }finally{page.dispose();}
 });

@@ -18,8 +18,8 @@ export function boardingGeneratorMarkup(record,{profile}={}) {
   const formats = BCBP_FORMATS.map(format =>
     `<option value="${format}"${values.format === format ? ' selected' : ''}>${format === 'QRCode' ? 'QR Code' : format}</option>`).join('');
   const format = `<label class="field"><span>条码格式${barcodeRequiredMark}${generatorBadge('format',values,record,profile)}</span><select data-bcbp="format">${formats}</select></label>`;
-  const input=(key,label,max,placeholder)=>`<label class="field"><span>${label}${barcodeRequiredMark}${generatorBadge(key,values,record,profile)}</span><input data-bcbp="${key}" value="${e(values[key]||'')}" maxlength="${max}" placeholder="${placeholder}" autocomplete="off" spellcheck="false" ${key==='status'?'inputmode="numeric"':''}/></label>`;
-  return `<div class="boarding-generator" data-bcbp-generator><h4>登机牌条码信息</h4><fieldset data-bcbp-fields${scanned ? ' disabled' : ''}><div class="form-grid">${hasChineseName(record.passenger)?englishPassengerField(values,record,{profile}):''}${input('sequence','值机序号（SEQ）',5,'如：25，或输入一个空格')}${input('status','打印时旅客状态',1,'如：1（已值机）')}${format}</div></fieldset></div>`;
+  const input=(key,label,max,placeholder)=>`<label class="field"><span>${label}${key==='status' ? barcodeRequiredMark : ''}${generatorBadge(key,values,record,profile)}</span><input data-bcbp="${key}" value="${e(values[key]||'')}" maxlength="${max}" placeholder="${placeholder}" autocomplete="off" spellcheck="false" ${key==='status'?'inputmode="numeric"':''}/></label>`;
+  return `<div class="boarding-generator" data-bcbp-generator><h4>登机牌条码信息</h4><fieldset data-bcbp-fields${scanned ? ' disabled' : ''}><div class="form-grid">${hasChineseName(record.passenger)?englishPassengerField(values,record,{profile}):''}${input('sequence','值机序号（SEQ）',5,'如：25')}${input('status','打印时旅客状态',1,'如：1（已值机）')}${format}</div></fieldset></div>`;
 }
 
 export function readBoardingGenerator(section) {
@@ -32,6 +32,11 @@ export function automaticBoardingCode(record,settings,{profile}={}) {
 }
 
 export function editBoardingGeneratorField(input) {
+  if (input.dataset.bcbp === 'sequence' && /\s/u.test(input.value)) {
+    const caret = input.value.slice(0, input.selectionStart).replace(/\s/gu, '').length;
+    input.value = input.value.replace(/\s/gu, '');
+    input.setSelectionRange(caret, caret);
+  }
   const field='bcbp:'+input.dataset.bcbp,badge=input.closest('.field').querySelector('[data-field-source]');
   if(badge)badge.outerHTML=fieldSourceBadge(field,{[field]:input.value,fieldSources:{[field]:'manual'}});
 }

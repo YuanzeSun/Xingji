@@ -170,7 +170,7 @@ export function bindTicketCodeEditor(form, draft, changed, {
       values.boardingDayOffset = '';
     }
     const added = review?.added || 0;
-    const replaceCode = !draft.boardingCode || !rescan || added || values.identity || values.passenger || adopted.length;
+    const replaceCode = !hasOriginalBoardingCode(draft) || added || values.identity || values.passenger || adopted.length;
     const keptOtherCarrier = review?.conflicts.some(({ key }) => key === 'frequentFlyerCarrier') && !values.frequentFlyerCarrier;
     const fillMembership = () => {
       if (keptOtherCarrier || !applyFlightMembership(draft, profile)) return false;
