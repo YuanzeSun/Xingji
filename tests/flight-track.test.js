@@ -8,6 +8,7 @@ import { flightSolarEvents } from '../src/flight-solar-events.js';
 import { journeyNetwork, networkGeometry } from '../src/journey-map-model.js';
 import { longitudeCenter } from '../src/geo.js';
 import { prepareCloud } from './helpers/cloud.js';
+import { readSyncState } from '../src/sync-state.js';
 import { solarTerminator, subsolarPoint } from '../src/solar-terminator.js';
 import { AIRPORT_POINTS } from '../src/data/airport-points.js';
 
@@ -26,6 +27,7 @@ const coordinates = [
   [[-151.3, 45.5], [-136.2, 40.1], [-118.41, 33.94]],
 ];
 const payload = { kind: 'collection', items: [{ flightStr, trackLine: { type: 'MultiLineString', coordinates } }] };
+const twoPointTrack = { flightStr, queriedAt: '2026-11-24T00:00:00Z', segments: [[coordinates[0][0], coordinates.at(-1).at(-1)]] };
 const domesticFlightStr = 'MF8179_PKX_XNN_2026-08-11_0';
 const domesticRow = { fnum: 'MF8179', dep: 'PKX', arr: 'XNN', date: '2026-08-11_0',
   coordinates: '39.499752,116.406731;38.549,110.092;36.527,102.044' };
@@ -45,6 +47,9 @@ test('flight tracks are keyed to the dated airport pair and leave the default jo
   assert.deepEqual(saved.flightTrack, track);
   assert.equal(validateRecord({ ...saved, service: 'JL63' }).flightTrack, undefined);
   assert.equal(validateRecord({ ...saved, deleted: true }).flightTrack, undefined);
+  const sparse = validateRecord({ ...saved, flightTrack: twoPointTrack, fieldSources: { flightTrack: 'variflight' } });
+  assert.equal(sparse.flightTrack, undefined);
+  assert.equal(sparse.fieldSources.flightTrack, undefined);
   const geometry = record => networkGeometry(journeyNetwork([record]));
   assert.equal(geometry(saved).routes[0].path, geometry(flight).routes[0].path);
   const routeWithStops = geometry(saved), direct = geometry({ ...saved, flightStop: undefined });
@@ -105,7 +110,12 @@ test('flight track queries run in the editor and saved tracks replay in details'
     frames.clear();
     pending.forEach(callback => callback(time));
   };
-  const server = await prepareCloud([flight], { flightMcpKey: 'fixture-key' });
+  const server = await prepareCloud([{ ...flight, flightTrack: twoPointTrack, fieldSources: { ...flight.fieldSources, flightTrack: 'variflight' } }], { flightMcpKey: 'fixture-key' });
+  const cached = await readSyncState();
+  for (const [record] of [cached.records, cached.base]) {
+    assert.equal(record.flightTrack, undefined);
+    assert.equal(record.fieldSources.flightTrack, undefined);
+  }
   const requests = [];
   let connections = 0, finishTrack;
   globalThis.fetch = async (url, options = {}) => {

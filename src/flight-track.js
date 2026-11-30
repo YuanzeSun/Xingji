@@ -22,15 +22,15 @@ function readPoint(point) {
 }
 
 function normalizeSegments(lines) {
-  if (!Array.isArray(lines)) return [];
+  if (!Array.isArray(lines)) return null;
   let count = 0;
   const segments = [];
   for (const line of lines) {
-    if (!Array.isArray(line) || (count += line.length) > MAX_POINTS) return [];
+    if (!Array.isArray(line) || (count += line.length) > MAX_POINTS) return null;
     const segment = [];
     for (const value of line) {
       const point = readPoint(value);
-      if (!point) return [];
+      if (!point) return null;
       const previous = segment.at(-1);
       if (!previous || point[0] !== previous[0] || point[1] !== previous[1]) segment.push(point);
     }
@@ -45,7 +45,8 @@ export function normalizeFlightTrack(record, value) {
     if (value.flightStr !== flightTrackRequest(record)) return undefined;
   } catch { return undefined; }
   const segments = normalizeSegments(value.segments);
-  return segments.length ? { flightStr: value.flightStr, queriedAt: new Date(value.queriedAt).toISOString(), segments } : undefined;
+  if (!segments?.length || flightTrackHasOnlyEndpoints({ segments })) return;
+  return { flightStr: value.flightStr, queriedAt: new Date(value.queriedAt).toISOString(), segments };
 }
 
 export function flightTrackDistanceKm(track) {
@@ -53,7 +54,7 @@ export function flightTrackDistanceKm(track) {
 }
 
 export function flightTrackHasOnlyEndpoints(track) {
-  return track?.segments.length === 1 && track.segments[0].length === 2;
+  return track?.segments?.length === 1 && track.segments[0]?.length === 2;
 }
 
 export function flightTrackInDirection(track) {
@@ -109,9 +110,9 @@ export function readFlightTrack(result, flightStr, queriedAt = new Date().toISOS
   const content = Array.isArray(result?.content) ? result.content.map(part => part?.type === 'text' ? part.text : part?.resource?.text).filter(Boolean) : null;
   const lines = structuredTrack(result?.structuredContent, flightStr, requireKey) ?? structuredTrack(content?.length ? content : null, flightStr, requireKey);
   if (!lines) throw new Error('飞常准返回了无法识别的航迹数据');
-  if (!lines.length) return undefined;
   const segments = normalizeSegments(lines);
-  if (!segments.length) throw new Error('飞常准返回的航迹没有可绘制的坐标');
+  if (!segments) throw new Error('飞常准返回的航迹没有可绘制的坐标');
+  if (!segments.length) return;
   return { flightStr, queriedAt, segments };
 }
 

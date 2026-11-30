@@ -71,8 +71,7 @@ export function bindFlightLookup(form, { getRecord, getKey, canQuery, desktop, a
     const record = getRecord();
     try {
       const flightStr = flightTrackRequest(record);
-      if (record.flightTrack?.flightStr !== flightStr ||
-          (flightTrackHasOnlyEndpoints(record.flightTrack) && currentStop())) return flightStr;
+      if (record.flightTrack?.flightStr !== flightStr) return flightStr;
     } catch { /* The track needs an active flight with both airports resolved. */ }
   }
   async function fillRegistration(connector, original, summary) {
@@ -91,16 +90,15 @@ export function bindFlightLookup(form, { getRecord, getKey, canQuery, desktop, a
   async function fillTrack(connector, flightStr, original, summary) {
     status.textContent = summary + '正在查询航迹…';
     const isCurrent = () => validContext(original) && missingTrackRequest() === flightStr;
-    let track = getRecord().flightTrack;
-    if (track?.flightStr !== flightStr) {
-      try {
-        track = await fromCache('track:' + flightStr, async () => readFlightTrack(await connector.flightTrack(flightStr), flightStr));
-      } catch (error) { return '航迹未获取。' + error.message; }
-    }
+    let track;
+    try {
+      track = await fromCache('track:' + flightStr, async () => readFlightTrack(await connector.flightTrack(flightStr), flightStr));
+    } catch (error) { return '航迹未获取。' + error.message; }
     if (!isCurrent()) return '';
     if (!track) return '暂无这班航班的航迹。';
-    const stop = flightTrackHasOnlyEndpoints(track) && currentStop();
-    if (stop) {
+    if (flightTrackHasOnlyEndpoints(track)) {
+      const stop = currentStop();
+      if (!stop) return '飞常准只返回两个航迹点，未收录。';
       status.textContent = summary + '全程航迹只有两个点，正在补查经停前后两段…';
       const { fnum, dep, arr, date, airport } = stop;
       const legKeys = [[dep, airport], [airport, arr]].map(([from, to]) => [fnum, from, to, date, '0'].join('_'));

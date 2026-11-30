@@ -3,6 +3,7 @@ import { clone, deduplicateRecords, mergeBackupRecords, mergeThreeWay, now, same
 import { applyReviewedTicket } from './ticket-import-review.js';
 import { sharedSettings, sameSettings, mergeSettings, preservedSettings } from './shared-settings.js';
 import { FLIGHT_SHARED_FIELDS, prefillFlightTicket, syncFlightTicket } from './flight-ticket-shared.js';
+import { flightTrackHasOnlyEndpoints } from './flight-track.js';
 import { validateFlightTimes } from './flight-times.js';
 
 const keys = ['records', 'base', 'settings', 'settingsBase', 'github', 'd1', 'syncMeta', 'lastSync', 'archiveResetProgress'];
@@ -10,10 +11,20 @@ const binding = config => config ? `${config.id}:${config.branch}` : '';
 export const activeBinding = ({ d1, config }) => d1 ? `d1:${d1.id}:${d1.url}` : binding(config);
 const sessionKeys = [...keys, 'githubToken', 'd1Token', 'showDemo', 'githubBackupReceipt'];
 
+function cachedRecords(records) {
+  return (records || []).map(record => {
+    if (!flightTrackHasOnlyEndpoints(record.flightTrack)) return record;
+    const ticket = { ...record, fieldSources: { ...record.fieldSources } };
+    delete ticket.flightTrack;
+    delete ticket.fieldSources.flightTrack;
+    return ticket;
+  });
+}
+
 function unpack(raw, session = false) {
   return {
-    records: raw.records || [],
-    base: raw.base || [],
+    records: cachedRecords(raw.records),
+    base: cachedRecords(raw.base),
     settings: sharedSettings(raw.settings),
     settingsBase: sharedSettings(raw.settingsBase),
     config: raw.github || null,

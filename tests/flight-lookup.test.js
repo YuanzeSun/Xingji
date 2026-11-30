@@ -242,10 +242,10 @@ test('completion queries missing aircraft registration and tracks, reusing each 
   } finally { globalThis.fetch = previousFetch; instance.dispose(); instance.dom.window.close(); }
 });
 
-test('an existing two-point stopover track requests the two legs without re-querying the whole route', async () => {
+test('a two-point stopover route is saved only when both queried legs have at least three points', async () => {
   const [complete] = flightCandidates(payload([row({ StopFlag: '1', StopAirportCode: 'KIX' })]), input);
   const flightStr = 'CA181_PEK_HND_2026-07-18_0';
-  const oldTrack = { flightStr, segments: [[[116.59, 40.08], [139.78, 35.55]]] };
+  const wholeRoute = { flightStr, points: [[116.59, 40.08], [139.78, 35.55]] };
   const legKeys = ['CA181_PEK_KIX_2026-07-18_0', 'CA181_KIX_HND_2026-07-18_0'];
   const firstLeg = { flightStr: legKeys[0], points: [[116.59, 40.08], [125, 37.1], [135.24, 34.43]] };
   const lastLeg = { flightStr: legKeys[1], points: [[135.24, 34.43], [137, 35.1], [139.78, 35.55]] };
@@ -256,28 +256,30 @@ test('an existing two-point stopover track requests the two legs without re-quer
     if (method === 'notifications/initialized') return new Response(null, { status: 202 });
     if (method === 'tools/call') calls.push(params);
     const batches = [
+      [wholeRoute],
       [{ points: firstLeg.points }, { points: lastLeg.points }],
       [firstLeg, { ...lastLeg, points: [lastLeg.points[0], lastLeg.points[2]] }],
+      [firstLeg, { ...lastLeg, points: [lastLeg.points[0]] }],
       [firstLeg, lastLeg],
     ];
     const result = method === 'initialize' ? { protocolVersion: '2025-03-26' } : payload(batches[calls.length - 1]);
     return Response.json({ id, result }, { headers: { 'Mcp-Session-Id': 'flight-session' } });
   };
   try {
-    Object.assign(instance.current, complete, { flightTrack: oldTrack });
+    Object.assign(instance.current, complete);
     const button = instance.form.querySelector('[data-flight-lookup]');
     const status = () => instance.form.querySelector('[data-flight-status]').textContent;
-    for (const failure of [/分段航迹未获取/, /两段的航迹不完整/]) {
+    for (const failure of [/分段航迹未获取/, /两段的航迹不完整/, /两段的航迹不完整/]) {
       button.click(); await settle();
       assert.match(status(), failure);
-      assert.equal(instance.current.flightTrack, oldTrack);
+      assert.equal(instance.current.flightTrack, undefined);
     }
     button.click(); await settle();
     assert.equal(instance.current.flightTrack.flightStr, flightStr);
     assert.deepEqual(instance.current.flightTrack.segments, [firstLeg.points, lastLeg.points]);
     assert.match(status(), /已带入飞行航迹/);
     button.click(); await settle();
-    assert.deepEqual(calls, Array(3).fill({ name: 'getFlightTrackLine', arguments: { flightStr: legKeys.join(';') } }));
+    assert.deepEqual(calls.map(call => call.arguments.flightStr), [flightStr, ...Array(4).fill(legKeys.join(';'))]);
   } finally { globalThis.fetch = previousFetch; instance.dispose(); instance.dom.window.close(); }
 });
 
@@ -319,14 +321,15 @@ test('a lookup fills the stopover after confirmation when every other provider f
 test('skipping optional flight information queries only a missing track', async () => {
   const [current] = flightCandidates(payload([row()]), input);
   const flightStr = 'CA181_PEK_HND_2026-07-18_0';
-  const segments = [[[116.59, 40.08], [139.78, 35.55]]];
+  const segments = [[[116.59, 40.08], [128, 38.3], [139.78, 35.55]]];
+  let returnedSegments = segments;
   const instance = component({ applyTrack: track => { instance.current.flightTrack = track; } });
   const originalFetch = globalThis.fetch, tools = [];
   globalThis.fetch = async (_url, options) => {
     const { id, method, params } = JSON.parse(options.body);
     if (method === 'notifications/initialized') return new Response(null, { status: 202 });
     if (method === 'tools/call') tools.push(params.name);
-    const result = method === 'initialize' ? { protocolVersion: '2025-03-26' } : payload([{ flightStr, segments }]);
+    const result = method === 'initialize' ? { protocolVersion: '2025-03-26' } : payload([{ flightStr, segments: returnedSegments }]);
     return Response.json({ id, result }, { headers: { 'Mcp-Session-Id': 'flight-session' } });
   };
   try {
@@ -334,6 +337,10 @@ test('skipping optional flight information queries only a missing track', async 
     const button = instance.form.querySelector('[data-flight-lookup]');
     const status = () => instance.form.querySelector('[data-flight-status]').textContent;
     const skip = () => instance.form.querySelector('[data-flight-schedule-choice=skip]').click();
+    const removeTrack = () => {
+      delete instance.current.flightTrack;
+      instance.form.dispatchEvent(new instance.dom.window.CustomEvent('flight-track-removed', { detail: flightStr }));
+    };
     button.click(); await settle();
     assert.match(status(), /只缺航站楼编号、经停机场/);
     skip(); await settle();
@@ -349,19 +356,24 @@ test('skipping optional flight information queries only a missing track', async 
     assert.deepEqual(instance.current.flightTrack.segments, segments);
     assert.match(status(), /已跳过航班信息查询。已带入飞行航迹/);
     assert.match(instance.form.querySelector('[data-flight-apis]').textContent, /getFlightTrackLine/);
-    delete instance.current.flightTrack;
-    instance.form.dispatchEvent(new instance.dom.window.CustomEvent('flight-track-removed', { detail: flightStr }));
+    removeTrack();
     button.click(); await settle();
     skip(); await settle();
     assert.deepEqual(tools, ['getFlightTrackLine', 'getFlightTrackLine']);
     assert.deepEqual(instance.current.flightTrack.segments, segments);
+    removeTrack();
+    returnedSegments = [[segments[0][0], segments[0].at(-1)]];
+    button.click(); await settle();
+    skip(); await settle();
+    assert.equal(instance.current.flightTrack, undefined);
+    assert.match(status(), /只返回两个航迹点，未收录/);
   } finally { globalThis.fetch = originalFetch; instance.dispose(); instance.dom.window.close(); }
 });
 
 test('a failed schedule lookup can still add a track when both airports are known', async () => {
   const [current] = flightCandidates(payload([row()]), input);
   const flightStr = 'CA181_PEK_HND_2026-07-18_0';
-  const segments = [[[116.59, 40.08], [139.78, 35.55]]];
+  const segments = [[[116.59, 40.08], [128, 38.3], [139.78, 35.55]]];
   const dom = new JSDOM(`<form>${flightLookupMarkup()}</form>`), form = dom.window.document.querySelector('form');
   const draft = { ...current, gate: '' };
   const dispose = bindFlightLookup(form, { getRecord: () => draft, getKey: () => 'local-test-only', canQuery: () => true,
