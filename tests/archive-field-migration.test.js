@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import * as db from '../src/db.js';
 import { D1Store } from '../src/d1.js';
 import { createRecord } from '../src/model.js';
-import { createBoardingCode } from '../src/bcbp.js';
 import { archiveFieldMigrationMarkup, planArchiveFieldMigration, writeArchiveFieldMigration } from '../src/archive-field-migration.js';
 import { prepareCloud } from './helpers/cloud.js';
 import { browser, until } from './helpers/d1-app.js';
@@ -12,46 +11,41 @@ import { endpoint, memoryD1, token } from './helpers/d1.js';
 const flight = createRecord({
   id: 'flight-test', type: 'flight', template: 'air-boarding-pass', service: 'CA181',
   originCode: 'PEK', destinationCode: 'HND', departureDate: '2025-11-15', aircraftRegistration: 'B1234',
-  arrivalDayOffset: 0, arrivalTime: '14:30',
-  lookupValues: { aircraftRegistration: 'B1234', arrivalDayOffset: 0 },
-  fieldSources: { aircraftRegistration: 'variflight', arrivalDayOffset: 'variflight' }
+  arrivalDayOffset: 0, arrivalTime: '14:30', boardingDayOffset: -1, boardingTime: '23:50',
+  aircraft: '737-87L(WL)', lookupValues: { aircraft: '737-87L(WL)', aircraftRegistration: 'B1234', arrivalDayOffset: 0 },
+  fieldSources: { aircraft: 'variflight', aircraftRegistration: 'variflight', arrivalDayOffset: 'variflight' }
 });
 delete flight.arrivalTerminal;
 const oldFlight = {
-  ...flight, orderNumber: 'OBSOLETE-ORDER', boardingCodeOperatingFlight: 'NH181', offsetX: '', '<old>': 0,
+  ...flight, aircraft: '737-87L（WL）', lookupValues: { ...flight.lookupValues, aircraft: '737-87L（WL）' },
+  orderNumber: 'OBSOLETE-ORDER', boardingCodeOperatingFlight: 'NH181', offsetX: '', '<old>': 0,
   fieldSources: { ...flight.fieldSources, offsetX: 'manual' }, lockedFields: ['service', 'offsetX']
 };
-delete oldFlight.boardingDayOffset;
-const cleanFlight = { ...flight, boardingDayOffset: 0, lockedFields: ['service'] };
+const cleanFlight = { ...flight, lockedFields: ['service'] };
 const train = createRecord({ id: 'train-test', service: 'G21', departureDate: '2026-01-01', orderNumber: 'E123456',
   ticketMarks: [{ text: '网', shape: 'circle', offsetX: 6, offsetY: -4 }] });
 
-test('migration only upgrades original Latin names backed by a unique matching identity', () => {
-  const identity = '200000200001010018';
-  const document = { type: 'national-id', number: identity };
-  const profile = { chineseName: '张三', documents: [document] };
-  const boardingCode = createBoardingCode({ passenger: 'ZHANG/SAN', origin: 'PEK', destination: 'LXA', carrier: 'TV',
-    flightNumber: '9816', date: '2025-11-15', pnr: 'ABC123', seat: '23A', cabin: 'B', sequence: '28', status: '1', identity });
-  const original = createRecord({ ...flight, id: 'passenger-migration', service: 'TV9816', destinationCode: 'LXA',
-    passenger: 'ZHANGSAN', identity, fieldSources: { passenger: 'barcode' }, boardingCode, boardingCodeSource: 'original', boardingLegIndex: '0' });
-  const records = [{ ...original, lockedFields: ['service', 'offsetX'] }, { ...original, id: 'manual', fieldSources: { passenger: 'manual' } },
-    { ...original, id: 'different-document', identity: 'P00000000' }];
-  const plan = planArchiveFieldMigration({ records, settings: { profile } });
-  assert.equal(plan.errors.length, 0);
-  assert.equal(plan.changes.length, 1);
-  assert.deepEqual(plan.changes[0].updated.passenger, ['ZHANGSAN', '张三']);
-  assert.match(archiveFieldMigrationMarkup(plan, 'test'), /<code>passenger<\/code> ZHANGSAN → 张三/);
-  assert.match(archiveFieldMigrationMarkup(plan, 'test'), /<code>lockedFields<\/code> \+ passenger · - offsetX<\/p>/);
-  assert.deepEqual(plan.validated[0].boardingCode, boardingCode);
-  assert.equal(plan.validated[0].passenger, '张三');
-  assert.equal(plan.validated[0].fieldSources.passenger, 'profile-match');
-  assert.ok(plan.validated[0].lockedFields.includes('passenger'));
-  assert.equal(plan.validated[1].passenger, 'ZHANGSAN');
-  assert.equal(plan.validated[2].passenger, 'ZHANGSAN');
-  const ambiguous = { ...profile, documents: [document, { ...document, number: '210000200001010018' }] };
-  assert.deepEqual(planArchiveFieldMigration({ records, settings: { profile: ambiguous } }).changes[0].updated,
-    { lockedFields: [['service', 'offsetX'], ['service']] });
-  assert.deepEqual(planArchiveFieldMigration({ records: plan.records, settings: { profile } }).changes, []);
+test('migration converts only full-width aircraft parentheses and preserves boarding data', () => {
+  const current = { ...flight, id: 'already-migrated', passenger: 'EXAMPLE/TRAVELER' };
+  delete current.boardingDayOffset;
+  const unknown = { ...flight, id: 'unknown-aircraft', aircraft: '实验型号（<X>）', lookupValues: {}, lockedFields: ['aircraft'] };
+  const known = { ...flight, id: 'known-aircraft', aircraft: '330-343（X）', lookupValues: { aircraft: '330-343（X）' } };
+  const lookup = { ...flight, id: 'known-lookup', lookupValues: { aircraft: '737-87L（WL）' } };
+  const plan = planArchiveFieldMigration({ records: [current, known, unknown, lookup] });
+  assert.deepEqual(plan.errors, []);
+  assert.deepEqual(plan.changes.map(({ updated }) => updated), [
+    { aircraft: ['330-343（X）', 'A330-343X'], 'lookupValues.aircraft': ['330-343（X）', 'A330-343X'] },
+    { aircraft: ['实验型号（<X>）', '实验型号(<X>)'] },
+    { 'lookupValues.aircraft': ['737-87L（WL）', '737-87L(WL)'] }
+  ]);
+  assert.match(archiveFieldMigrationMarkup(plan, 'test'), /实验型号（&lt;X&gt;） → 实验型号\(&lt;X&gt;\)/);
+  assert.deepEqual(plan.records[0], current);
+  assert.deepEqual(plan.records[1].fieldSources, known.fieldSources);
+  assert.equal(plan.records[1].boardingDayOffset, -1);
+  assert.equal(plan.records[1].boardingTime, '23:50');
+  assert.equal(plan.validated[1].lookupValues.aircraft, 'A330-343X');
+  assert.deepEqual(plan.records[2].lockedFields, ['aircraft']);
+  assert.deepEqual(planArchiveFieldMigration({ records: plan.records }).changes, []);
 });
 
 test('GitHub migration lists removed fields and rewrites only the affected shard on confirmation', async () => {
@@ -77,10 +71,10 @@ test('GitHub migration lists removed fields and rewrites only the affected shard
     button().click();
     await until(preview);
     assert.deepEqual([...preview().querySelectorAll('code')].map(node => node.textContent), [
-      'boardingDayOffset', 'lockedFields', '<old>', 'boardingCodeOperatingFlight', 'fieldSources.offsetX', 'offsetX', 'orderNumber'
+      'aircraft', 'lookupValues.aircraft', 'lockedFields', '<old>', 'boardingCodeOperatingFlight', 'fieldSources.offsetX', 'offsetX', 'orderNumber'
     ]);
     assert.match(preview().textContent, /2025-11-15 · CA181 · 北京首都 → 东京羽田/);
-    assert.match(preview().textContent, /补齐 boardingDayOffset \+0 天/);
+    assert.match(preview().textContent, /aircraft 737-87L（WL） → 737-87L\(WL\)/);
     assert.match(preview().textContent, /lockedFields - offsetX/);
     assert.equal(preview().querySelector('old'), null);
     preview().querySelector('form button[data-action="close-modal"]').click();
@@ -110,7 +104,7 @@ test('GitHub migration lists removed fields and rewrites only the affected shard
 test('D1 migration rejects a stale preview and deletes keys without replacing retained fields or markers', async () => {
   const marker = { id: 'deleted-test', deleted: true, updatedAt: train.updatedAt };
   const oldMarker = { ...marker, boardingCode: '', offsetX: '' };
-  const oldLookup = { ...oldFlight, lookupValues: { ...flight.lookupValues, offsetX: '5' } };
+  const oldLookup = { ...oldFlight, lookupValues: { ...oldFlight.lookupValues, offsetX: '5' } };
   const server = memoryD1([oldLookup, train, marker], { flightMcpKey: 'test-key' });
   server.sqlite.exec('PRAGMA ignore_check_constraints = ON');
   server.sqlite.prepare('UPDATE tickets SET payload = ? WHERE id = ?').run(JSON.stringify(oldMarker), marker.id);

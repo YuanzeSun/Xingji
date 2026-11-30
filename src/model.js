@@ -88,7 +88,6 @@ export function validateRecord(input) {
     }
     if (JOURNEY_DATE_FIELDS.includes(field)) {out[field]=storedJourneyDate(input[field]);continue;}
     if (DAY_OFFSET_FIELDS.includes(field)) {
-      if (field === 'boardingDayOffset' && !Object.hasOwn(input, field)) continue;
       const offset = input[field] ?? '';
       if (offset !== '' && !isDayOffset(offset, field, input.type)) {
         throw new Error(`字段 ${field} 只能为 ${dayOffsets(field, input.type).join('、')}`);

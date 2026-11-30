@@ -3,12 +3,9 @@ import { isSourceField } from './field-sources.js';
 import { fieldsForTransport, isLockableField, RECORD_METADATA_FIELDS, validateRecord } from './model.js';
 import { dateLabel } from './journey-date.js';
 import { ticketService } from './record-kind.js';
-import { dayOffsetLabel } from './journey-days.js';
 import { escape as e } from './html.js';
-import { readBoardingCode } from './bcbp.js';
-import { hasOriginalBoardingCode } from './boarding-metadata.js';
-import { boardingMatchedPassenger, resolveTicketIdentity, setMatchedPassenger } from './personal-profile.js';
-import { identityPattern } from './identity.js';
+import { normalizeAircraft } from './aircraft.js';
+import { asciiParentheses } from './uppercase-input.js';
 
 function removeFields(record, keep, removed, prefix = '') {
   return Object.fromEntries(Object.entries(record).filter(([field]) => {
@@ -47,19 +44,17 @@ function listChanges(before, after) {
     ...[...previous].filter(value => !next.has(value)).map(value => `- ${value}`)];
 }
 
-function migrateBoardingPassenger(record, profile) {
-  if (record.type !== 'flight' || record.fieldSources?.passenger !== 'barcode' || !hasOriginalBoardingCode(record)) return;
-  const read = readBoardingCode(record.boardingCode, record.boardingLegIndex);
-  if (!read || record.passenger !== read.passenger) return;
-  const document = resolveTicketIdentity(read.identityHint, profile, 'national-id');
-  if (record.identity && identityPattern(record.identity) !== identityPattern(document?.identity)) return;
-  const passenger = boardingMatchedPassenger(read, profile, document);
-  if (!passenger) return;
-  setMatchedPassenger(record, passenger);
-  return {
-    passenger: [read.passenger, passenger],
-    'fieldSources.passenger': ['barcode', 'profile-match']
-  };
+function migrateAircraftParentheses(record, updated) {
+  if (record.type !== 'flight') return;
+  for (const [fields, path] of [[record, 'aircraft'], [record.lookupValues, 'lookupValues.aircraft']]) {
+    const before = fields?.aircraft;
+    if (typeof before !== 'string') continue;
+    const text = asciiParentheses(before);
+    if (text === before) continue;
+    const after = normalizeAircraft(text);
+    fields.aircraft = after;
+    updated[path] = [before, after];
+  }
 }
 
 export function planArchiveFieldMigration(snapshot) {
@@ -72,9 +67,8 @@ export function planArchiveFieldMigration(snapshot) {
       ids.add(row?.id);
       const removed = [];
       const record = cleanRecord(row, removed);
-      const added = record.type === 'flight' && !Object.hasOwn(record, 'boardingDayOffset');
-      if (added) record.boardingDayOffset = 0;
-      const updated = migrateBoardingPassenger(record, snapshot.settings?.profile) || {};
+      const updated = {};
+      migrateAircraftParentheses(record, updated);
       const oldLocks = Array.isArray(row.lockedFields) ? row.lockedFields : [];
       if (Array.isArray(record.lockedFields) && listChanges(oldLocks, record.lockedFields).length) {
         updated.lockedFields = [oldLocks, record.lockedFields];
@@ -83,12 +77,11 @@ export function planArchiveFieldMigration(snapshot) {
       records.push(record);
       validated.push(checked);
       const hasUpdates = Object.keys(updated).length > 0;
-      if (!removed.length && !added && !hasUpdates) return;
+      if (!removed.length && !hasUpdates) return;
       const route = [checked.origin, checked.destination].filter(Boolean).join(' → ');
       const title = checked.deleted ? `删除标记 ${++deletionCount}` :
         [dateLabel(checked.departureDate, '-'), ticketService(checked), route].filter(Boolean).join(' · ') || `第 ${index + 1} 张票据`;
       changes.push({ title, removed: [...new Set(removed)].sort(),
-        ...(added ? { added: { boardingDayOffset: record.boardingDayOffset } } : {}),
         ...(hasUpdates && { updated }) });
     } catch (error) {
       errors.push({ title: `第 ${index + 1} 条票据`, message: error.message });
@@ -113,9 +106,8 @@ export function archiveFieldMigrationMarkup({ changes, errors }, target) {
     <div class="detail-body archive-field-migration">
       <p class="migration-target">${e(target)}</p>
       <p>${message}</p>
-      ${changes.length ? `<ul class="migration-records">${changes.map(({ title, removed, added, updated }) => `<li>
+      ${changes.length ? `<ul class="migration-records">${changes.map(({ title, removed, updated }) => `<li>
         <strong>${e(title)}</strong>
-        ${added ? `<p class="migration-keys">补齐 <code>boardingDayOffset</code> ${dayOffsetLabel(added.boardingDayOffset)}</p>` : ''}
         ${Object.entries(updated || {}).map(([field, [before, after]]) => {
           const change = Array.isArray(before) && Array.isArray(after) ? listChanges(before, after).join(' · ') : `${before} → ${after}`;
           return change ? `<p class="migration-keys"><code>${e(field)}</code> ${e(change)}</p>` : '';
