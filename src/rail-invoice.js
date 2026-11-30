@@ -45,6 +45,7 @@ export function parseRailInvoicePage({ view: [left, bottom, right, top], items }
     .exec(seatText.replace(/^\d{1,3}车/, ''))?.slice(1).filter(Boolean).join('号') || '';
   const [seatClass = ''] = readRailSeatClasses(text(.61, .675, .6));
   const price = /^票价:?[¥￥]?([\d,]+(?:\.\d{1,2})?)$/.exec(compact(text(.52, .59, 0, .34)))?.[1]?.replaceAll(',', '') || '';
+  const ticketMarks = compact(text(.52, .59, .34, .6)) === '学' ? [{ text: '学', shape: 'plain' }] : [];
   const passenger = text(.39, .45, .28, .66);
   const identityHint = compact(text(.39, .45, 0, .28));
   const electronicTicketNumber = /^电子客票号:(\d{25})$/.exec(compact(text(.24, .30, 0, .64)))?.[1] || '';
@@ -60,6 +61,6 @@ export function parseRailInvoicePage({ view: [left, bottom, right, top], items }
   return {
     type: 'rail', origin, destination, originCode, destinationCode, service, departureDate,
     departureTime: time[1].padStart(2, '0') + ':' + time[2], carriage, seat, seatClass, railStanding,
-    price, passenger: passenger.includes('*') ? '' : passenger, identityHint, railInvoice: { electronicTicketNumber }
+    price, ticketMarks, passenger: passenger.includes('*') ? '' : passenger, identityHint, railInvoice: { electronicTicketNumber }
   };
 }

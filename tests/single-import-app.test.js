@@ -73,6 +73,10 @@ test('ticket entry is in the archive and rail receipts accept one PDF journey pe
     assert.equal(form.elements.seat.value, '009号下铺');
     assert.equal(form.elements.seatClass.value, '动卧');
     assert.equal(form.elements.price.value, '503.50');
+    assert.equal(form.elements['markText-0'].value, '学');
+    assert.equal(form.elements['markShape-0'].value, 'plain');
+    assert.ok(form.querySelector('#editor-preview [data-ticket-mark="学"][data-mark-shape="plain"]'));
+    assert.equal(form.querySelector('[data-field-source="ticketMarks"]').dataset.sourceKind, 'pdf');
     assert.equal(form.elements.ticketNumber.value, '');
     assert.equal(form.elements.saleCode.value, '');
     assert.equal(form.elements.identity.required, false);
@@ -100,6 +104,8 @@ test('ticket entry is in the archive and rail receipts accept one PDF journey pe
     await until(() => github.records().length === 1);
     const [saved] = github.records();
     assert.deepEqual(saved.railInvoice, { electronicTicketNumber: '2600000000000000000000001' });
+    assert.deepEqual(saved.ticketMarks, [{ text: '学', shape: 'plain', offsetX: 0, offsetY: 0 }]);
+    assert.equal(saved.fieldSources.ticketMarks, 'pdf');
     assert.equal(saved.identity, 'P000001');
     assert.ok(saved.lockedFields.includes('service'));
     assert.equal(saved.ticketCode, '');
@@ -129,6 +135,7 @@ test('ticket entry is in the archive and rail receipts accept one PDF journey pe
     await until(() => github.records().length === 2 && !document.querySelector('dialog'));
     const collected = github.records().find(record => record.service === 'G21');
     assert.equal(collected.identity, identity);
+    assert.deepEqual(collected.ticketMarks, []);
     assert.equal(collected.fieldSources.identity, 'profile-match');
     assert.ok(!JSON.stringify(collected).includes('1101012000****0012'));
     document.querySelector('.page-header [data-action="new"]').click();
