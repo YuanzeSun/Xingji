@@ -16,6 +16,12 @@ const staleQueryMessage = '查询条件已改变，本次结果未填入';
 
 export const railTrainsetField=record=>`<label class="field"><span>车组编号${fieldSourceBadge('railTrainsets',record)}</span><input name="railTrainsets" data-rail-trainsets value="${e(record.railTrainsets || '')}" placeholder="如 CR400BF-B-5099，多组用 / 分隔" /></label>`;
 
+function lookupFailure(kind, error) {
+  const name = railSourceName(kind);
+  const message = error?.name === 'TimeoutError' ? '查询超时' : error?.message || '查询失败';
+  return message.startsWith(name) ? message : `${name} · ${message}`;
+}
+
 function railResponseMarkup({ trainNum, date, httpStatus, payload }) {
   const day = date.replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3');
   const row = payload?.data;
@@ -45,7 +51,11 @@ export function railLookupMarkup(record) {
         <button class="button secondary small" type="button" data-rail-lookup>${journey ? '重新查询' : '查询并补全'}</button>
       </div>
       <p class="rail-lookup-status" data-rail-status role="status" aria-live="polite"></p>
-      <p class="rail-query-hint" data-rail-query-hint hidden><button type="button" aria-controls="rail-lookup-diagnostics">查看 RailGo 原始返回</button><button type="button" data-rail-retry-date hidden></button></p>
+      <div class="rail-query-links">
+        <button class="text-button rail-query-link" type="button" data-rail-show-timetable aria-controls="rail-lookup-result" hidden>查看时刻表</button>
+        <button class="text-button rail-query-link" type="button" data-rail-retry-date hidden></button>
+      </div>
+      <details class="rail-lookup-warnings" data-rail-lookup-warnings hidden><summary>查看未补全原因</summary><p></p></details>
       <div data-rail-review hidden></div>
       <div class="code-consistency" data-rail-reference role="status" aria-live="polite" ${reference ? '' : 'hidden'}>${reference}</div>
       <details class="rail-query-date">
@@ -53,7 +63,7 @@ export function railLookupMarkup(record) {
         <label class="field"><span>RailGo 查询日期</span><input type="date" data-date-control data-rail-query-date value="${e(startOverride)}" min="1800-01-01" max="2200-12-31"/></label>
         ${providerOptions}
       </details>
-      <details id="rail-lookup-diagnostics" class="rail-lookup-diagnostics" data-rail-diagnostics hidden>
+      <details class="rail-lookup-diagnostics" data-rail-diagnostics hidden>
         <summary>查看 RailGo 原始返回</summary><div data-rail-responses></div>
         <a href="${RAIL_DETAILS_SOURCE}" target="_blank" rel="noopener noreferrer">RailGo 接口说明</a>
       </details>
@@ -61,8 +71,8 @@ export function railLookupMarkup(record) {
 }
 
 export function railTimetableMarkup(record) {
-  return `<section class="rail-lookup-result" data-rail-result aria-labelledby="rail-lookup-result-heading" ${railJourneyMatches(record) ? '' : 'hidden'}>
-      <h3 id="rail-lookup-result-heading">列车时刻表</h3>
+  return `<section id="rail-lookup-result" class="rail-lookup-result" data-rail-result aria-labelledby="rail-lookup-result-heading" ${railJourneyMatches(record) ? '' : 'hidden'}>
+      <h3 id="rail-lookup-result-heading" tabindex="-1">列车时刻表</h3>
       <div data-rail-journey-preview>${railJourneyMarkup(record)}</div>
     </section>`;
 }
@@ -71,11 +81,12 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
   if (!section) return () => {};
   const button = section.querySelector('[data-rail-lookup]'), date = section.querySelector('[data-rail-query-date]'), status = section.querySelector('[data-rail-status]');
   const resultBox = form.querySelector('[data-rail-result]'), preview = resultBox.querySelector('[data-rail-journey-preview]');
+  const showTimetable = section.querySelector('[data-rail-show-timetable]'), resultHeading = resultBox.querySelector('h3');
+  const warnings = section.querySelector('[data-rail-lookup-warnings]'), warningText = warnings.querySelector('p');
   const removeRoute = form.querySelector('[data-remove-rail-route]');
   const referenceBox = section.querySelector('[data-rail-reference]');
   const diagnostics = section.querySelector('[data-rail-diagnostics]'), responses = section.querySelector('[data-rail-responses]');
-  const hint = section.querySelector('[data-rail-query-hint]');
-  const showRaw = hint.querySelector('[aria-controls]'), retry = hint.querySelector('[data-rail-retry-date]');
+  const retry = section.querySelector('[data-rail-retry-date]');
   const providers = [...section.querySelectorAll('[data-rail-provider]')];
   const reviewBox = section.querySelector('[data-rail-review]');
   let disposed = false, request, appliedTrip = '', applying = false;
@@ -94,9 +105,14 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
     diagnosticsTrip = '';
     diagnostics.hidden = true;
     diagnostics.open = false;
-    hint.hidden = true;
     retry.hidden = true;
     responses.replaceChildren();
+  };
+  const showFeedback = (messages, failures = [], collapseFailures = false) => {
+    warnings.hidden = !collapseFailures || !failures.length;
+    warnings.open = false;
+    warningText.textContent = warnings.hidden ? '' : failures.join('\n');
+    status.textContent = [...messages, ...(warnings.hidden ? failures : [])].filter(Boolean).join('\n');
   };
   const renderResult = () => {
     const record = getRecord();
@@ -106,6 +122,7 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
       renderedJourney = markup;
     }
     resultBox.hidden = !markup;
+    showTimetable.hidden = resultBox.hidden;
     const reference=railReferenceNotice(record);
     if (referenceBox.innerHTML!==reference) referenceBox.innerHTML=reference;
     referenceBox.hidden=!reference;
@@ -190,8 +207,9 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
       dataset.result.railElevationUnavailable && '沿线海拔未查询到',
       dataset.result.partial && '部分附加资料暂不可用']);
     const names = [...new Set((route?.lineLabels || []).map(item => item.name))];
-    status.textContent = [...(summaries.length ? summaries : ['已核查，保留已有资料']),
-      railRouteReferenceLabel(route), names.length && '线路：' + names.join('、'), ...notices, ...failed].filter(Boolean).join('\n');
+    const timetableFound = !resultBox.hidden && datasets.some(({ result }) => result.railJourney);
+    showFeedback([...(summaries.length ? summaries : ['已核查，保留已有资料']),
+      railRouteReferenceLabel(route), names.length && '线路：' + names.join('、'), ...notices], failed, timetableFound);
   }
 
   function reviewResults(datasets, trigger, failed = []) {
@@ -210,7 +228,7 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
     }).join('')}<div class="button-row"><button class="button secondary small" type="button" data-rail-review-cancel>取消查询结果</button><button class="button primary small" type="button" data-rail-review-apply>应用所选</button></div>`;
     reviewBox.hidden = false;
     reviewBox.querySelector('h3').focus();
-    status.textContent = ['请核对差异。', ...datasets.map(bureauNotice), ...failed].filter(Boolean).join('\n');
+    showFeedback(['请核对差异。', ...datasets.map(bureauNotice)], failed, true);
   }
 
   function clearReview() {
@@ -231,7 +249,7 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
     const { datasets, accepted, trigger, failed } = clearReview();
     if (button.hasAttribute('data-rail-review-apply')) {
       finishLookup(datasets, [...accepted, ...selected], failed);
-    } else status.textContent = '已取消，保留原有资料。';
+    } else showFeedback(['已取消，保留原有资料。']);
     refresh();
     (trigger === retry ? date : trigger).focus({ preventScroll: true });
   };
@@ -258,7 +276,7 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
     try {
       const signal = AbortSignal.any([request.signal, AbortSignal.timeout(40000)]);
       refresh();
-      status.textContent = provider ? `正在查询 ${railSourceName(provider)}…` : '正在查询时刻、担当单位与列车资料…';
+      showFeedback([provider ? `正在查询 ${railSourceName(provider)}…` : '正在查询时刻、担当单位与列车资料…']);
       const railGoQuery = includeRailGo ? railQuery(record, startDate) : null;
       let referenceQuery;
       if (includeRailGo) {
@@ -291,10 +309,8 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
       const datasets = [], failed = [];
       for (const [index, item] of settled.entries()) {
         const kind = kinds[index];
-        const name = railSourceName(kind);
         if (item.status === 'rejected') {
-          const reason = item.reason;
-          failed.push(`${name} · ${reason?.name === 'TimeoutError' ? '查询超时' : reason?.message || '查询失败'}`);
+          failed.push(lookupFailure(kind, item.reason));
           continue;
         }
         const result = item.value;
@@ -302,11 +318,10 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
           failed.push('RailGo 发车时间与票面不同，请核对后手动查询');
           continue;
         }
-        if (result.timetableError) failed.push(`RailGo 时刻表未填入 · ${result.timetableError}`);
+        if (result.timetableError) failed.push(lookupFailure(kind, { message: result.timetableError }));
         datasets.push({ result, startDate: kind === 'rail-lookup' ? startDate : undefined });
       }
-      if (includeRailGo && (settled[0].status === 'rejected' || settled[0].value?.timetableError)) {
-        hint.hidden = diagnosticsTrip !== trip;
+      if (includeRailGo && diagnosticsTrip === trip) {
         const retryDate = (settled[0].reason || settled[0].value)?.retryDate;
         if (retryDate && (!selectedDate || automatic)) {
           retry.hidden = false;
@@ -348,7 +363,7 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
     if (!applying && !disposed) {
       if (review) {
         clearReview();
-        status.textContent = '录入内容已改变，请重新查询。';
+        showFeedback(['录入内容已改变，请重新查询。']);
       }
       const dateField=event.target.closest('[data-journey-date]')?.dataset.journeyDate;
       filled.delete(dateField || event.target.name);
@@ -357,6 +372,7 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
       if (event.target === date) retry.hidden = true;
       if (diagnosticsTrip && diagnosticsTrip !== current) clearDiagnostics();
       if (appliedTrip && appliedTrip !== current) {
+        if (!request) showFeedback([staleQueryMessage]);
         const changes={railJourney:'',railRoute:''};
         for (const [field,value] of filled) if (JSON.stringify(getRecord()[field])===JSON.stringify(value)) changes[field]='';
         filled.clear(); appliedTrip = ''; applying=true;
@@ -365,13 +381,11 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
     }
     renderResult();refresh();
   };
-  const openDiagnostics = () => {
-    if (diagnostics.hidden) return;
-    diagnostics.open = true;
-    diagnostics.querySelector('summary').focus();
-    diagnostics.scrollIntoView?.({ block: 'nearest' });
+  const jumpToTimetable = () => {
+    resultHeading.focus({ preventScroll: true });
+    resultHeading.scrollIntoView?.({ block: 'center' });
   };
-  showRaw.addEventListener('click', openDiagnostics);
+  showTimetable.addEventListener('click', jumpToTimetable);
   retry.addEventListener('click', querySuggestedDate);
   reviewBox.addEventListener('click', chooseReview);
   for (const provider of providers) provider.addEventListener('click', queryHistorical);
@@ -389,7 +403,7 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
     request?.abort();
     clearDiagnostics();
     clearReview();
-    showRaw.removeEventListener('click', openDiagnostics);
+    showTimetable.removeEventListener('click', jumpToTimetable);
     retry.removeEventListener('click', querySuggestedDate);
     for (const provider of providers) provider.removeEventListener('click', queryHistorical);
     button.removeEventListener('click', queryOnClick);

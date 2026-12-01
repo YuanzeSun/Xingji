@@ -154,8 +154,8 @@ test('a renumbered old train can save its reference geometry without a matching 
     assert.equal(saved.railRoute.service, 'T47');
     assert.equal(saved.railRoute.sourceService, 'N17');
     assert.equal(saved.railJourney, '');
-    assert.match(form.querySelector('[data-rail-status]').textContent, /参考线路.*N17.*时刻表未填入/s);
-    assert.equal(form.querySelector('[data-rail-query-hint]').hidden, false);
+    assert.match(form.querySelector('[data-rail-status]').textContent, /参考线路.*N17.*未确认查询日期开行/s);
+    assert.equal(form.querySelector('[data-rail-retry-date]').hidden, false);
 
     const reference = await lookup(railQuery(ticket, '2026-11-24'), { allowReference: true });
     assert.equal(reference.railRoute.sourceService, 'N17');
@@ -506,6 +506,11 @@ test('an automatic RailGo miss leaves fields blank until the user selects an ava
     assert.deepEqual(calls, ['20261117', '20261116']);
     assert.equal(results.hidden, false);
     assert.ok(results.querySelector('.rail-stops'));
+    const warnings = form.querySelector('[data-rail-lookup-warnings]');
+    assert.equal(warnings.hidden, false);
+    assert.equal(warnings.open, false);
+    assert.match(warnings.textContent, /RailLog.*测试未返回参考资料/);
+    assert.doesNotMatch(form.querySelector('[data-rail-status]').textContent, /测试未返回参考资料/);
     assert.match(diagnostics.textContent, /G1 · 查询日期 2026-11-16 · HTTP 200/);
     assert.ok(diagnostics.querySelector('pre').textContent.includes('rundays: ["20261116"]'));
     assert.equal(diagnostics.querySelectorAll('pre').length, 1);
