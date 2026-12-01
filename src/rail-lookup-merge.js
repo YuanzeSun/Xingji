@@ -1,7 +1,8 @@
+import { sameDate } from './journey-date.js';
 import { hasFieldValue, railTimetableSource, RAILGO_REFERENCE_SOURCE } from './field-sources.js';
 import { railCompletion, railLookupDataDate, sameRailValue, sameSegmentTimetable } from './rail-lookup-model.js';
 import { railRouteNeedsSave } from './rail-route-snapshot.js';
-import { RAIL_TIMETABLE_REFERENCES } from './rail-journey.js';
+import { normalizeRailTrainsets, railJourneyMatches, sameRailStopTimes, RAIL_TIMETABLE_REFERENCES } from './rail-journey.js';
 import { RAIL_UNIT_FIELDS } from './rail-details.js';
 import { ticketFieldLocked } from './barcode-fields.js';
 
@@ -28,7 +29,16 @@ function proposedFields(record, { result, startDate, kind }) {
   return proposed;
 }
 
-export function mergeRailLookups(record, datasets) {
+export function mergeRailLookups(record, results) {
+  const journeys = results.map(({ result }) => result.railJourney);
+  const references = [record.railJourney, ...journeys]
+    .filter(journey => journey?.timetableReference && railJourneyMatches(record, journey));
+  const datasets = [...results];
+  for (const { result: { undatedUnits } } of results) {
+    if (undatedUnits && references.some(journey => sameRailStopTimes(journey, undatedUnits.railJourney))) {
+      datasets.push({ kind: RAILGO_REFERENCE_SOURCE, result: undatedUnits.units });
+    }
+  }
   const proposals = new Map();
   // When values agree, keep the provenance of the first source in this order.
   const ordered = datasets.toSorted((a, b) =>
@@ -65,17 +75,66 @@ export function mergeRailLookups(record, datasets) {
     }
     const fillsMissing = alternatives.length === 1 &&
       Object.keys(alternatives[0].values).every(key => !hasFieldValue(record[key]));
-    if (field === 'railRoute' || alternatives.length === 1 && (!populated || fillsMissing)) accepted.push(alternatives[0]);
+    if (field === 'railRoute' || fillsMissing) accepted.push(alternatives[0]);
     else conflicts.push({ field, current, choices: alternatives, populated });
   }
-  return { accepted, conflicts };
+  return { datasets, accepted, conflicts };
 }
 
-export function railLookupSource(dataset) {
+export function railLookupChanges(record, datasets, choices) {
+  const grouped = new Map();
+  for (const { dataset, values } of choices) grouped.set(dataset, { ...grouped.get(dataset), ...values });
+  const saved = railJourneyMatches(record) ? record.railJourney : null;
+  const timetableChoice = choices.find(choice => choice.values.railJourney);
+  const stockChoice = choices.find(choice => choice.values.railTrainsets);
+  const mileageChoice = choices.find(choice => choice.values.railMileage);
+  const timetable = timetableChoice?.values.railJourney || saved;
+  if (!timetable) return { grouped, timetableChanged: false };
+
+  const timetableChanged = timetableChoice && (!saved || !sameSegmentTimetable(saved, timetable, record.departureTime));
+  let journey = timetable;
+  if (timetableChoice || stockChoice) {
+    const matchingDate = candidate => candidate && sameDate(candidate.query.startDate, timetable.query.startDate);
+    const candidates = [saved, ...datasets.map(({ result }) => result.railJourney)].filter(matchingDate);
+    const stock = stockChoice?.dataset.result.railJourney;
+    const selectedIds = stockChoice?.values.railTrainsets || normalizeRailTrainsets(record.railTrainsets);
+    const selectedStock = [stock, ...candidates].find(candidate => matchingDate(candidate) &&
+      candidate.trainsets.map(stock => stock.id).join(' / ') === selectedIds);
+    const coaches = timetable.coaches || candidates.find(candidate => candidate.coaches)?.coaches;
+    const trainsets = selectedStock?.trainsets || [];
+    if (timetableChoice || trainsets !== timetable.trainsets || coaches !== timetable.coaches) {
+      journey = { ...timetable, trainsets, coupling: selectedStock?.coupling || false, coaches: coaches || '' };
+    }
+  }
+
+  const mileage = mileageChoice?.values.railMileage || record.railMileage;
+  let distanceSource;
+  if (mileage && (mileageChoice || !timetable.distanceQueriedAt)) {
+    const distanceCandidates = mileageChoice ? [mileageChoice.dataset] : datasets;
+    distanceSource = distanceCandidates.find(({ result }) => {
+      const distance = result.railJourney;
+      return distance?.distanceQueriedAt && sameRailValue('railMileage', mileage, result.railMileage) &&
+        sameRailStopTimes(timetable, distance) && (!timetable.distanceQueriedAt ||
+          timetable.stops.some((stop, index) => stop.distanceKm !== distance.stops[index].distanceKm));
+    });
+    if (distanceSource) {
+      const distance = distanceSource.result.railJourney;
+      journey = { ...journey, distanceQueriedAt: distance.distanceQueriedAt,
+        stops: timetable.stops.map((stop, index) => ({ ...stop, distanceKm: distance.stops[index].distanceKm })) };
+    }
+  }
+  if (journey !== timetable) {
+    const owner = timetableChoice?.dataset || stockChoice?.dataset || distanceSource;
+    grouped.set(owner, { ...grouped.get(owner), railJourney: journey });
+  }
+  return { grouped, timetableChanged, distanceSource };
+}
+
+export function railLookupSource(dataset, field) {
   const { result } = dataset;
   const journey = result.railJourney;
   const kind = journey ? railTimetableSource(journey) : dataset.kind || 'rail-lookup';
-  const date = journey ? railLookupDataDate(journey) : '';
+  const date = journey ? railLookupDataDate(journey, field) : '';
   const name = dataset.kind === RAILGO_REFERENCE_SOURCE ? 'RailGo 参考（开行日未确认）' : railSourceName(kind);
   return { kind, date, name };
 }

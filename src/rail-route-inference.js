@@ -94,19 +94,13 @@ async function inferFromCatalog(stops, high, options) {
   const candidates = candidateRailLines({ stops: stops.map(stop => ({ name: stop.station })) }, catalog, 25);
   const lines = await loadRailGeometries(candidates, options);
   if (!lines.length) throw new Error('未取得铁路线坐标');
-  const junctions = [local];
-  const graphData = { stationCatalog, lines, junctions };
+  const graphData = { stationCatalog, lines, junctions: [local] };
   const result = calculateRoute(stops, high, signal, graphData);
-  if (!result.legs && typeof DOMParser === 'function') {
-    // Fetch small areas around the missing transfer instead of downloading a national rail graph.
-    const positions = result.failed.flatMap(name => (result.points.get(name) || []).slice(-1));
-    const tiles = (await Promise.all(positions.map(point => fetchJunctions(point, options).catch(() => null)))).filter(Boolean);
-    if (tiles.length) {
-      junctions.push(...tiles);
-      return calculateRoute(stops, high, signal, graphData);
-    }
-  }
-  return result;
+  if (result.legs || typeof DOMParser !== 'function') return result;
+  // Try the surveyed junctions near the gap before switching networks.
+  const positions = result.failed.flatMap(name => (result.points.get(name) || []).slice(-1));
+  const tiles = (await Promise.all(positions.map(point => fetchJunctions(point, options).catch(() => null)))).filter(Boolean);
+  return tiles.length ? calculateRoute(stops, high, signal, { ...graphData, junctions: [local, ...tiles] }) : result;
 }
 
 export async function inferRailRoute(record, { fetcher = globalThis.fetch, signal } = {}) {

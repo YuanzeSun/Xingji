@@ -1,15 +1,15 @@
-import {calendarDate,sameDate} from './journey-date.js';
+import { calendarDate } from './journey-date.js';
 import { dayOffsetLabel } from './journey-days.js';
 import { escape as e } from './html.js';
-import { railQuery, railLookupDataDate, sameSegmentTimetable, sameRailValue, RAIL_LOOKUP_LABELS } from './rail-lookup-model.js';
-import { mergeRailLookups, railLookupSource, railSourceName } from './rail-lookup-merge.js';
+import { railQuery, railLookupDataDate, RAIL_LOOKUP_LABELS } from './rail-lookup-model.js';
+import { mergeRailLookups, railLookupChanges, railLookupSource, railSourceName } from './rail-lookup-merge.js';
 import { RAIL_UNIT_FIELDS } from './rail-details.js';
 import { lookupRailDetails, RAIL_DETAILS_SOURCE } from './rail-data.js';
 import { railRouteReferenceLabel } from './rail-route.js';
 import { railJourneyMarkup, railReferenceNotice } from './rail-journey-ui.js';
-import { closeRailDeparture, normalizeRailTrainsets, railJourneyMatches, railJourneyRange, sameRailStopTimes, RAIL_TIMETABLE_REFERENCES } from './rail-journey.js';
+import { closeRailDeparture, railJourneyMatches, railJourneyRange, RAIL_TIMETABLE_REFERENCES } from './rail-journey.js';
 import { lookupRailTimetableReference } from './rail-timetable-reference.js';
-import {fieldSourceBadge,fieldSourceLabel,railTimetableSource,RAILGO_REFERENCE_SOURCE} from './field-sources.js';
+import { fieldSourceBadge, fieldSourceLabel, railTimetableSource } from './field-sources.js';
 import { ticketFieldLocked } from './barcode-fields.js';
 import { inferRailRoute } from './rail-route-inference.js';
 import { RAIL_TIMETABLE_ROUTE } from './rail-route-snapshot.js';
@@ -156,9 +156,8 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
     [stop.station, stop.arrivalTime && `${calendarDate(stop.arrivalDate)} ${stop.arrivalTime} 到`,
       stop.departureTime && `${calendarDate(stop.departureDate)} ${stop.departureTime} 开`].filter(Boolean).join(' ')).join('\n');
   const choiceLabel = (dataset, field) => {
-    const { name, date } = railLookupSource(dataset);
-    const { railJourney } = dataset.result;
-    return [name, railJourney ? railLookupDataDate(railJourney, field) : date].filter(Boolean).join(' · ');
+    const { name, date } = railLookupSource(dataset, field);
+    return [name, date].filter(Boolean).join(' · ');
   };
   const reviewText = (field, fields) => {
     if (field === 'railJourney') return timetableText(fields.railJourney);
@@ -170,45 +169,7 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
   function finishLookup(datasets, choices, failed = []) {
     const record = getRecord();
     const previousElevation = record.railRoute?.elevation;
-    const saved = railJourneyMatches(record) ? record.railJourney : null;
-    const grouped = new Map();
-    for (const { dataset, values } of choices) grouped.set(dataset, { ...grouped.get(dataset), ...values });
-    const timetableChoice = choices.find(choice => choice.values.railJourney);
-    const stockChoice = choices.find(choice => choice.values.railTrainsets);
-    const mileageChoice = choices.find(choice => choice.values.railMileage);
-    const timetable = timetableChoice?.values.railJourney || saved;
-    const timetableChanged = timetableChoice && (!saved || !sameSegmentTimetable(saved, timetable, record.departureTime));
-    if (timetable && (timetableChoice || stockChoice)) {
-      const matchingDate = journey => journey && sameDate(journey.query.startDate, timetable.query.startDate);
-      const candidates = [saved, ...datasets.map(({ result }) => result.railJourney)].filter(matchingDate);
-      const stock = stockChoice?.dataset.result.railJourney;
-      const selectedIds = stockChoice?.values.railTrainsets || normalizeRailTrainsets(record.railTrainsets);
-      const selectedStock = [stock, ...candidates].find(journey => matchingDate(journey) &&
-        journey.trainsets.map(stock => stock.id).join(' / ') === selectedIds);
-      const coaches = timetable.coaches || candidates.find(journey => journey.coaches)?.coaches;
-      const trainsets = selectedStock?.trainsets || [];
-      if (timetableChoice || trainsets !== timetable.trainsets || coaches !== timetable.coaches) {
-        const owner = timetableChoice?.dataset || stockChoice.dataset;
-        grouped.get(owner).railJourney = { ...timetable, trainsets, coupling: selectedStock?.coupling || false, coaches: coaches || '' };
-      }
-    }
-    const mileage = mileageChoice?.values.railMileage || record.railMileage;
-    let distanceSource;
-    if (mileage && timetable && (mileageChoice || !timetable.distanceQueriedAt)) {
-      distanceSource = (mileageChoice ? [mileageChoice.dataset] : datasets).find(({ result }) =>
-        result.railJourney?.distanceQueriedAt && sameRailValue('railMileage', mileage, result.railMileage) &&
-        sameRailStopTimes(timetable, result.railJourney) &&
-        (!timetable.distanceQueriedAt || timetable.stops.some((stop, index) => stop.distanceKm !== result.railJourney.stops[index].distanceKm)));
-      if (distanceSource) {
-        const owner = timetableChoice?.dataset || stockChoice?.dataset || distanceSource;
-        const changes = grouped.get(owner);
-        const distance = distanceSource.result.railJourney;
-        grouped.set(owner, { ...changes, railJourney: { ...(changes?.railJourney || timetable),
-          distanceQueriedAt: distance.distanceQueriedAt,
-          stops: timetable.stops.map((stop, index) => ({ ...stop, distanceKm: distance.stops[index].distanceKm }))
-        } });
-      }
-    }
+    const { grouped, timetableChanged, distanceSource } = railLookupChanges(record, datasets, choices);
     const summaries = [];
     for (const [dataset, changes] of grouped) {
       const { kind, date: dataDate, name } = railLookupSource(dataset);
@@ -237,17 +198,9 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
       railRouteReferenceLabel(route), names.length && '线路：' + names.join('、'), ...notices, ...failed]);
   }
 
-  function reviewResults(datasets, trigger, failed = []) {
+  function reviewResults(results, trigger, failed = []) {
     const record = getRecord();
-    const references = [record.railJourney, ...datasets.map(({ result }) => result.railJourney)]
-      .filter(journey => journey?.timetableReference && railJourneyMatches(record, journey));
-    for (const { result } of [...datasets]) {
-      const undated = result.undatedUnits;
-      if (undated && references.some(journey => sameRailStopTimes(journey, undated.railJourney))) {
-        datasets.push({ kind: RAILGO_REFERENCE_SOURCE, result: undated.units });
-      }
-    }
-    const { accepted, conflicts } = mergeRailLookups(record, datasets);
+    const { datasets, accepted, conflicts } = mergeRailLookups(record, results);
     if (!conflicts.length) { finishLookup(datasets, accepted, failed); return; }
     review = { datasets, accepted, conflicts, trigger, failed };
     reviewBox.innerHTML = `<h3 tabindex="-1">核对查询差异</h3>${conflicts.map(({ field, current, choices, populated }, index) => {
@@ -454,13 +407,19 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
     resultHeading.focus({ preventScroll: true });
     resultHeading.scrollIntoView?.({ block: 'center' });
   };
-  showTimetable.addEventListener('click', jumpToTimetable);
-  infer.addEventListener('click', inferOnClick);
-  form.addEventListener('rail-route-removed', refresh);
-  retry.addEventListener('click', querySuggestedDate);
-  reviewBox.addEventListener('click', chooseReview);
-  for (const provider of providers) provider.addEventListener('click', queryHistorical);
-  button.addEventListener('click',queryOnClick); form.addEventListener('input',input); form.addEventListener('change',input); renderResult();refresh();
+  const events = new form.ownerDocument.defaultView.AbortController();
+  const listenerOptions = { signal: events.signal };
+  showTimetable.addEventListener('click', jumpToTimetable, listenerOptions);
+  infer.addEventListener('click', inferOnClick, listenerOptions);
+  form.addEventListener('rail-route-removed', refresh, listenerOptions);
+  retry.addEventListener('click', querySuggestedDate, listenerOptions);
+  reviewBox.addEventListener('click', chooseReview, listenerOptions);
+  for (const provider of providers) provider.addEventListener('click', queryHistorical, listenerOptions);
+  button.addEventListener('click', queryOnClick, listenerOptions);
+  form.addEventListener('input', input, listenerOptions);
+  form.addEventListener('change', input, listenerOptions);
+  renderResult();
+  refresh();
   const sameTime = automaticRecord?.departureTime ? automaticRecord.departureTime === getRecord().departureTime : !!(scannedRailQR || railPointsTrip);
   if (!button.disabled && sameTime) {
     let sameTrip = false;
@@ -472,15 +431,8 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
   return () => {
     disposed = true;
     request?.abort();
+    events.abort();
     clearDiagnostics();
     clearReview();
-    showTimetable.removeEventListener('click', jumpToTimetable);
-    infer.removeEventListener('click', inferOnClick);
-    form.removeEventListener('rail-route-removed', refresh);
-    retry.removeEventListener('click', querySuggestedDate);
-    for (const provider of providers) provider.removeEventListener('click', queryHistorical);
-    button.removeEventListener('click', queryOnClick);
-    form.removeEventListener('input', input);
-    form.removeEventListener('change', input);
   };
 }

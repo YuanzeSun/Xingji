@@ -88,7 +88,7 @@ export function railRoutingGraph(lines, junctions, vicinity) {
         const a = nodes[path[i - 1]], b = nodes[path[i]];
         if (!a || !b) continue;
         const length = link(a, b, name, high)?.length;
-        if (!length || length < .009) continue;
+        if (!lineIndex.size || !length || length < .009) continue;
         const start = match(a, high), end = match(b, high);
         if (!start || !end || start.edge.name !== end.edge.name ||
             distanceKm(start.position, end.position) < .75 * length ||

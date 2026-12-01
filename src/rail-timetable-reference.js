@@ -128,10 +128,9 @@ function referenceJourney(timetable, query, timetableReference, queriedAt) {
       stopMinutes: isOffset(stop.arrival) && isOffset(stop.departure) ? Math.floor((stop.departure - stop.arrival) / 60) : null
     }))
   });
-  const arrivalDate = dayDate(startDay + Math.floor(stops[to].arrival / SECONDS_PER_DAY));
-  const arrivalTime = journey.stops[to].arrivalTime;
+  const { arrivalDate, arrivalTime } = journey.stops[to];
   const railMileage = journey.distanceQueriedAt ? String(Math.round((stops[to].distanceKm - stops[from].distanceKm) * 1000) / 1000) : '';
-  return { result: { query, departureTime, arrivalDate, arrivalTime, railMileage, railJourney: journey },
+  return { timetable, result: { query, departureTime, arrivalDate: calendarDate(arrivalDate), arrivalTime, railMileage, railJourney: journey },
     signature: JSON.stringify(stops.slice(from, to + 1).map(stop => [stop.station, stop.arrival, stop.departure])) };
 }
 
@@ -160,7 +159,7 @@ export async function lookupRailTimetableReference(provider, query, departureTim
   };
   for (const timetable of timetables) {
     const candidate = match(timetable);
-    if (candidate) matches.set(candidate.signature, { result: candidate.result, timetable });
+    if (candidate) matches.set(candidate.signature, candidate);
   }
   const candidates = [...matches.values()];
   const exact = candidates.filter(candidate => candidate.result.departureTime === departureTime);
