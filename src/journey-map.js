@@ -10,6 +10,7 @@ import { savedRailwayNetwork, railwayGeometry, railwayTicketPicker } from './rai
 import { RAIL_ROUTE_SOURCE } from './rail-route.js';
 import {railLineAnnotations} from './rail-line-names.js';
 import { showRelatedTickets } from './related-tickets.js';
+import { FLIGHT_WAYPOINT_ZOOM, flightWaypointMarkup, loadFlightWaypointIndex } from './flight-waypoints.js';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const layerGroups = [
@@ -91,6 +92,15 @@ export function mountJourneyMap(container, records, { icon, options = {} }) {
       container.querySelector('.map-frame').insertAdjacentHTML('beforeend','<a class="railgo-map-credit" href="' + RAIL_ROUTE_SOURCE + '" target="_blank" rel="noopener noreferrer">RailGo</a>');
     }
     const svg = container.querySelector('.journey-map-canvas'), frame = container.querySelector('.map-frame');
+    let waypointLayer, waypointLegend, waypointKey, waypointIndex, requestedWaypoints;
+    if ((flightTracks || options.layers.includes('airway')) && geometry.routes.some(route => route.type === 'flight')) {
+      svg.insertAdjacentHTML('beforeend', '<g class="map-waypoints" aria-hidden="true"></g>');
+      waypointLayer = svg.querySelector('.map-waypoints');
+      waypointLegend = frame.querySelector('.map-legend');
+      waypointKey = frame.ownerDocument.createElement('span');
+      waypointKey.className = 'map-waypoint-key';
+      waypointKey.textContent = '参考航点';
+    }
     if (geometry.trackPath) svg.querySelector('.map-real-tracks').innerHTML = WORLD_COPIES.map(offset => '<path class="map-track" d="' + geometry.trackPath + '" transform="translate(' + offset + ',0)"/>').join('');
     const basemap=createMapBasemap(container.querySelector('.map-base-canvas'));
     if(bitmap&&!basemap)svg.insertAdjacentHTML('afterbegin',background());
@@ -195,7 +205,26 @@ export function mountJourneyMap(container, records, { icon, options = {} }) {
         }
       }
       svg.querySelector('.map-labels').innerHTML = labels.join('');
-      if(railway)svg.querySelector('.map-rail-line-names').innerHTML=railLineAnnotations(railLabels,viewport,width,height,occupied,Math.min(20,labelLimit-labels.length)).map(row=>`<g class="rail-line-name" data-rail-line-name="${e(row.name)}" transform="translate(${row.point})"><text x="${row.label.dx*unit}" y="${row.label.dy*unit}" font-size="${row.label.fontSize*unit}" stroke-width="${3*unit}">${e(row.name)}</text></g>`).join('');
+      if (railway) {
+        const lines = railLineAnnotations(railLabels, viewport, width, height, occupied, Math.min(20, labelLimit - labels.length));
+        svg.querySelector('.map-rail-line-names').innerHTML = lines.map(row => `<g class="rail-line-name" data-rail-line-name="${e(row.name)}" transform="translate(${row.point})"><text x="${row.label.dx * unit}" y="${row.label.dy * unit}" font-size="${row.label.fontSize * unit}" stroke-width="${3 * unit}">${e(row.name)}</text></g>`).join('');
+        occupied.push(...lines.map(row => row.label.box));
+      }
+      if (waypointLayer) {
+        const flightRoutes = viewport.zoom < FLIGHT_WAYPOINT_ZOOM ? [] : visibleRoutes.filter(route => route.type === 'flight' && active(route));
+        if (flightRoutes.length && !requestedWaypoints) {
+          requestedWaypoints = true;
+          loadFlightWaypointIndex().then(index => {
+            waypointIndex = index;
+            if (alive) scheduleDraw(true);
+          }).catch(() => {});
+        }
+        occupied.push([width - 65, 8, width - 8, 150], [8, height - 55, Math.min(width, 310), height], [width - 75, height - 38, width, height]);
+        const markup = flightWaypointMarkup(waypointIndex, flightRoutes, viewport, width, height, occupied);
+        waypointLayer.innerHTML = markup;
+        if (markup && !waypointKey.isConnected) waypointLegend.append(waypointKey);
+        if (!markup) waypointKey.remove();
+      }
     }
     function zoom(factor, anchor = [width / 2, height / 2], base = viewport, currentAnchor = anchor, interactive = false) {
       options.userMoved = true;

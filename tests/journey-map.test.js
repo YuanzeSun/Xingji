@@ -2,12 +2,28 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRecord } from '../src/model.js';
 import { mapPoint, journeyNetwork, routeArc, networkGeometry } from '../src/journey-map-model.js';
-import { longitudeCenter } from '../src/geo.js';
+import { longitudeCenter, projectPoint } from '../src/geo.js';
+import { FLIGHT_WAYPOINT_ZOOM, flightWaypointMarkup, indexFlightWaypoints } from '../src/flight-waypoints.js';
 import { LAND_PATH, PROVINCE_PATH, COUNTRY_PATH, MAP_REFERENCE } from '../src/data/map-reference.js';
 import { railwayGeometry } from '../src/railway-network.js';
 
 const rail = (extra = {}) => createRecord({ id: 'rail', origin: '清河', destination: '上海虹桥', departureDate: '2025-08-16', service: 'G103', ...extra });
 const flight = (extra = {}) => createRecord({ id: 'flight', type: 'flight', template: 'air-boarding-pass', origin: '首都国际机场', destination: '东京羽田', departureDate: '2026-01-01', service: 'CA181', ...extra });
+
+test('reference waypoints appear at close zoom near the visible pieces of a wrapped flight track', () => {
+  const index = indexFlightWaypoints([
+    ['WEST', 179, 40], ['EAST', -179, 40], ['GAP', 179.99, 40], ['FAR', -179, 46],
+  ]);
+  const [, y] = projectPoint([0, 40]);
+  const routes = [{ offset: 1000, projectedSegments: [[[-4, y], [-2, y]], [[2, y], [4, y]]] }];
+  const viewport = { x: 1000, y, zoom: FLIGHT_WAYPOINT_ZOOM };
+  const render = (zoom, paths = routes) => flightWaypointMarkup(index, paths, { ...viewport, zoom }, 1000, 600, []);
+  assert.equal(render(viewport.zoom - 1), '');
+  assert.equal(render(viewport.zoom, []), '');
+  const markup = render(viewport.zoom);
+  assert.match(markup, />WEST<.*>EAST</);
+  assert.doesNotMatch(markup, /GAP|FAR/);
+});
 
 test('map endpoints use verified cities and airport identities; ambiguous or conflicting places stay unplotted', () => {
   assert.equal(mapPoint(rail(), 'origin').id, 'city:北京');
