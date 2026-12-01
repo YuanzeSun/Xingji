@@ -11,6 +11,7 @@ import { normalizeRailTrainsets, railJourneyMatches, railJourneyRange, sameRailS
 import { lookupRailTimetableReference } from './rail-timetable-reference.js';
 import {fieldSourceBadge,fieldSourceLabel,railTimetableSource,RAILGO_REFERENCE_SOURCE} from './field-sources.js';
 import { ticketFieldLocked } from './barcode-fields.js';
+import { inferRailRoute } from './rail-route-inference.js';
 import { RAIL_TIMETABLE_ROUTE } from './rail-route-snapshot.js';
 import { queryRailElevation } from './rail-elevation.js';
 
@@ -79,7 +80,7 @@ export function railTimetableMarkup(record) {
     </section>`;
 }
 export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = lookupRailDetails, lookupReference = lookupRailTimetableReference,
-  inferRoute = (record, options) => import('./rail-route-inference.js').then(({ inferRailRoute }) => inferRailRoute(record, options)),
+  inferRoute = inferRailRoute,
   pickRoute, loadElevation = queryRailElevation, scannedRail, scannedRailQR, railPointsTrip, onPending }) {
   const section = form.querySelector('.rail-lookup');
   if (!section) return () => {};

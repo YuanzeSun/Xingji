@@ -4,6 +4,7 @@ import { railGcj02Point } from './rail-projection.js';
 import { isRailCoordinate, normalizeRailRoute, railStationKey, RAIL_TIMETABLE_ROUTE } from './rail-route-snapshot.js';
 import { railRoutingGraph, routeTimetable } from './rail-routing-graph.js';
 import { isHighSpeedRailName, prefersHighSpeedTrack } from './rail-details.js';
+import { loadRailNetwork, railNetworkJunctions } from './rail-network-data.js';
 
 async function fetchJunctions(point, { fetcher, signal }) {
   const [lon, lat] = point;
@@ -41,20 +42,22 @@ async function fetchJunctions(point, { fetcher, signal }) {
   return [stations, points, routes];
 }
 
-function calculateRoute(stops, stationCatalog, lines, junctions, high, signal) {
+function calculateRoute(stops, high, signal, { stationCatalog, lines = [], junctions = [], network }) {
   const points = new Map(), requested = new Set(stops.map(stop => railStationKey(stop.station)));
   const add = (name, point) => {
     if (!requested.has(name) || !isRailCoordinate(point)) return;
     if (!points.has(name)) points.set(name, []);
     points.get(name).push(point);
   };
-  for (const feature of stationCatalog.features) add(railStationKey(feature.properties?.name), feature.geometry?.coordinates);
+  for (const feature of stationCatalog?.features || []) add(railStationKey(feature.properties?.name), feature.geometry?.coordinates);
   for (const [stations] of junctions) for (const [name, lon, lat] of stations) add(name, [lon, lat]);
+  for (const [name, lon, lat] of network?.stations || []) add(railStationKey(name), [lon, lat]);
   const anchors = [...points.values()].flat();
   if (!anchors.length) return { failed: [...requested], reason: '未定位车站', points };
   const [lon, lat] = [0, 1].map(axis => anchors.map(point => point[axis]));
   const [west, east, south, north] = [Math.min(...lon) - .85, Math.max(...lon) + .85, Math.min(...lat) - .85, Math.max(...lat) + .85];
-  const graph = railRoutingGraph(lines, junctions, ([x, y]) => x >= west && x <= east && y >= south && y <= north);
+  const vicinity = ([x, y]) => x >= west && x <= east && y >= south && y <= north;
+  const graph = railRoutingGraph(lines, network ? [railNetworkJunctions(network, vicinity)] : junctions, vicinity);
   return { ...routeTimetable(graph, stops, points, high, { findAlternatives: true, signal }), points };
 }
 
@@ -79,12 +82,9 @@ function inferredGeometry(legs, stops) {
   };
 }
 
-export async function inferRailRoute(record, { fetcher = globalThis.fetch, signal } = {}) {
-  if (!railJourneyMatches(record) || record.railRoute) throw new Error('需要时刻表且当前没有线路图');
-  const { stops } = railJourneyRange(record.railJourney);
-  if (stops.length < 2) throw new Error('时刻表缺少乘坐区间');
-  const options = { fetcher, signal };
-  const [catalog, stations, local] = await Promise.all([
+async function inferFromCatalog(stops, high, options) {
+  const { fetcher, signal } = options;
+  const [catalog, stationCatalog, local] = await Promise.all([
     railLineCatalog(options), railStationCatalog(options),
     fetcher.call(globalThis, './rail-routing/junctions.json', { signal }).then(response => {
       if (!response.ok) throw new Error('铁路网资料未能加载');
@@ -94,19 +94,39 @@ export async function inferRailRoute(record, { fetcher = globalThis.fetch, signa
   const candidates = candidateRailLines({ stops: stops.map(stop => ({ name: stop.station })) }, catalog, 25);
   const lines = await loadRailGeometries(candidates, options);
   if (!lines.length) throw new Error('未取得铁路线坐标');
-  const high = prefersHighSpeedTrack(record.service, record.railModel);
   const junctions = [local];
-  let result = calculateRoute(stops, stations, lines, junctions, high, signal);
+  const graphData = { stationCatalog, lines, junctions };
+  const result = calculateRoute(stops, high, signal, graphData);
   if (!result.legs && typeof DOMParser === 'function') {
     // Fetch small areas around the missing transfer instead of downloading a national rail graph.
     const positions = result.failed.flatMap(name => (result.points.get(name) || []).slice(-1));
     const tiles = (await Promise.all(positions.map(point => fetchJunctions(point, options).catch(() => null)))).filter(Boolean);
     if (tiles.length) {
       junctions.push(...tiles);
-      result = calculateRoute(stops, stations, lines, junctions, high, signal);
+      return calculateRoute(stops, high, signal, graphData);
+    }
+  }
+  return result;
+}
+
+export async function inferRailRoute(record, { fetcher = globalThis.fetch, signal } = {}) {
+  if (!railJourneyMatches(record) || record.railRoute) throw new Error('需要时刻表且当前没有线路图');
+  const { stops } = railJourneyRange(record.railJourney);
+  if (stops.length < 2) throw new Error('时刻表缺少乘坐区间');
+  const options = { fetcher, signal };
+  const high = prefersHighSpeedTrack(record.service, record.railModel);
+  let result = await inferFromCatalog(stops, high, options).catch(error => ({ error }));
+  signal?.throwIfAborted();
+  if (!result.legs) {
+    const network = await loadRailNetwork(options).catch(() => null);
+    signal?.throwIfAborted();
+    if (network) {
+      const fallback = calculateRoute(stops, high, signal, { network });
+      if (fallback.legs || result.error) result = fallback;
     }
   }
   signal?.throwIfAborted();
+  if (result.error) throw result.error;
   if (!result.legs) throw new Error(`${result.failed.join(' → ')} · ${result.reason}`);
   const { origin, destination } = record.railJourney.query;
   const queriedAt = new Date().toISOString();

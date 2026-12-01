@@ -1,11 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { JSDOM } from 'jsdom';
 import { createRecord } from '../src/model.js';
 import { savedRailwayNetwork, uniqueRailEdges, railwayGeometry, railwayTicketPicker } from '../src/railway-network.js';
 import { railMapPoint } from '../src/rail-projection.js';
 import { mountJourneyMap } from '../src/journey-map.js';
 import { railRoutingGraph, routeTimetable } from '../src/rail-routing-graph.js';
+import { inferRailRoute } from '../src/rail-route-inference.js';
+import { journeyDate } from '../src/journey-date.js';
 import { ticketDetailsMarkup } from '../src/ticket-details.js';
 import { demoRecords } from '../src/demo.js';
 
@@ -66,6 +69,31 @@ test('timetable routing prefers the right line class and refuses a missing throu
   assert.equal(routeTimetable(graph, [steps[0], { station: '乙' }], sites, false).mileageComparisons[0].mileage, null);
   const disconnected = [regular, high].map((line, i) => ({ ...line, segments: [i ? [[116, 39.12], north] : [south, [116, 39.08]]] }));
   assert.deepEqual(routeTimetable(railRoutingGraph(disconnected, [], () => true), steps, sites, false).failed, ['甲', '乙']);
+});
+
+test('the bundled railway network can route G674 through Lanzhou West and Tongwei when the catalog is unavailable', async () => {
+  const names = '西宁 兰州西 通渭 秦安 天水南 宝鸡南 西安北 渭南北 华山北 灵宝西 渑池南 巩义南 郑州东 新乡东 邯郸东 石家庄 定州东 保定东 北京西'.split(' ');
+  const distances = [0, 188, 362, 418, 458, 591, 758, 822, 880, 968, 1075, 1190, 1284, 1351, 1521, 1697, 1777, 1840, 1979];
+  const arrivals = '13:42 14:38 14:59 15:16 16:00 16:47 17:07 17:26 17:44 18:14 18:44 19:15 19:43 20:26 21:07 21:34 21:57 22:55'.split(' ');
+  const departures = '12:47 13:48 14:40 15:02 15:19 16:02 16:51 17:09 17:28 17:46 18:17 18:46 19:23 19:45 20:28 21:11 21:39 22:15'.split(' ');
+  const date = journeyDate('2026-08-19'), service = 'G674';
+  const origin = names[0], destination = names.at(-1);
+  const ticket = record({ service, origin, destination, departureDate: date, railJourney: {
+    query: { trainNum: service, origin, destination, startDate: date, boardingDate: date },
+    stops: names.map((station, i) => ({ station, distanceKm: distances[i],
+      arrivalDate: i ? date : '', arrivalTime: arrivals[i - 1],
+      departureDate: departures[i] ? date : '', departureTime: departures[i]
+    })), queriedAt: '2026-12-01T00:00:00Z'
+  } });
+  const [candidate] = await inferRailRoute(ticket, { fetcher: async url => url === './rail-playground/network.json.gz'
+    ? new Response(await readFile(new URL('../public/rail-playground/network.json.gz', import.meta.url)))
+    : new Response(null, { status: 503 }) });
+  assert.deepEqual(candidate.route.stops.map(stop => stop.name), names);
+  assert.ok(candidate.route.lineLabels.some(line => line.name === '徐兰高速线'));
+  assert.ok(candidate.route.lineLabels.some(line => line.name === '京广高速线'));
+  assert.equal(candidate.mileageComparisons[1].mileage, 174);
+  assert.ok(Math.abs(candidate.mileageComparisons[1].length - 174) < 3);
+  assert.ok(candidate.totalDeviationKm < -50);
 });
 
 test('track union removes repeats, reversed geometry and differently sampled partial overlaps without merging separate tracks', () => {

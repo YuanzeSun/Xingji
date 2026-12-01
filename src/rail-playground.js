@@ -1,4 +1,3 @@
-import { gunzipSync, strFromU8 } from 'fflate';
 import { bindSuggestionPicker } from './airport-picker.js';
 import { bindDetailMapControls, detailMapControls } from './detail-map-controls.js';
 import { LAND_PATH, COUNTRY_PATH, PROVINCE_PATH } from './data/map-reference.js';
@@ -9,6 +8,7 @@ import { createMapBasemap } from './map-basemap.js';
 import { railMapPoint } from './rail-projection.js';
 import { railRouteMatches, railStationKey, RAIL_NETWORK_SOURCE } from './rail-route-snapshot.js';
 import { buildRailGraph, railRoutes } from './rail-playground-routing.js';
+import { loadRailNetwork } from './rail-network-data.js';
 
 const countryBounds = [projectPoint([73, 54]), projectPoint([135, 18])];
 const km = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 1 });
@@ -34,10 +34,8 @@ function networkTiles(lines) {
   return [...tiles.values()];
 }
 
-function loadNetwork(doc) {
-  networkRequest ??= fetch(new URL('rail-playground/network.json.gz', doc.baseURI)).then(async response => {
-    if (!response.ok) throw new Error('铁路底图加载失败');
-    const data = JSON.parse(strFromU8(gunzipSync(new Uint8Array(await response.arrayBuffer()))));
+function loadNetwork() {
+  networkRequest ??= loadRailNetwork().then(data => {
     const graph = buildRailGraph(data);
     const lines = [...data.edges.map(edge => edge[4]), ...data.extra].map(coordinates => {
       const points = [];
@@ -231,7 +229,7 @@ export function mountRailPlayground(root, records) {
 
   function load() {
     updateStatus();
-    loadNetwork(root.ownerDocument).then(data => {
+    loadNetwork().then(data => {
       if (events.signal.aborted) return;
       network = data;
       if (canvasContext) drawing = data.tiles.map(({ paths, ...tile }) => ({ ...tile, path: new view.Path2D(paths.join('')) }));
