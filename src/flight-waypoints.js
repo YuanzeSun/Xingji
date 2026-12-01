@@ -20,7 +20,7 @@ export function indexFlightWaypoints(points) {
 
 let loading;
 export function loadFlightWaypointIndex() {
-  loading ??= fetch('./flight-waypoints/points.json').then(response => {
+  loading ??= fetch('./flight-waypoints/china.json').then(response => {
     if (!response.ok) throw new Error('未能读取航点');
     return response.json();
   }).then(indexFlightWaypoints).catch(error => {

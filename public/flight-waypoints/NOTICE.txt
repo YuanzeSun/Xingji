@@ -1,5 +1,8 @@
-640 Version - data cycle 2013.10, build 20131334, metadata AwyXP700.  Copyright © 2013, Robin A. Peel (robin@x-plane.com).   This data is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.  This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.  You should have received a copy of the GNU General Public License along with this program ("AptNavGNULicence.txt"); if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307, USA.
+Source: Civil Aviation Administration of China, AIP China ENR 4.4, Name-code
+designators for significant points, effective 2025-12-24 16:00 UTC.
+Source PDF mirror: https://yinlei.org/x-plane10/doc/ENR.pdf (pages 782–822).
+Source PDF SHA-256: 1fa96b86bcbf1ccc4c1bdb55b7d6b925f525a4e89449f98127c3de7689b65c5b
 
-Source: https://gitlab.com/flightgear/fgdata/-/raw/e6c31a1942262085021e5952f7a48e1063c9419a/Navaids/awy.dat.gz
-Modifications: extracted named airway endpoints, deduplicated, rounded coordinates, and converted to JSON. Rebuild with scripts/update-flight-waypoints.py.
-This dataset is distributed separately under GPL-2.0-or-later. See COPYING.txt.
+This reference layer contains 1,472 published waypoint identifiers and their
+coordinates converted to decimal degrees. Rebuild with:
+python scripts/update-flight-waypoints.py ENR.pdf --pages 782 822

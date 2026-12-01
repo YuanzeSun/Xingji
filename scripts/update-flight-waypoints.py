@@ -1,42 +1,59 @@
-"""Rebuild the independently licensed aviation reference layer from FlightGear."""
+"""Extract reference waypoints from the AIP China ENR 4.4 PDF using pdfplumber."""
 
-import gzip
+import argparse
 import json
 import re
 from pathlib import Path
-from urllib.request import urlopen
+
+import pdfplumber
 
 
-ROOT = Path(__file__).resolve().parents[1]
-OUTPUT = ROOT / "public/flight-waypoints"
-SOURCE = "https://gitlab.com/flightgear/fgdata/-/raw/e6c31a1942262085021e5952f7a48e1063c9419a/Navaids/awy.dat.gz"
+OUTPUT = Path(__file__).resolve().parents[1] / "public/flight-waypoints/china.json"
+SECTION = re.compile(r"ENR\s*4\.4\s*-\s*(\d+)")
+DESIGNATOR = re.compile(r"[A-Z][A-Z0-9]{4}")
+POSITION = re.compile(r"([NS])(\d{2})°(\d{2})′(\d{2})″\s+([EW])(\d{3})°(\d{2})′(\d{2})″")
 
-with urlopen(SOURCE, timeout=30) as response:
-    rows = gzip.decompress(response.read()).decode("latin-1").splitlines()
 
-waypoints = set()
-for row in rows[3:]:
-    columns = row.split()
-    if len(columns) != 10:
-        continue
-    for index in (0, 3):
-        name, lat, lon = columns[index:index + 3]
-        if re.fullmatch(r"(?=.*[A-Z])[A-Z0-9]{2,5}", name):
-            waypoints.add((name, round(float(lon), 4), round(float(lat), 4)))
+def degrees(direction, whole, minutes, seconds):
+    value = int(whole) + int(minutes) / 60 + int(seconds) / 3600
+    return round(-value if direction in "SW" else value, 6)
 
-if len(waypoints) < 25_000 or "GNU General Public License" not in rows[1]:
-    raise ValueError("Unexpected FlightGear source")
 
-OUTPUT.mkdir(parents=True, exist_ok=True)
-serialized = [json.dumps(point, separators=(",", ":")) for point in sorted(waypoints)]
-points = ",\n".join(",".join(serialized[i:i + 32]) for i in range(0, len(serialized), 32))
-(OUTPUT / "points.json").write_text("[\n" + points + "\n]\n", encoding="utf-8", newline="\n")
-(OUTPUT / "NOTICE.txt").write_text(
-    f"{rows[1]}\n\n"
-    f"Source: {SOURCE}\n"
-    "Modifications: extracted named airway endpoints, deduplicated, rounded coordinates, "
-    "and converted to JSON. Rebuild with scripts/update-flight-waypoints.py.\n"
-    "This dataset is distributed separately under GPL-2.0-or-later. See COPYING.txt.\n",
-    encoding="utf-8", newline="\n",
-)
-print(f"{len(waypoints)} waypoints")
+def extract(pdf, pages):
+    selected = pdf.pages if pages is None else pdf.pages[pages[0] - 1:pages[1]]
+    points = {}
+    section_page = 0
+    for page in selected:
+        section = SECTION.search((page.extract_text() or "")[:130])
+        if not section:
+            page.close()
+            if section_page:
+                break
+            continue
+        section_page += 1
+        if int(section[1]) != section_page:
+            raise ValueError(f"Missing ENR 4.4 page {section_page}")
+        for row in page.extract_table()[1:]:
+            for name, coordinates in (row[:2], row[3:5]):
+                if not name and not coordinates:
+                    continue
+                position = POSITION.fullmatch(coordinates or "")
+                if not DESIGNATOR.fullmatch(name or "") or not position or name in points:
+                    raise ValueError(f"Unexpected ENR 4.4 entry on page {section_page}: {name!r}")
+                points[name] = (degrees(*position.groups()[4:]), degrees(*position.groups()[:4]))
+        page.close()
+    if not points:
+        raise ValueError("No ENR 4.4 waypoints found")
+    return points
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("pdf", type=Path)
+    parser.add_argument("--pages", nargs=2, type=int, metavar=("FIRST", "LAST"))
+    args = parser.parse_args()
+    with pdfplumber.open(args.pdf) as source:
+        points = extract(source, args.pages)
+    rows = [json.dumps([name, *points[name]], separators=(",", ":")) for name in sorted(points)]
+    OUTPUT.write_text("[\n" + ",\n".join(rows) + "\n]\n", encoding="utf-8", newline="\n")
+    print(f"{len(points)} reference waypoints")
