@@ -91,8 +91,8 @@ export function railDetails(payload, query, queriedAt = new Date().toISOString()
     queriedAt,
     stops
   });
-  if (undated) throw Object.assign(undatedError, { undatedUnits: { railJourney, units } });
   const model=parseRailGoModel(clean(row.car));
+  if (undated) throw Object.assign(undatedError, { undatedUnits: { railJourney, units, railModel: model.model } });
   return { query, ...units, railModel:model.model, railPowerSupply:model.powerSupply, departureTime:stops[from].departureTime, arrivalDate:calendarDate(stops[to].arrivalDate), arrivalTime:stops[to].arrivalTime, railJourney };
 }
 export const RAIL_LOOKUP_LABELS = {

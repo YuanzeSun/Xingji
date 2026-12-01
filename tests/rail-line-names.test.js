@@ -5,6 +5,8 @@ import {railWgs84Point,railMapPoint} from '../src/rail-projection.js';
 import {normalizeRailRoute} from '../src/rail-route-snapshot.js';
 import {createRecord,archive,readArchive} from '../src/model.js';
 import {savedRailwayNetwork,railwayGeometry} from '../src/railway-network.js';
+import {lookupRailDetails} from '../src/rail-data.js';
+import {railQuery} from '../src/rail-lookup-model.js';
 
 const a=[116,39],b=[116.2,39],c=[116.4,39];
 const geometry=()=>({segments:[[a,b,c]],stops:[{name:'甲站',coordinates:a},{name:'乙站',coordinates:b},{name:'丙站',coordinates:c}]});
@@ -18,6 +20,38 @@ test('line names require sustained geometric agreement rather than matching stat
   assert.deepEqual(matchRailLineNames(shape,[sources[2]]),[]);
   assert.deepEqual(matchRailLineNames(shape,[line('歧义甲线',[a,c],['甲站','丙站']),line('歧义乙线',[a,c],['甲站','丙站'])]),[]);
   assert.deepEqual(matchRailLineNames(shape,[line('仅站前共线',[a,[116.03,39]],['甲站','丙站'])]),[]);
+});
+
+test('track class breaks near-ties between parallel lines when both stops and track agree', async () => {
+  const shape = { service: 'D100', segments: [[a, b]], stops: [{ name: '甲', coordinates: a }, { name: '乙', coordinates: b }] };
+  const stations = ['甲', '乙'];
+  const high = line('试验客专', [a, b], stations), regular = line('试验线', [a, b], stations);
+  assert.deepEqual(matchRailLineNames(shape, [high, regular]), []);
+  assert.deepEqual(matchRailLineNames(shape, [high, regular], true).map(label => label.name), ['试验客专']);
+  assert.deepEqual(matchRailLineNames(shape, [high, { ...regular, name: '另一客专' }], true), []);
+  const offset = line('试验客专', [[116, 39.0005], [116.2, 39.0005]], stations);
+  assert.deepEqual(matchRailLineNames(shape, [offset, regular], true).map(label => label.name), ['试验线']);
+
+  const record = createRecord({ type:'rail', service: shape.service, origin: '甲', destination: '乙', departureDate: '2026-07-06',
+    railRoute: { ...shape, origin: '甲', destination: '乙', queriedAt: '2026-11-17T01:00:00Z' } });
+  const catalog = { H: { name: high.name, stations }, R: { name: regular.name, stations } };
+  const calls = [];
+  const fetcher = async input => {
+    const url = new URL(input);
+    calls.push(url.pathname);
+    if (url.pathname.endsWith('getTrainMain')) return Response.json({ success: true, data: {
+      numberFull: ['D100'], car: 'CR200J3', rundays: [], timetable: [
+        { station: '甲', day: 0, depart: '12:00' }, { station: '乙', day: 0, arrive: '12:20' }
+      ]
+    } });
+    if (url.pathname.endsWith('rails.json')) return Response.json(catalog);
+    return Response.json({ features: [{ geometry: { type: 'LineString', coordinates: high.segments[0] } }] });
+  };
+  const result = await lookupRailDetails(railQuery(record), { railRoute: record.railRoute, fetcher });
+  assert.deepEqual(result.railRoute.lineLabels.map(label => label.name), ['试验线']);
+  assert.deepEqual(result.railRoute.segments, record.railRoute.segments);
+  assert.equal(result.railJourney, undefined);
+  assert.equal(calls.some(path => path.endsWith('mapLine')), false);
 });
 
 test('catalog directions are deduplicated, source downloads are bounded and cached, and name failure keeps the route',async()=>{

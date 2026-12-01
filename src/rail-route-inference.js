@@ -2,9 +2,8 @@ import { candidateRailLines, loadRailGeometries, railLineCatalog, railStationCat
 import { railJourneyMatches, railJourneyRange } from './rail-journey.js';
 import { railGcj02Point } from './rail-projection.js';
 import { isRailCoordinate, normalizeRailRoute, railStationKey, RAIL_TIMETABLE_ROUTE } from './rail-route-snapshot.js';
-import { isHighSpeedRailName, railRoutingGraph, routeTimetable } from './rail-routing-graph.js';
-
-const regularModel = /^CR200J/i;
+import { railRoutingGraph, routeTimetable } from './rail-routing-graph.js';
+import { isHighSpeedRailName, prefersHighSpeedTrack } from './rail-details.js';
 
 async function fetchJunctions(point, { fetcher, signal }) {
   const [lon, lat] = point;
@@ -95,7 +94,7 @@ export async function inferRailRoute(record, { fetcher = globalThis.fetch, signa
   const candidates = candidateRailLines({ stops: stops.map(stop => ({ name: stop.station })) }, catalog, 25);
   const lines = await loadRailGeometries(candidates, options);
   if (!lines.length) throw new Error('未取得铁路线坐标');
-  const high = /^[GDC]/i.test(record.service) && !regularModel.test(record.railModel || '');
+  const high = prefersHighSpeedTrack(record.service, record.railModel);
   const junctions = [local];
   let result = calculateRoute(stops, stations, lines, junctions, high, signal);
   if (!result.legs && typeof DOMParser === 'function') {

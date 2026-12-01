@@ -2,11 +2,11 @@ import { distanceKm } from './geo.js';
 import { MinQueue } from './min-queue.js';
 import { calendarDate } from './journey-date.js';
 import { railStationKey } from './rail-route-snapshot.js';
+import { isHighSpeedRailName } from './rail-details.js';
 
 const CELL = .008;
 const cell = value => Math.floor(value / CELL);
 const interpolate = (a, b, t) => [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
-export const isHighSpeedRailName = name => /高速|客专|客运专线|城际/.test(name);
 
 function indexPoint(index, point, item) {
   const key = cell(point[0]) + ',' + cell(point[1]);

@@ -1,4 +1,5 @@
 import {railWgs84Point,railMapPoint} from './rail-projection.js';
+import { isHighSpeedRailName, prefersHighSpeedTrack } from './rail-details.js';
 
 export const RAIL_LINE_SOURCE='https://fog.vicc.wang/rails';
 const origin='https://fog.vicc.wang',caches=new WeakMap();
@@ -34,14 +35,17 @@ function distanceToSegment(point,a,b) {
   const t=length?Math.max(0,Math.min(1,((point[0]-a[0])*cos*dx+(point[1]-a[1])*dy)/length)):0;
   return Math.hypot((point[0]-a[0])*cos-t*dx,point[1]-a[1]-t*dy)*111.32;
 }
-function nearestLine(coordinates,index) {
+function nearestLine(coordinates,index,preferred) {
   const point=railWgs84Point(coordinates),[x,y]=cell(point),distances=new Map();
   for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)for(const segment of index.get((x+dx)+','+(y+dy))||[]){
     const distance=distanceToSegment(point,segment.a,segment.b);
     if(distance<.12&&distance<(distances.get(segment.name)??Infinity))distances.set(segment.name,distance);
   }
   const sorted=[...distances].sort((a,b)=>a[1]-b[1]);
-  return sorted.length&&(!sorted[1]||sorted[1][1]-sorted[0][1]>.01)?sorted[0][0]:'';
+  if (!sorted.length) return '';
+  if (!sorted[1] || sorted[1][1] - sorted[0][1] > .01) return sorted[0][0];
+  const tied = sorted.filter(([name, distance]) => distance - sorted[0][1] <= .01 && preferred.has(name));
+  return tied.length === 1 ? tied[0][0] : '';
 }
 function samples(segments) {
   const result=[];let base=0;
@@ -61,22 +65,24 @@ function samples(segments) {
   return result;
 }
 
-// Station membership only narrows downloads. A name is assigned after a sustained
-// geometric match in WGS84, not inferred from a train prefix or its endpoints.
-export function matchRailLineNames(geometry,lines) {
+// Use the train's likely track class only to break near-ties between geometric matches.
+export function matchRailLineNames(geometry,lines,highSpeed) {
   const index=lineIndex(lines),runs=[];
+  const preferred = new Set();
+  const minimums = lines.map(line => {
+    const common = geometry.stops.filter(stop => line.stations?.some(name => station(name) === station(stop.name)));
+    if (common.length >= 2 && isHighSpeedRailName(line.name) === highSpeed) preferred.add(line.name);
+    const minimum = common.length >= 2 ? Math.max(12, km(common[0].coordinates, common.at(-1).coordinates) * .2) : 40;
+    return { name: line.name, minimum };
+  });
   for(const point of samples(geometry.segments)){
-    const name=nearestLine(point.coordinates,index),previous=runs.at(-1);
+    const name=nearestLine(point.coordinates,index,preferred),previous=runs.at(-1);
     if(name&&previous?.name===name)previous.points.push(point);
     else runs.push({name,points:[point]});
   }
   const matched=new Map();
   for(const run of runs)if(run.name)matched.set(run.name,(matched.get(run.name)||0)+run.points.at(-1).distance-run.points[0].distance);
-  const accepted=new Set(lines.filter(line=>{
-    const common=geometry.stops.filter(stop=>line.stations?.some(name=>station(name)===station(stop.name)));
-    const minimum=common.length>=2?Math.max(12,km(common[0].coordinates,common.at(-1).coordinates)*.2):40;
-    return (matched.get(line.name)||0)>=minimum;
-  }).map(line=>line.name));
+  const accepted=new Set(minimums.filter(({ name, minimum }) => (matched.get(name) || 0) >= minimum).map(line=>line.name));
   const labels=[];
   for(const run of runs){
     const length=run.points.at(-1).distance-run.points[0].distance;
@@ -128,7 +134,8 @@ export async function loadRailLineNames(route,options={}) {
   if(options.signal?.aborted)return route;
   const lines=await loadRailGeometries(candidateRailLines(route,catalog),options);
   if(!lines.length||options.signal?.aborted)return route;
-  return {...route,lineLabels:matchRailLineNames(route,lines),...(route.fullRoute?{fullRoute:{...route.fullRoute,lineLabels:matchRailLineNames(route.fullRoute,lines)}}:{})};
+  const highSpeed = route.service ? prefersHighSpeedTrack(route.service, options.railModel) : undefined;
+  return {...route,lineLabels:matchRailLineNames(route,lines,highSpeed),...(route.fullRoute?{fullRoute:{...route.fullRoute,lineLabels:matchRailLineNames(route.fullRoute,lines,highSpeed)}}:{})};
 }
 
 export function railLineAnnotations(labels,viewport,width,height,occupied=[],limit=20) {

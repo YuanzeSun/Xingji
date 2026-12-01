@@ -132,11 +132,12 @@ function retainLineLabels(route, saved) {
   if (!route.lineLabels?.length && saved.lineLabels?.length) route.lineLabels = structuredClone(saved.lineLabels);
 }
 
-export async function lookupRailDetails(query, { fetcher = globalThis.fetch, signal, enrich = true, railRoute = '', railJourney = '', allowReference = false, onTimetableResponse } = {}) {
+export async function lookupRailDetails(query, { fetcher = globalThis.fetch, signal, enrich = true, railRoute = '', railJourney = '', railModel, allowReference = false, onTimetableResponse } = {}) {
   const options = { fetcher, signal };
   const routeRecord = { type: 'rail', service: query.trainNum, origin: query.origin, destination: query.destination };
   const previousRoute = railRouteMatches(routeRecord, railRoute) ? railRoute : null;
   const hasProviderRoute = previousRoute && !previousRoute.source;
+  const needsLineNames = hasProviderRoute && !previousRoute.lineLabels?.length;
   const renumbering = enrich ? await railRenumbering(query) : undefined;
   const url = new URL('https://rg-api.zenglingkun.cn/api/v2/getTrainMain');
   url.search = new URLSearchParams({ trainNum: query.trainNum, date: query.date });
@@ -147,15 +148,16 @@ export async function lookupRailDetails(query, { fetcher = globalThis.fetch, sig
     });
     result = railDetails(payload, query, undefined, { allowReference });
   } catch (error) {
-    if (signal?.aborted || !enrich || !(error?.undatedUnits || renumbering && !hasProviderRoute)) throw error;
+    if (signal?.aborted || !enrich || !(error?.undatedUnits || needsLineNames || renumbering && !hasProviderRoute)) throw error;
     timetableError = error;
     result = { query, undatedUnits: error.undatedUnits };
   }
   const journey = result.railJourney;
   const reference = journey?.query.referenceFor;
-  if (!enrich || (reference && !renumbering)) return result;
+  if (!enrich || (reference && !renumbering && !needsLineNames)) return result;
   const saved = journey && sameRailTimetable(railJourney, journey) ? railJourney : null;
   const savedRoute = saved ? previousRoute : null;
+  const nameOptions = { ...options, railModel: result.railModel || result.undatedUnits?.railModel || railModel };
   const track = async () => {
     const route = await fetchRailRoute(routeRecord, { ...options, renumbering });
     if (!route) return;
@@ -163,7 +165,7 @@ export async function lookupRailDetails(query, { fetcher = globalThis.fetch, sig
     const savedElevation = sameGeometry ? previousRoute.elevation : undefined;
     if (journey) retainFullRoute(route, savedRoute, journey.stops);
     const [namedRoute, elevation] = await Promise.all([
-      loadRailLineNames(route, options),
+      loadRailLineNames(route, nameOptions),
       savedElevation ?? queryRailElevation(route.segments, options).catch(() => undefined)
     ]);
     if (elevation) namedRoute.elevation = elevation;
@@ -173,7 +175,10 @@ export async function lookupRailDetails(query, { fetcher = globalThis.fetch, sig
     result.railRoute = namedRoute;
   };
   if (!journey || reference) {
-    if (!hasProviderRoute) await track().catch(() => { signal?.throwIfAborted(); });
+    if (needsLineNames) {
+      const named = await loadRailLineNames(previousRoute, nameOptions);
+      if (named.lineLabels?.length) result.railRoute = named;
+    } else if (!hasProviderRoute) await track().catch(() => { signal?.throwIfAborted(); });
     signal?.throwIfAborted();
     if (timetableError) {
       if (!result.railRoute && !result.undatedUnits) throw timetableError;

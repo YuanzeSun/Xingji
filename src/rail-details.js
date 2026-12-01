@@ -1,4 +1,6 @@
 export const RAIL_UNIT_FIELDS = ['railBureau', 'railRunner', 'railCarOwner'];
+export const isHighSpeedRailName = name => /高速|客专|客运专线|城际/.test(name);
+export const prefersHighSpeedTrack = (service, model) => /^[GDC]/i.test(service) && !/^CR200J/i.test(model || '');
 
 // Railway bureau abbreviations used by the timetable providers.
 // https://api.railgo.dev/9408882m0

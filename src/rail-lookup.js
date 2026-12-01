@@ -310,7 +310,7 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
     const includeRailGo = !provider;
     const trip = tripStamp(), selectedDate = date.value;
     const record = getRecord();
-    const { departureTime, railRoute, railJourney } = record;
+    const { departureTime, railRoute, railJourney, railModel } = record;
     const startDate = includeRailGo && !automatic ? selectedDate || undefined : undefined;
     const kinds = provider ? [provider] : ['rail-lookup'];
     if (includeRailGo && !automatic && trigger !== retry) kinds.push(...Object.keys(RAIL_TIMETABLE_REFERENCES));
@@ -333,7 +333,7 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
           });
         }
         return lookup(railGoQuery, {
-          railRoute, railJourney, allowReference: !!startDate, signal,
+          railRoute, railJourney, railModel, allowReference: !!startDate, signal,
           onTimetableResponse(response) {
             if (!isMounted() || trip !== tripStamp()) return;
             diagnosticsTrip = trip;
