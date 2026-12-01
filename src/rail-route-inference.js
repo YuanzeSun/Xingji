@@ -3,7 +3,6 @@ import { railJourneyMatches, railJourneyRange } from './rail-journey.js';
 import { railGcj02Point } from './rail-projection.js';
 import { isRailCoordinate, normalizeRailRoute, railStationKey, RAIL_TIMETABLE_ROUTE } from './rail-route-snapshot.js';
 import { isHighSpeedRailName, railRoutingGraph, routeTimetable } from './rail-routing-graph.js';
-import { queryRailElevation } from './rail-elevation.js';
 
 const regularModel = /^CR200J/i;
 
@@ -43,7 +42,7 @@ async function fetchJunctions(point, { fetcher, signal }) {
   return [stations, points, routes];
 }
 
-function calculateRoute(stops, stationCatalog, lines, junctions, high) {
+function calculateRoute(stops, stationCatalog, lines, junctions, high, signal) {
   const points = new Map(), requested = new Set(stops.map(stop => railStationKey(stop.station)));
   const add = (name, point) => {
     if (!requested.has(name) || !isRailCoordinate(point)) return;
@@ -57,7 +56,7 @@ function calculateRoute(stops, stationCatalog, lines, junctions, high) {
   const [lon, lat] = [0, 1].map(axis => anchors.map(point => point[axis]));
   const [west, east, south, north] = [Math.min(...lon) - .85, Math.max(...lon) + .85, Math.min(...lat) - .85, Math.max(...lat) + .85];
   const graph = railRoutingGraph(lines, junctions, ([x, y]) => x >= west && x <= east && y >= south && y <= north);
-  return { ...routeTimetable(graph, stops, points, high), points };
+  return { ...routeTimetable(graph, stops, points, high, { findAlternatives: true, signal }), points };
 }
 
 function inferredGeometry(legs, stops) {
@@ -98,24 +97,22 @@ export async function inferRailRoute(record, { fetcher = globalThis.fetch, signa
   if (!lines.length) throw new Error('未取得铁路线坐标');
   const high = /^[GDC]/i.test(record.service) && !regularModel.test(record.railModel || '');
   const junctions = [local];
-  let result = calculateRoute(stops, stations, lines, junctions, high);
+  let result = calculateRoute(stops, stations, lines, junctions, high, signal);
   if (!result.legs && typeof DOMParser === 'function') {
     // Fetch small areas around the missing transfer instead of downloading a national rail graph.
     const positions = result.failed.flatMap(name => (result.points.get(name) || []).slice(-1));
     const tiles = await Promise.all(positions.map(point => fetchJunctions(point, options).catch(() => null)));
     if (tiles.some(Boolean)) {
       junctions.push(...tiles.filter(Boolean));
-      result = calculateRoute(stops, stations, lines, junctions, high);
+      result = calculateRoute(stops, stations, lines, junctions, high, signal);
     }
   }
   signal?.throwIfAborted();
   if (!result.legs) throw new Error(`${result.failed.join(' → ')} · ${result.reason}`);
   const { origin, destination } = record.railJourney.query;
-  const route = normalizeRailRoute({
-    service: record.service, origin, destination, ...inferredGeometry(result.legs, stops),
-    source: RAIL_TIMETABLE_ROUTE, queriedAt: new Date().toISOString()
-  });
-  const elevation = await queryRailElevation(route.segments, options).catch(() => undefined);
-  signal?.throwIfAborted();
-  return { route: elevation ? { ...route, elevation } : route, mileageWarnings: result.mileageWarnings };
+  const queriedAt = new Date().toISOString();
+  return [result, ...result.alternatives].map(({ legs, mileageWarnings, lengthKm }) => ({
+    route: normalizeRailRoute({ service: record.service, origin, destination, ...inferredGeometry(legs, stops), source: RAIL_TIMETABLE_ROUTE, queriedAt }),
+    mileageWarnings, lengthKm
+  }));
 }

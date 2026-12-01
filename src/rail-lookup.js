@@ -12,6 +12,7 @@ import { lookupRailTimetableReference } from './rail-timetable-reference.js';
 import {fieldSourceBadge,fieldSourceLabel,railTimetableSource} from './field-sources.js';
 import { ticketFieldLocked } from './barcode-fields.js';
 import { RAIL_TIMETABLE_ROUTE } from './rail-route-snapshot.js';
+import { queryRailElevation } from './rail-elevation.js';
 
 const staleQueryMessage = '查询条件已改变，本次结果未填入';
 
@@ -79,7 +80,7 @@ export function railTimetableMarkup(record) {
 }
 export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = lookupRailDetails, lookupReference = lookupRailTimetableReference,
   inferRoute = (record, options) => import('./rail-route-inference.js').then(({ inferRailRoute }) => inferRailRoute(record, options)),
-  scannedRail, scannedRailQR, railPointsTrip, onPending }) {
+  pickRoute, loadElevation = queryRailElevation, scannedRail, scannedRailQR, railPointsTrip, onPending }) {
   const section = form.querySelector('.rail-lookup');
   if (!section) return () => {};
   const button = section.querySelector('[data-rail-lookup]'), date = section.querySelector('[data-rail-query-date]'), status = section.querySelector('[data-rail-status]');
@@ -356,15 +357,21 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
     startRequest(40000, signal => query(automatic, trigger, signal));
   async function calculate(signal) {
     const record = getRecord(), journey = record.railJourney, trip = tripStamp();
+    const isCurrent = () => canApply(trip) && getRecord().railJourney === journey && !getRecord().railRoute;
     infer.textContent = '正在推算…';
     showFeedback(['正在按时刻表匹配铁路线路…']);
     try {
-      const { route, mileageWarnings } = await inferRoute(record, { signal });
+      const candidates = await inferRoute(record, { signal });
       if (!isMounted()) return;
-      if (!canApply(trip) || getRecord().railJourney !== journey || getRecord().railRoute) {
+      if (!isCurrent()) {
         showFeedback([staleQueryMessage]);
         return;
       }
+      const selected = candidates.length > 1 ? await pickRoute(record, candidates) : candidates[0];
+      if (!isMounted()) return;
+      if (!selected) { showFeedback(['已取消，未填入推算线路。']); return; }
+      if (!isCurrent()) { showFeedback([staleQueryMessage]); return; }
+      const { route, mileageWarnings } = selected;
       if (mileageWarnings.length) {
         const details = mileageWarnings.map(({ from, to, length, mileage }) =>
           `${from} → ${to}：推算 ${length.toFixed(1)} km，时刻表 ${mileage.toFixed(1)} km`);
@@ -374,7 +381,10 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
           return;
         }
       }
-      applyResult({ railRoute: route }, { kind: RAIL_TIMETABLE_ROUTE, label: '按时刻表推算' });
+      const elevation = await loadElevation(route.segments, { signal: request.signal }).catch(() => undefined);
+      if (!isMounted()) return;
+      if (!isCurrent()) { showFeedback([staleQueryMessage]); return; }
+      applyResult({ railRoute: elevation ? { ...route, elevation } : route }, { kind: RAIL_TIMETABLE_ROUTE, label: '按时刻表推算' });
       showFeedback(['已推算参考线路，保存后生效。']);
     } catch (error) {
       if (isMounted()) showFeedback([trip === tripStamp() ? '未能推算铁路线 · ' +

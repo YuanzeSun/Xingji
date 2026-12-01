@@ -33,12 +33,12 @@ export function routePreviewMarkup(type) {
   </section>`;
 }
 
-export function loadRouteMap(container, record) {
+export function loadRouteMap(container, record, options) {
   if (record.type === 'rail' && !railRouteMatches(record)) return;
   const { load, label } = previews[record.type];
   let disposed = false, unmount;
   load().then(mount => {
-    if (!disposed && container.isConnected) unmount = mount(container, record);
+    if (!disposed && container.isConnected) unmount = mount(container, record, options);
   }).catch(() => {
     if (!disposed && container.isConnected) container.textContent = `${label}未能加载，请刷新后再试。`;
   });

@@ -413,7 +413,8 @@ dialog:is(.ticket-editor-modal,.ticket-detail-modal)::backdrop{backdrop-filter:n
 .map-legend span{display:flex;align-items:center;gap:7px}.map-legend span:before{content:"";height:2px;width:19px;background:#ffc077;border-radius:2px}.map-legend .flight:before{background:#6cdaef}
 .map-legend .map-flight-track:before{background:#9ef2d3}
 .map-waypoints{pointer-events:none;fill:#d3dde7;stroke:#173349;paint-order:stroke;stroke-linejoin:round}
-.map-waypoint path{fill:#b6c5d2;stroke:none}
+.map-waypoints .map-waypoint path{fill:#b6c5d2;stroke:none}
+.rail-route-frame .map-waypoint text{fill:#d3dde7;stroke:#173349}
 .map-legend .map-waypoint-key:before{width:8px;height:7px;background:#b6c5d2;clip-path:polygon(50% 0,100% 100%,0 100%);border-radius:0}
 .map-empty{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;color:#b6cad8}.map-empty strong{font-size:17px;padding:15px 20px;background:#112a3deb;border-radius:9px;font-weight:500}
 .map-totals{padding:8px 12px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;background:#10263a;color:#99b2c5;border-top:1px solid #2a4459;font-size:14px;text-align:center}

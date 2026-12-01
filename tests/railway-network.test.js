@@ -49,6 +49,12 @@ test('timetable routing prefers the right line class and refuses a missing throu
     assert.ok(legs[0].edges.every(edge => edge.high === type));
     assert.deepEqual(mileageWarnings, []);
   }
+  const competing = routeTimetable(graph, steps, sites, false, { findAlternatives: true });
+  assert.equal(competing.alternatives.length, 1);
+  assert.ok(competing.alternatives[0].legs[0].edges.every(edge => edge.high));
+  const parallel = { ...regular, segments: [[south, [115.9901, 39.1], north]] };
+  const nearby = routeTimetable(railRoutingGraph([regular, parallel], [], () => true), steps, sites, false, { findAlternatives: true });
+  assert.equal(nearby.alternatives.length, 0);
   const longer = [steps[0], { ...steps[1], distanceKm: 36 }];
   const { legs, mileageWarnings } = routeTimetable(graph, longer, sites, false);
   assert.ok(legs[0].edges.every(edge => !edge.high));

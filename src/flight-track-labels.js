@@ -20,8 +20,8 @@ export function flightTrackLabelRenderer(record, flightStr, center, stopover) {
   const airport = stopover && resolvePlace({ type: 'flight', origin: stopover.code }, 'origin');
   const airportName = airport?.chineseName || airport?.name;
 
-  return (viewport, width, height, unit) => {
-    const place = mapLabelPlacer(viewport, width, height, [[width - 62, 8, width - 8, 144]]), seen = new Set();
+  return (viewport, width, height, unit, occupied) => {
+    const place = mapLabelPlacer(viewport, width, height, occupied), seen = new Set();
     const result = { cities: [], provinces: [] };
     const visible = ({ point: [x, y] }) => Math.abs(x - viewport.x) <= width * unit / 2 && Math.abs(y - viewport.y) <= height * unit / 2;
     let stopMarkup = '';

@@ -48,6 +48,8 @@ import { bindDatePickers,dateControl,ticketDateField,bindTicketDates,readTicketD
 import { flightLookupMarkup, bindFlightLookup } from './flight-lookup.js';
 import { normalizeAircraftRegistration, setAircraftRegistration } from './aircraft.js';
 import { bindRoutePreview, loadRouteMap, routePreviewMarkup } from './route-preview.js';
+import { showRelatedTickets } from './related-tickets.js';
+import { flightAirportCode } from './flight-query.js';
 import { flightStopText } from './flight-stop.js';
 import { bindFlightStopEditor, flightStopField } from './flight-stop-editor.js';
 import { railLookupMarkup, railTimetableMarkup, bindRailLookup, railTrainsetField } from './rail-lookup.js';
@@ -951,6 +953,34 @@ function reviewFlightTimes(warnings) {
     <div class="spacer"></div><button class="button primary" type="button" data-confirm-flight-times>仍然保存</button></div>`;
   return openEditorReview(dialog, button => button.hasAttribute('data-confirm-flight-times') ? true : null);
 }
+function reviewRailRoutes(record, candidates) {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'modal wide rail-route-review';
+  dialog.setAttribute('aria-labelledby', 'rail-route-review-title');
+  dialog.innerHTML = `<div class="modal-heading"><h2 id="rail-route-review-title">选择参考铁路线</h2></div>
+    <div class="detail-body"><fieldset class="conflict"><legend>${e(record.origin)} → ${e(record.destination)}</legend>
+      ${candidates.map(({ route, lengthKm, mileageWarnings }, index) => {
+        const names = [...new Set(route.lineLabels?.map(item => item.name))].join('、') || '未收录线路名称';
+        return `<label><input type="radio" name="rail-route-choice" value="${index}"${index ? '' : ' checked'} />
+          <span><small>${lengthKm.toFixed(1)} 公里${mileageWarnings.length ? ' · 与时刻表里程有差异' : ''}</small><span>${e(names)}</span></span></label>`;
+      }).join('')}
+    </fieldset><div class="rail-route" data-rail-choice-preview></div></div>
+    <div class="modal-footer"><button class="button secondary" type="button">取消</button><div class="spacer"></div>
+    <button class="button primary" type="button" data-use-rail-route>采用所选线路</button></div>`;
+  const selected = () => candidates[Number(dialog.querySelector('input:checked').value)];
+  const preview = dialog.querySelector('[data-rail-choice-preview]');
+  let disposePreview;
+  const showPreview = () => {
+    disposePreview?.();
+    preview.replaceChildren();
+    disposePreview = loadRouteMap(preview, { ...record, railRoute: selected().route });
+  };
+  dialog.addEventListener('change', showPreview);
+  const review = openEditorReview(dialog, button => button.hasAttribute('data-use-rail-route') ? selected() :
+    button.closest('.modal-footer') ? null : undefined);
+  showPreview();
+  return review.finally(() => disposePreview?.());
+}
 function reviewFlightBoarding(changes) {
   const dialog = document.createElement('dialog');
   dialog.className = 'modal';
@@ -1067,7 +1097,22 @@ function viewRecord(id) {
     if (payload.open && !output.firstChild) output.textContent = JSON.stringify(record, null, 2);
   });
   const routeMap = dialog.querySelector('[data-rail-route], [data-flight-track]');
-  if (routeMap) routeMapCleanup = loadRouteMap(routeMap, record);
+  if (routeMap) {
+    let disposeComparison;
+    const [, departure, arrival] = record.flightTrack?.flightStr.split('_') || [];
+    const onCompare = departure && arrival ? trigger => {
+      const matching = records.filter(ticket => {
+        if (ticket.type !== 'flight' || !isJourneyRecord(ticket)) return false;
+        const from = flightAirportCode(ticket, 'origin'), to = flightAirportCode(ticket, 'destination');
+        return (from === departure && to === arrival) || (from === arrival && to === departure);
+      });
+      const title = `${record.origin || departure} ↔ ${record.destination || arrival}`;
+      disposeComparison = showRelatedTickets(modalRoot, title, matching, trigger, { compareFlightTracks: true,
+        onClose() { disposeComparison = undefined; } }) ?? disposeComparison;
+    } : undefined;
+    const disposeRoute = loadRouteMap(routeMap, record, { onCompare });
+    routeMapCleanup = () => { disposeComparison?.(); disposeRoute?.(); };
+  }
 }
 function field(key, r, options = {}) {
   if (key === 'seatClass') return seatClassField(r);
@@ -1653,7 +1698,7 @@ function editRecord(record, {
   });
   else railLookupCleanup = bindRailLookup(form, {
     getRecord: () => draft, canQuery: canWrite, scannedRail, scannedRailQR, railPointsTrip, apply: applyEditorLookup,
-    onPending: trackLookup
+    pickRoute: reviewRailRoutes, onPending: trackLookup
   });
   applyAccessPolicy();
   if (missingReview && !preserve) focusMissingTicketField(form, draft, missingReview.metric);

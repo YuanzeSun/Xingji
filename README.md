@@ -33,7 +33,7 @@
 
 ![火车票详情、含跨日虚线和日出日落标识的时间轴、时刻表和沿线地表海拔](docs/images/rail-ticket-details.jpg)
 
-![登机牌详情、含日落图标的实际起降时间轴、联程与示例航迹](docs/images/boarding-pass-details.jpg)
+![登机牌详情、联程时间轴和标出参考航点的示例航迹](docs/images/boarding-pass-details.jpg)
 
 ### 行程地图与路线播放
 

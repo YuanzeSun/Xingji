@@ -7,6 +7,8 @@ import { LAND_PATH, COUNTRY_PATH, PROVINCE_PATH } from './data/map-reference.js'
 import { AIRPORT_POINTS } from './data/airport-points.js';
 import { flightTiming } from './journey-duration.js';
 import { detailRoutePlayback, routeDaylightMarkup } from './detail-route-playback.js';
+import { FLIGHT_WAYPOINT_ZOOM, flightWaypointMarkup, loadFlightWaypointIndex } from './flight-waypoints.js';
+import { AIRWAY_SOURCE } from './flight-airway-reference.js';
 
 const clamp = value => Math.max(0, Math.min(1, value));
 
@@ -17,7 +19,7 @@ function playbackPeriod(record) {
   return null;
 }
 
-function mountTrackMap(frame, track, record, onFinish) {
+function mountTrackMap(frame, track, record, { onFinish, compare, waypointCredit }) {
   const view = frame.ownerDocument.defaultView, svg = frame.querySelector('svg');
   const basemap = createMapBasemap(frame.querySelector('canvas'), view, { provinceContrast: true });
   const stopCode = record.flightStop?.airport, stopCoordinates = AIRPORT_POINTS[stopCode];
@@ -52,11 +54,21 @@ function mountTrackMap(frame, track, record, onFinish) {
   const period = playbackPeriod(record);
   const daylight = period ? routeDaylightMarkup : '';
   const background = basemap ? '' : `<defs><g id="flight-track-world" class="rail-base"><path class="rail-land" d="${LAND_PATH}"/><path class="rail-countries" d="${COUNTRY_PATH}"/><path class="rail-provinces" d="${PROVINCE_PATH}"/></g></defs><use href="#flight-track-world" x="-1000"/><use href="#flight-track-world"/><use href="#flight-track-world" x="1000"/>`;
-  svg.innerHTML = `${background}${daylight}<g class="flight-track-line">${markup}</g><g class="flight-track-highlight" aria-hidden="true">${markup}</g><g data-flight-track-labels></g><g data-flight-track-aircraft aria-hidden="true"><path d="M10 0 1-2-3-9H-6l2 7-5-1v6l5-1-2 7h3l4-7z"/></g>`;
+  svg.innerHTML = `${background}${daylight}<g class="flight-track-line">${markup}</g><g class="flight-track-highlight" aria-hidden="true">${markup}</g><g data-flight-track-labels></g><g class="map-waypoints" aria-hidden="true"></g><g data-flight-track-aircraft aria-hidden="true"><path d="M10 0 1-2-3-9H-6l2 7-5-1v6l5-1-2 7h3l4-7z"/></g>`;
   const overlay = [...svg.querySelector('.flight-track-highlight').children];
   const labelLayer = svg.querySelector('[data-flight-track-labels]');
+  const waypoints = svg.querySelector('.map-waypoints');
+  const waypointRoutes = [{ projectedSegments: lines, offset: 0 }];
   const aircraft = svg.querySelector('[data-flight-track-aircraft]');
   let unit = 1, traveled = 0, edgeIndex = 0, playing = false;
+  let waypointView, waypointIndex, loadingWaypoints, disposed = false;
+
+  function drawWaypoints() {
+    const { viewport, width, height, occupied } = waypointView;
+    const markup = flightWaypointMarkup(waypointIndex, waypointRoutes, viewport, width, height, [...occupied]);
+    waypoints.innerHTML = markup;
+    waypointCredit.hidden = !markup;
+  }
 
   function positionAircraft() {
     if (!playing) return;
@@ -78,7 +90,19 @@ function mountTrackMap(frame, track, record, onFinish) {
     svg.setAttribute('viewBox', `${x - width * unit / 2} ${y - height * unit / 2} ${width * unit} ${height * unit}`);
     svg.style.setProperty('--flight-track-stroke', String(unit * 3));
     basemap?.draw(viewport, width, height, interactive);
-    labelLayer.innerHTML = renderLabels(viewport, width, height, unit);
+    const occupied = [[width - 62, 8, width - 8, 144]];
+    labelLayer.innerHTML = renderLabels(viewport, width, height, unit, occupied);
+    if (!interactive) {
+      waypointView = { viewport: { ...viewport }, width, height, occupied };
+      if (zoom >= FLIGHT_WAYPOINT_ZOOM && !loadingWaypoints) {
+        loadingWaypoints = loadFlightWaypointIndex().then(index => {
+          if (disposed) return;
+          waypointIndex = index;
+          drawWaypoints();
+        }).catch(() => {});
+      }
+      drawWaypoints();
+    }
     positionAircraft();
   }
 
@@ -110,22 +134,35 @@ function mountTrackMap(frame, track, record, onFinish) {
     playback.play(playing);
   }
 
-  const unbind = bindDetailMapControls(frame, { fitViewport, draw });
-  return { play, dispose() { playback.dispose(); unbind(); } };
+  const onTap = compare && (([x, y], scale) => {
+    const hit = edges.some(({ from: [a, b], dx, dy, projectedLength }) => {
+      const fraction = projectedLength ? clamp(((x - a) * dx + (y - b) * dy) / projectedLength ** 2) : 0;
+      return Math.hypot(x - a - fraction * dx, y - b - fraction * dy) <= 12 * scale;
+    });
+    if (hit) compare();
+  });
+  const unbind = bindDetailMapControls(frame, { fitViewport, draw, onTap });
+  return { play, dispose() { disposed = true; playback.dispose(); unbind(); } };
 }
 
-export function mountFlightTrack(container, record) {
+export function mountFlightTrack(container, record, { onCompare } = {}) {
   const track = record.flightTrack;
   const demo = record.sources?.some(source => source.kind === 'demo');
   const attribution = demo ? '航迹数据：示例' : `<a href="${FLIGHT_TRACK_SOURCE}" target="_blank" rel="noopener noreferrer">航迹数据：飞常准</a>`;
   const [, dep, arr] = track.flightStr.split('_');
   const distance = flightTrackDistanceKm(track).toLocaleString('zh-CN', { maximumFractionDigits: 1 });
   const queriedAt = demo ? '' : ' · 查询于 ' + track.queriedAt.slice(0, 10);
-  container.innerHTML = `<div class="rail-route-heading"><h3>飞行航迹</h3><button class="button secondary small" type="button" data-flight-track-play>播放航迹</button></div><p class="flight-track-status visually-hidden" role="status"></p><div class="flight-track-frame rail-route-frame"><canvas aria-hidden="true"></canvas><svg tabindex="0" role="group" aria-label="${dep} 至 ${arr}飞行航迹图，可拖动及缩放"></svg>${detailMapControls('飞行航迹')}</div><p class="rail-route-caption" data-flight-track-source>${attribution}<span> · ${dep} → ${arr} · 航迹约 ${distance} km${queriedAt}</span></p>`;
+  container.innerHTML = `<div class="rail-route-heading"><h3>飞行航迹</h3><div class="rail-route-actions">
+    ${onCompare ? '<button class="button secondary small" type="button" data-flight-track-compare aria-haspopup="dialog">航迹对比</button>' : ''}
+    <button class="button secondary small" type="button" data-flight-track-play>播放航迹</button></div></div><p class="flight-track-status visually-hidden" role="status"></p><div class="flight-track-frame rail-route-frame"><canvas aria-hidden="true"></canvas><svg tabindex="0" role="group" aria-label="${dep} 至 ${arr}飞行航迹图，可拖动及缩放"></svg>${detailMapControls('飞行航迹')}</div><p class="rail-route-caption" data-flight-track-source>${attribution}<span> · ${dep} → ${arr} · 航迹约 ${distance} km${queriedAt}</span><span data-flight-waypoint-credit hidden> · <a href="${AIRWAY_SOURCE}" target="_blank" rel="noopener noreferrer">中国 eAIP 参考航点</a></span></p>`;
   const playButton = container.querySelector('[data-flight-track-play]');
+  const compareButton = container.querySelector('[data-flight-track-compare]');
+  const compare = onCompare && (() => onCompare(compareButton));
   const status = container.querySelector('[role=status]');
-  const map = mountTrackMap(container.querySelector('.flight-track-frame'), track, record, () => {
-    status.textContent = '航迹播放完成';
+  const waypointCredit = container.querySelector('[data-flight-waypoint-credit]');
+  const map = mountTrackMap(container.querySelector('.flight-track-frame'), track, record, {
+    compare, waypointCredit,
+    onFinish() { status.textContent = '航迹播放完成'; }
   });
 
   function play() {
@@ -134,8 +171,10 @@ export function mountFlightTrack(container, record) {
     map.play();
   }
   playButton.addEventListener('click', play);
+  compareButton?.addEventListener('click', compare);
   return () => {
     map.dispose();
     playButton.removeEventListener('click', play);
+    compareButton?.removeEventListener('click', compare);
   };
 }

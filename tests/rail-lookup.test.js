@@ -30,10 +30,15 @@ test('rail inference only runs with a matching timetable and an empty route, and
   const route = { service: ticket.service, origin: ticket.origin, destination: ticket.destination,
     source: RAIL_TIMETABLE_ROUTE, queriedAt: '2026-12-01T00:00:00Z', segments: [[origin, destination]],
     stops: [{ name: ticket.origin, coordinates: origin }, { name: ticket.destination, coordinates: destination }] };
-  let pending, requested = 0, mileageWarnings = [];
+  const alternate = { ...route, segments: [[origin, [117.5, 36], destination]] };
+  const elevationRoutes = [];
+  let pending, requested = 0, mileageWarnings = [], candidates, chooseAlternate = false;
   const dispose = bindRailLookup(form, { getRecord: () => ticket, canQuery: () => true,
     apply: (changes, source) => applyLookupValues(ticket, changes, true, source),
-    inferRoute: async () => { requested++; return { route, mileageWarnings }; }, onPending: promise => { pending = promise; }
+    inferRoute: async () => { requested++; return candidates || [{ route, mileageWarnings }]; },
+    pickRoute: async (_record, options) => chooseAlternate ? options[1] : null,
+    loadElevation: async segments => { elevationRoutes.push(segments); },
+    onPending: promise => { pending = promise; }
   });
   const infer = form.querySelector('[data-rail-infer]');
   assert.equal(infer.disabled, true);
@@ -66,6 +71,17 @@ test('rail inference only runs with a matching timetable and an empty route, and
   await pending;
   assert.equal(ticket.railRoute, route);
   assert.equal('mileageWarnings' in readArchive(archive([ticket]))[0].railRoute, false);
+  ticket.railRoute = '';
+  form.dispatchEvent(new dom.window.Event('rail-route-removed'));
+  candidates = [{ route, mileageWarnings: [] }, { route: alternate, mileageWarnings: [] }];
+  infer.click();
+  await pending;
+  assert.equal(ticket.railRoute, '');
+  chooseAlternate = true;
+  infer.click();
+  await pending;
+  assert.equal(ticket.railRoute, alternate);
+  assert.deepEqual(elevationRoutes, [route.segments, route.segments, alternate.segments]);
   dispose();
   dom.window.close();
 });
