@@ -1,3 +1,5 @@
+const MIN_ROUTE_DIFFERENCE = .40;
+
 class MinQueue {
   items = [];
 
@@ -35,7 +37,8 @@ export function buildRailGraph({ vertices, edges }) {
     graph[a].push({ from: a, to: b, meters, id });
     graph[b].push({ from: b, to: a, meters, id });
   });
-  return { graph, edges };
+  const lineNames = edges.map(edge => (edge[3] || '').split(' → ').filter(Boolean));
+  return { graph, edges, lineNames };
 }
 
 function shortestTree(graph, roots) {
@@ -79,11 +82,30 @@ function buildRoute(bridge, start, end, origins, destinations) {
   return steps;
 }
 
+function routeProfile(steps, meters, lineNames) {
+  const mileage = new Map();
+  for (const edge of steps) {
+    const names = lineNames[edge.id];
+    for (const name of names) mileage.set(name, (mileage.get(name) || 0) + edge.meters / names.length);
+  }
+  const major = new Map([...mileage].filter(([, distance]) => distance >= Math.max(2000, meters * .07)));
+  const namedMeters = [...major.values()].reduce((sum, distance) => sum + distance, 0);
+  const rankedNames = [...(major.size ? major : mileage)].sort((a, b) => b[1] - a[1]);
+  const longest = rankedNames[0]?.[1] || 0;
+  const names = rankedNames.slice(0, major.size || 1).map(([name]) => name);
+  return { steps, meters, major, namedMeters, longest, names, difference: 1 };
+}
+
+function lineDifference(a, b) {
+  let shared = 0;
+  for (const [name, meters] of a.major) shared += Math.min(meters, b.major.get(name) || 0);
+  return (Math.min(a.namedMeters, b.namedMeters) - shared) / Math.min(a.meters, b.meters);
+}
+
 function routeShape(edges, shortest) {
-  const first = edges[shortest[0].id][4];
-  if (!first) return null;
-  const latitude = first[1], xScale = 111.195 * Math.cos(latitude * Math.PI / 180);
-  const radius = Math.max(.45, Math.min(2, shortest.reduce((sum, edge) => sum + edge.meters, 0) / 180000));
+  const latitude = edges[shortest.steps[0].id][4][1];
+  const xScale = 111.195 * Math.cos(latitude * Math.PI / 180);
+  const radius = Math.max(.45, Math.min(12, shortest.meters / 110000));
   const interval = radius / 2;
   const edgeSamples = new Map();
   function samples(id) {
@@ -117,28 +139,28 @@ function routeShape(edges, shortest) {
       return false;
     };
     const outside = new Map();
-    return (candidate, minimum) => {
-      if (candidate.reduce((sum, edge) => sum + (edgeIds.has(edge.id) ? 0 : edge.meters), 0) < minimum * 1000) return false;
-      let run = 0;
-      for (const edge of candidate) {
-        if (edgeIds.has(edge.id)) { run = 0; continue; }
-        if (!outside.has(edge.id)) outside.set(edge.id, samples(edge.id).map(point => near(point) ? 0 : point[2]));
-        const distances = outside.get(edge.id);
-        const reversed = edge.from !== edges[edge.id][0];
-        for (let i = 0; i < distances.length; i++) {
-          const distance = distances[reversed ? distances.length - i - 1 : i];
-          run = distance ? run + distance : 0;
-          if (run >= minimum) return true;
+    return candidate => {
+      let meters = 0;
+      for (const edge of candidate.steps) {
+        if (edgeIds.has(edge.id)) continue;
+        if (!outside.has(edge.id)) {
+          let outsideKm = 0, totalKm = 0;
+          for (const point of samples(edge.id)) {
+            totalKm += point[2];
+            if (!near(point)) outsideKm += point[2];
+          }
+          outside.set(edge.id, totalKm ? edge.meters * outsideKm / totalKm : 0);
         }
+        meters += outside.get(edge.id);
       }
-      return false;
+      return meters / candidate.meters;
     };
   };
 }
 
 // Join the shortest trees from both ends across each rail edge. This finds
 // alternative corridors without enumerating combinations of nearby tracks.
-export async function* railRoutes({ graph, edges }, from, to, { signal } = {}) {
+export async function* railRoutes({ graph, edges, lineNames }, from, to, { signal } = {}) {
   if (signal?.aborted) return;
   const reversed = Math.min(...from) > Math.min(...to);
   if (reversed) [from, to] = [to, from];
@@ -153,9 +175,12 @@ export async function* railRoutes({ graph, edges }, from, to, { signal } = {}) {
     if (meters <= shortest * 2) candidates.push({ edge, meters });
   }
   candidates.sort((a, b) => a.meters - b.meters);
-  const seen = new Set(), corridors = [];
-  const minimum = Math.max(.8, Math.min(12, shortest / 85000));
-  let indexRoute, yieldAt = performance.now() + 12;
+  const seen = new Set(), alternatives = [];
+  const shapeAvailable = Boolean(edges[0]?.[4]);
+  const toResult = ({ steps, meters, names }) => ({ meters,
+    steps: reversed ? steps.toReversed().map(step => ({ ...step, from: step.to, to: step.from })) : steps,
+    names });
+  let selected, yieldAt = performance.now() + 12;
   for (const { edge, meters } of candidates) {
     if (signal?.aborted) return;
     if (performance.now() >= yieldAt) {
@@ -168,9 +193,35 @@ export async function* railRoutes({ graph, edges }, from, to, { signal } = {}) {
     const key = steps.map(step => step.id).join(',');
     if (seen.has(key)) continue;
     seen.add(key);
-    if (!indexRoute) indexRoute = routeShape(edges, steps);
-    if (indexRoute && corridors.some(distinct => !distinct(steps, minimum))) continue;
-    if (indexRoute) corridors.push(indexRoute(steps));
-    yield { meters, steps: reversed ? steps.toReversed().map(step => ({ ...step, from: step.to, to: step.from })) : steps };
+    const route = routeProfile(steps, meters, lineNames);
+    if (!selected || !shapeAvailable) {
+      selected = route;
+      yield toResult(route);
+    } else alternatives.push(route);
+  }
+  if (!alternatives.length || signal?.aborted) return;
+
+  const indexRoute = routeShape(edges, selected);
+  // Each result needs a distinct trunk or substantial geographic separation
+  // from every result already shown. Favor useful alternatives close in distance.
+  while (!signal?.aborted) {
+    const outside = indexRoute(selected.steps);
+    let best, priority = 0;
+    for (const candidate of alternatives) {
+      if (candidate.difference < MIN_ROUTE_DIFFERENCE) continue;
+      if (performance.now() >= yieldAt) {
+        await new Promise(resolve => setTimeout(resolve, 0));
+        yieldAt = performance.now() + 12;
+        if (signal?.aborted) return;
+      }
+      const difference = Math.max(lineDifference(candidate, selected), .85 * outside(candidate));
+      candidate.difference = Math.min(candidate.difference, difference);
+      if (candidate.difference < MIN_ROUTE_DIFFERENCE) continue;
+      const score = candidate.difference * (shortest / candidate.meters) ** 4 * (1 + .45 * candidate.longest / candidate.meters);
+      if (score > priority) { best = candidate; priority = score; }
+    }
+    if (!best) return;
+    selected = best;
+    yield toResult(best);
   }
 }

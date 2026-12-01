@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { gunzipSync } from 'node:zlib';
 import { buildRailGraph, railRoutes } from '../src/rail-playground-routing.js';
 
 async function routes(vertices, edges, from, to, options) {
@@ -49,4 +51,15 @@ test('aborting an in-progress search stops enumeration', async () => {
   assert.equal((await generator.next()).value.meters, 5);
   controller.abort();
   assert.equal((await generator.next()).done, true);
+});
+
+test('the national railway search surfaces the Jingha main line ahead of local variations', async () => {
+  const data = JSON.parse(gunzipSync(await readFile(new URL('../public/rail-playground/network.json.gz', import.meta.url))));
+  const from = data.stations.find(([name]) => name === '齐齐哈尔')[3];
+  const to = data.stations.find(([name]) => name === '北京')[3];
+  const found = await routes(data.vertices, data.edges, from, to);
+  assert.equal(found[0].names[0], '京通线');
+  assert.ok(found.slice(1, 4).some(route => route.names[0] === '京哈线'));
+  assert.ok(found.length <= 24);
+  assert.ok(found.every(route => route.meters <= found[0].meters * 2));
 });

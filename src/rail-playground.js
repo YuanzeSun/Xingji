@@ -39,7 +39,6 @@ function loadNetwork(doc) {
     if (!response.ok) throw new Error('铁路底图加载失败');
     const data = JSON.parse(strFromU8(gunzipSync(new Uint8Array(await response.arrayBuffer()))));
     const graph = buildRailGraph(data);
-    const names = data.edges.map(edge => edge[3]);
     const lines = [...data.edges.map(edge => edge[4]), ...data.extra].map(coordinates => {
       const points = [];
       for (let i = 0; i < coordinates.length; i += 2) points.push(projectPoint(coordinates.slice(i, i + 2)));
@@ -54,7 +53,7 @@ function loadNetwork(doc) {
         aliases: [name, reference?.code, reference?.pinyin, reference?.initials].filter(Boolean).map(value => value.toLowerCase()),
         point: projectPoint([lon, lat]), anchors };
     });
-    return { graph, names, lines, stations, tiles: networkTiles(lines) };
+    return { graph, lines, stations, tiles: networkTiles(lines) };
   }).catch(error => { networkRequest = undefined; throw error; });
   return networkRequest;
 }
@@ -97,7 +96,7 @@ export function mountRailPlayground(root, records) {
   const rides = records.filter(record => record.type === 'rail' && record.template !== 'rail-refund-receipt');
   const saved = rides.filter(record => railRouteMatches(record));
   footprint.setAttribute('d', saved.flatMap(record => record.railRoute.segments.map(line => mapLine(line.map(railMapPoint)))).join(''));
-  let network, drawing, mode = 'footprint', endpoints = [], routePoints, search, iterator, options = [];
+  let network, drawing, mode = 'footprint', endpoints = [], routePoints, search, iterator, nextRoute, options = [];
   const footprintStatus = rides.length ? `${saved.length} / ${rides.length} 程已收录铁路线` : '';
   function updateStatus() {
     status.textContent = !network ? '正在加载铁路底图…' : mode === 'footprint' ? footprintStatus : '';
@@ -169,22 +168,23 @@ export function mountRailPlayground(root, records) {
 
   function addRoute(route) {
     const index = options.push(route) - 1;
-    const names = [...new Set(route.steps.flatMap(edge => network.names[edge.id].split(' → ')).filter(Boolean))];
     const distance = km.format(route.meters / 1000);
-    list.insertAdjacentHTML('beforeend', `<button type="button" data-index="${index}" aria-pressed="false"><strong>${index === 0 ? '最短线路' : `线路 ${index + 1}`}</strong><span>${distance} km</span>${names.length ? `<small>${e(names.join(' · '))}</small>` : ''}</button>`);
+    list.insertAdjacentHTML('beforeend', `<button type="button" data-index="${index}" aria-pressed="false"><strong>${index === 0 ? '最短线路' : `线路 ${index + 1}`}</strong><span>${distance} km</span>${route.names.length ? `<small>${e(route.names.join(' · '))}</small>` : ''}</button>`);
     if (index === 0) showRoute(0);
   }
 
   async function appendRoutes(current) {
     more.disabled = true;
     resultStatus.textContent = options.length ? `已列出 ${options.length} 条，正在继续查找…` : '正在查找线路…';
-    let done = false;
-    for (let i = 0; i < 8; i++) {
-      const entry = await iterator.next();
+    let entry = nextRoute ?? await iterator.next();
+    for (let i = 0; i < 8 && !entry.done; i++) {
       if (current.signal.aborted) return;
-      if (entry.done) { done = true; break; }
       addRoute(entry.value);
+      entry = await iterator.next();
     }
+    if (current.signal.aborted) return;
+    const { done } = entry;
+    nextRoute = done ? undefined : entry;
     const shortest = options[0]?.meters;
     resultStatus.textContent = !shortest ? '铁路底图中这两个车站暂无连通线路。'
       : `${done ? '找到' : '已列出'} ${options.length} 条 · 里程上限 ${km.format(shortest * 2 / 1000)} km`;
@@ -208,6 +208,7 @@ export function mountRailPlayground(root, records) {
     list.replaceChildren();
     more.hidden = true;
     options = [];
+    nextRoute = undefined;
     endpoints = [];
     routePoints = undefined;
     choice.removeAttribute('d');
