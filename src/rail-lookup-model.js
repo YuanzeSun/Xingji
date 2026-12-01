@@ -6,7 +6,7 @@ import { ticketFieldLocked } from './barcode-fields.js';
 import { railRouteNeedsSave } from './rail-route-snapshot.js';
 import { resolvePlace } from './places.js';
 import { normalizeRailBureau, parseRailGoModel, resolveRailBureau, RAIL_UNIT_FIELDS } from './rail-details.js';
-import { railText as clean, railStation as stationName, railService as service, railTime, normalizeRailJourney, normalizeRailTrainsets, railJourneyMatches, railJourneyRange, sameRailTimetable } from './rail-journey.js';
+import { railText as clean, railStation as stationName, railService as service, railTime, closeRailDeparture, normalizeRailJourney, normalizeRailTrainsets, railJourneyMatches, railJourneyRange, sameRailTimetable } from './rail-journey.js';
 import { isRailService } from './rail-service.js';
 
 export const shiftRailDate = (date, days) => { const result = new Date(calendarDate(date) + 'T00:00:00Z'); result.setUTCDate(result.getUTCDate() + days); return result.toISOString().slice(0, 10); };
@@ -111,13 +111,17 @@ export function railLookupDataDate(journey, field) {
   return calendarDate(reference?.snapshotDate || journey.query.startDate);
 }
 
-export function segmentTimetable(journey) {
+function segmentTimetable(journey, ticketDepartureTime) {
   const day = Date.parse(calendarDate(journey.query.boardingDate));
   return JSON.stringify(railJourneyRange(journey).stops.map(({ station, arrivalDate, arrivalTime, departureDate, departureTime }, index, stops) => [
     station, index && arrivalTime ? [(Date.parse(calendarDate(arrivalDate)) - day) / 86400000, arrivalTime] : null,
-    index < stops.length - 1 && departureTime ? [(Date.parse(calendarDate(departureDate)) - day) / 86400000, departureTime] : null
+    index < stops.length - 1 && departureTime ? [(Date.parse(calendarDate(departureDate)) - day) / 86400000,
+      index === 0 && closeRailDeparture(ticketDepartureTime, departureTime) ? ticketDepartureTime : departureTime] : null
   ]));
 }
+
+export const sameSegmentTimetable = (first, second, ticketDepartureTime) =>
+  segmentTimetable(first, ticketDepartureTime) === segmentTimetable(second, ticketDepartureTime);
 
 export function sameRailValue(field, first, second) {
   if (field === 'railMileage') return Number(first) === Number(second);
@@ -152,7 +156,7 @@ export function railCompletion(record, result, startDate, conflicts) {
       changes[field] = next;
       continue;
     }
-    if (sameRailValue(field, current, next)) continue;
+    if (sameRailValue(field, current, next) || field === 'departureTime' && closeRailDeparture(current, next)) continue;
     const previousDate = record.railFieldDates?.[field];
     const differentDate = previousDate && previousDate !== railLookupDataDate(journey, field);
     if (previousSource === fieldSource && automatic && !differentDate) {
@@ -174,7 +178,7 @@ export function railCompletion(record, result, startDate, conflicts) {
 
   if (!saved || sameDataset) {
     if (JSON.stringify(saved) !== JSON.stringify(journey)) changes.railJourney = journey;
-  } else if (segmentTimetable(saved) !== segmentTimetable(journey)) {
+  } else if (!sameSegmentTimetable(saved, journey, record.departureTime)) {
     conflicts?.push({ field: 'railJourney', current: saved, proposed: journey });
   }
   return changes;

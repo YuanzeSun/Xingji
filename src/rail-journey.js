@@ -11,6 +11,9 @@ const railDate = value => {
   return date?.year && date.dayOfYear ? date : '';
 };
 export const railTime = value => typeof value === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value) ? value : '';
+const clockMinutes = time => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+export const closeRailDeparture = (first, second) => Boolean(railTime(first) && railTime(second)) &&
+  Math.abs(clockMinutes(first) - clockMinutes(second)) <= 2;
 export const RAIL_TIMETABLE_REFERENCES = Object.freeze({
   raillog: { name: 'RailLog', url: 'https://raillog.top/api-docs/timetable.html' },
   'open-crh-tracker': { name: 'Open CRH Tracker', url: 'https://crh.lihugang.top/docs/api/timetable-train-history' }

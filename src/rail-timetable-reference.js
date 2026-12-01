@@ -1,7 +1,7 @@
 import { calendarDate, journeyDate } from './journey-date.js';
 import { railDepartureDay } from './rail-lookup-model.js';
 import { RAIL_UNIT_FIELDS, resolveRailBureau } from './rail-details.js';
-import { normalizeRailJourney, railService, railStation, railText, railTime, RAIL_TIMETABLE_REFERENCES, sameRailTimetable, validRailDistances } from './rail-journey.js';
+import { normalizeRailJourney, railService, railStation, railText, railTime, closeRailDeparture, RAIL_TIMETABLE_REFERENCES, sameRailTimetable, validRailDistances } from './rail-journey.js';
 
 const SECONDS_PER_DAY = 86400;
 const SHANGHAI_OFFSET = 8 * 3600;
@@ -154,7 +154,7 @@ export async function lookupRailTimetableReference(provider, query, departureTim
   const match = timetable => {
     try {
       const candidate = referenceJourney(timetable, query, timetableReference, queriedAt);
-      return requireDepartureMatch && candidate?.result.departureTime !== departureTime ? null : candidate;
+      return requireDepartureMatch && !closeRailDeparture(departureTime, candidate?.result.departureTime) ? null : candidate;
     }
     catch { return null; }
   };

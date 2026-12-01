@@ -456,6 +456,38 @@ test('one query merges all three providers and reviews differences with individu
   } finally { cleanup(); dom.window.close(); }
 });
 
+test('rail lookup merges timetables with a small departure difference without changing the ticket time', async t => {
+  const ticket = record({ departureTime: '06:32', fieldSources: { departureTime: 'manual' } });
+  const dom = new JSDOM('<form>' + railEditor(ticket) + '<button type="submit">保存</button></form>');
+  const form = dom.window.document.querySelector('form');
+  const cleanup = bindRailLookup(form, {
+    getRecord: () => ticket, canQuery: () => true,
+    apply: (changes, source) => applyLookupValues(ticket, changes, true, source),
+    lookup: async query => railDetails(payload(), query),
+    lookupReference: async (provider, query, departureTime, options) => {
+      if (provider !== 'raillog') throw new Error('暂无资料');
+      return lookupRailTimetableReference(provider, query, departureTime, { ...options, async fetcher(address) {
+        return new URL(address).pathname.endsWith('/versions') ? Response.json(['2026.11.14']) : Response.json({
+          version: '2026.11.14', train_codes: 'G1', stops: [
+            { station_name: '北京南', start_time: '06:31', arrive_day_diff: 0, mileage: 0 },
+            { station_name: '南京南', arrive_time: '10:13', start_time: '10:15', arrive_day_diff: 0, mileage: 1023 },
+            { station_name: '上海虹桥', arrive_time: '11:24', arrive_day_diff: 0, mileage: 1318 }
+          ]
+        });
+      } });
+    }
+  });
+  t.after(() => { cleanup(); dom.window.close(); });
+  form.querySelector('[data-rail-lookup]').click();
+  await new Promise(done => setImmediate(done));
+  assert.equal(form.querySelector('[data-rail-review]').hidden, true);
+  assert.equal(ticket.departureTime, '06:32');
+  assert.equal(ticket.fieldSources.departureTime, 'manual');
+  assert.equal(ticket.railJourney.stops[0].departureTime, '06:30');
+  assert.equal(ticket.arrivalTime, '11:24');
+  assert.equal(ticket.railMileage, '1318');
+});
+
 test('Open CRH Tracker uses the inferred first-station day and rejects conflicting timetables', async () => {
   const ticket = record({ origin: '南京南', departureTime: '00:05' }), query = railQuery(ticket);
   const boardingDay = Date.parse(query.boardingDate) / 86400000;
@@ -483,7 +515,8 @@ test('Open CRH Tracker uses the inferred first-station day and rejects conflicti
   assert.equal(result.arrivalDate, '2026-11-17');
   assert.equal(result.railJourney.trainsets[0].id, 'CR400BF-A-5059');
   assert.equal(result.railModel, 'CR400BF-A');
-  await assert.rejects(lookup('00:06'), /未查到与票面/);
+  for (const time of ['00:03', '00:06', '00:07']) assert.equal((await lookup(time)).departureTime, '00:05');
+  await assert.rejects(lookup('00:08'), /未查到与票面/);
   items.push({ ...items[0], timetableId: 2 });
   timetableMappings[2] = { stops: [...stops.slice(0, -1), { ...stops.at(-1), arriveOffset: 93660 }] };
   await assert.rejects(lookup('00:05'), /历史时刻表有冲突/);
@@ -868,7 +901,7 @@ test('rail lookup refreshes on an explicit click, blocks duplicate requests whil
 });
 
 test('a matching photo with a departure time or a complete QR trip triggers one automatic RailGo lookup', async () => {
-  for (const scenario of ['valid', 'noTime', 'noDate', 'noTrain', 'noOrigin', 'noDestination', 'edited', 'conflict', 'manual', 'qrNoTime', 'qrNoDestination']) {
+  for (const scenario of ['valid', 'noTime', 'noDate', 'noTrain', 'noOrigin', 'noDestination', 'edited', 'slightlyEarlier', 'slightlyLater', 'conflict', 'manual', 'qrNoTime', 'qrNoDestination']) {
     const ticket = record({ departureTime: '06:30' });
     const scannedRail = scenario === 'manual' ? undefined : structuredClone(ticket);
     const missing = { noTime:'departureTime', noDate:'departureDate', noTrain:'service', noOrigin:'origin', noDestination:'destination', qrNoTime:'departureTime', qrNoDestination:'destination' }[scenario];
@@ -885,15 +918,17 @@ test('a matching photo with a departure time or a complete QR trip triggers one 
       lookup: async query => {
         count++;
         return railDetails(payload({ timetable: [
-          { station:'北京南', day:0, arrive:'', depart:scenario === 'conflict' ? '06:31' : '06:30' },
+          { station:'北京南', day:0, arrive:'', depart:({ slightlyEarlier: '06:28', slightlyLater: '06:31', conflict: '06:33' })[scenario] || '06:30' },
           { station:'上海虹桥', day:0, arrive:'11:24', depart:'' }
         ] }), query);
       }
     });
     form.dispatchEvent(new dom.window.Event('input', { bubbles:true }));
     await new Promise(done => setImmediate(done));
-    assert.equal(count, ['valid','conflict','qrNoTime'].includes(scenario) ? 1 : 0, scenario);
-    assert.equal(ticket.railModel, ['valid','qrNoTime'].includes(scenario) ? 'CR400BF-S' : '', scenario);
+    const applied = ['valid', 'slightlyEarlier', 'slightlyLater', 'qrNoTime'].includes(scenario);
+    assert.equal(count, applied || scenario === 'conflict' ? 1 : 0, scenario);
+    assert.equal(ticket.railModel, applied ? 'CR400BF-S' : '', scenario);
+    if (applied) assert.equal(ticket.departureTime, '06:30', scenario);
     if (scenario === 'conflict') assert.match(form.querySelector('[data-rail-status]').textContent, /发车时间与票面不同/);
     dispose();
     dom.window.close();

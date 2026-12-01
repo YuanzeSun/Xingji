@@ -1,13 +1,13 @@
 import {calendarDate,sameDate} from './journey-date.js';
 import { dayOffsetLabel } from './journey-days.js';
 import { escape as e } from './html.js';
-import { railQuery, railLookupDataDate, segmentTimetable, sameRailValue, RAIL_LOOKUP_LABELS } from './rail-lookup-model.js';
+import { railQuery, railLookupDataDate, sameSegmentTimetable, sameRailValue, RAIL_LOOKUP_LABELS } from './rail-lookup-model.js';
 import { mergeRailLookups, railLookupSource, railSourceName } from './rail-lookup-merge.js';
 import { RAIL_UNIT_FIELDS } from './rail-details.js';
 import { lookupRailDetails, RAIL_DETAILS_SOURCE } from './rail-data.js';
 import { railRouteReferenceLabel } from './rail-route.js';
 import { railJourneyMarkup, railReferenceNotice } from './rail-journey-ui.js';
-import { normalizeRailTrainsets, railJourneyMatches, railJourneyRange, sameRailStopTimes, RAIL_TIMETABLE_REFERENCES } from './rail-journey.js';
+import { closeRailDeparture, normalizeRailTrainsets, railJourneyMatches, railJourneyRange, sameRailStopTimes, RAIL_TIMETABLE_REFERENCES } from './rail-journey.js';
 import { lookupRailTimetableReference } from './rail-timetable-reference.js';
 import {fieldSourceBadge,fieldSourceLabel,railTimetableSource,RAILGO_REFERENCE_SOURCE} from './field-sources.js';
 import { ticketFieldLocked } from './barcode-fields.js';
@@ -177,7 +177,7 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
     const stockChoice = choices.find(choice => choice.values.railTrainsets);
     const mileageChoice = choices.find(choice => choice.values.railMileage);
     const timetable = timetableChoice?.values.railJourney || saved;
-    const timetableChanged = timetableChoice && (!saved || segmentTimetable(saved) !== segmentTimetable(timetable));
+    const timetableChanged = timetableChoice && (!saved || !sameSegmentTimetable(saved, timetable, record.departureTime));
     if (timetable && (timetableChoice || stockChoice)) {
       const matchingDate = journey => journey && sameDate(journey.query.startDate, timetable.query.startDate);
       const candidates = [saved, ...datasets.map(({ result }) => result.railJourney)].filter(matchingDate);
@@ -356,7 +356,7 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
           continue;
         }
         const result = item.value;
-        if (automatic && result.railJourney && automaticRecord?.departureTime && result.departureTime !== automaticRecord.departureTime) {
+        if (automatic && result.railJourney && automaticRecord?.departureTime && !closeRailDeparture(automaticRecord.departureTime, result.departureTime)) {
           failed.push('RailGo 发车时间与票面不同，请核对后手动查询');
           continue;
         }

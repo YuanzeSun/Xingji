@@ -1,5 +1,5 @@
 import { hasFieldValue, railTimetableSource, RAILGO_REFERENCE_SOURCE } from './field-sources.js';
-import { railCompletion, railLookupDataDate, sameRailValue, segmentTimetable } from './rail-lookup-model.js';
+import { railCompletion, railLookupDataDate, sameRailValue, sameSegmentTimetable } from './rail-lookup-model.js';
 import { railRouteNeedsSave } from './rail-route-snapshot.js';
 import { RAIL_TIMETABLE_REFERENCES } from './rail-journey.js';
 import { RAIL_UNIT_FIELDS } from './rail-details.js';
@@ -11,8 +11,8 @@ export const railSourceName = kind => RAIL_TIMETABLE_REFERENCES[kind]?.name ||
 const arrivalFields = ['arrivalDayOffset', 'arrivalTime'];
 const fieldsFor = field => field === 'arrivalTime' ? arrivalFields : [field];
 
-function sameChoice(field, first, second) {
-  if (field === 'railJourney') return segmentTimetable(first.railJourney) === segmentTimetable(second.railJourney);
+function sameChoice(field, first, second, departureTime) {
+  if (field === 'railJourney') return sameSegmentTimetable(first.railJourney, second.railJourney, departureTime);
   return fieldsFor(field).every(key => sameRailValue(key, first[key], second[key]));
 }
 
@@ -51,12 +51,12 @@ export function mergeRailLookups(record, datasets) {
     const distinct = [];
     for (const choice of choices) {
       const values = { ...current, ...choice.values };
-      const existing = distinct.find(other => sameChoice(field, other.display, values));
+      const existing = distinct.find(other => sameChoice(field, other.display, values, record.departureTime));
       if (existing) existing.datasets.push(choice.dataset);
       else distinct.push({ ...choice, display: values, datasets: [choice.dataset] });
     }
     const alternatives = populated && field !== 'railRoute'
-      ? distinct.filter(choice => !sameChoice(field, current, choice.display))
+      ? distinct.filter(choice => !sameChoice(field, current, choice.display, record.departureTime))
       : distinct;
     if (!alternatives.length) {
       // Same-source timetable refresh can still add the latest coach or trainset details.
