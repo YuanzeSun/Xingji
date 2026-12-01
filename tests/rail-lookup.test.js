@@ -233,6 +233,11 @@ test('one rail query adds station mileage to an identical saved timetable and us
   const dated = railDetails(payload(), query);
   const snapshotDate = journeyDate('2026-11-14');
   ticket.railJourney = { ...dated.railJourney, timetableReference: { provider: 'open-crh-tracker' } };
+  const origin = [116.38, 39.87], destination = [121.32, 31.19];
+  const savedRoute = ticket.railRoute = {
+    service: ticket.service, origin: ticket.origin, destination: ticket.destination, queriedAt: dated.railJourney.queriedAt,
+    segments: [[origin, destination]], stops: [{ name: ticket.origin, coordinates: origin }, { name: ticket.destination, coordinates: destination }]
+  };
   const log = { ...dated, railBureau: '', railRunner: '', railCarOwner: '', railModel: '', railMileage: '1318',
     railJourney: { ...dated.railJourney, timetableReference: { provider: 'raillog', snapshotDate },
       distanceQueriedAt: dated.railJourney.queriedAt,
@@ -254,6 +259,7 @@ test('one rail query adds station mileage to an identical saved timetable and us
   try {
     const run = async () => { form.querySelector('[data-rail-lookup]').click(); await pending; };
     await run();
+    assert.equal(ticket.railRoute, savedRoute);
     assert.equal(ticket.railBureau, '');
     assert.equal(ticket.railMileage, '1318');
     assert.deepEqual(ticket.railJourney.stops.map(stop => stop.distanceKm), [0, 1018, 1318]);
@@ -262,6 +268,7 @@ test('one rail query adds station mileage to an identical saved timetable and us
     assert.match(form.querySelector('[data-rail-status]').textContent, /RailLog.*已补全各站里程/s);
     disagrees = false;
     await run();
+    assert.equal(ticket.railRoute, savedRoute);
     assert.deepEqual([ticket.railBureau, ticket.railRunner, ticket.railCarOwner], ['呼和浩特局', '包头客运段', '包头车辆段']);
     assert.equal(fieldSourceLabel(ticket, 'railBureau'), 'RailGo 参考');
     assert.equal(ticket.railJourney.timetableReference.provider, 'open-crh-tracker');

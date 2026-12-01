@@ -24,9 +24,9 @@ const previews = {
 
 export function routePreviewMarkup(type) {
   const { key, label, title, mapClass } = previews[type];
+  const toggle = type === 'flight' ? `<button class="button secondary small" type="button" data-preview-${key} aria-expanded="false" aria-controls="${key}-preview">预览${label}</button>` : '';
   return `<section class="full-field route-preview-editor" data-${key}-editor aria-label="${title}" hidden>
-    <div class="button-row">
-      <button class="button secondary small" type="button" data-preview-${key} aria-expanded="false" aria-controls="${key}-preview">预览${label}</button>
+    <div class="button-row">${toggle}
       <button class="button secondary small route-preview-remove" type="button" data-remove-${key}>删除${label}</button>
     </div>
     <div id="${key}-preview" class="${mapClass}" hidden></div>
@@ -59,14 +59,20 @@ export function bindRoutePreview(form, type, getRecord, removeRoute) {
     unmount = displayedRoute = displayedVariant = undefined;
     map.replaceChildren();
     map.hidden = true;
-    button.textContent = '预览' + label;
-    button.setAttribute('aria-expanded', 'false');
+    if (button) {
+      button.textContent = '预览' + label;
+      button.setAttribute('aria-expanded', 'false');
+    }
   }
   function refresh() {
     const record = getRecord(), route = routeFor(record);
     section.hidden = !route;
-    if (!route && !map.hidden) closePreview();
-    if (!route || map.hidden) return;
+    if (!route) {
+      if (!map.hidden) closePreview();
+      return;
+    }
+    if (!button) map.hidden = false;
+    if (map.hidden) return;
     const variant = variantFor(record);
     if (route === displayedRoute && variant === displayedVariant) return;
     unmount?.();
@@ -88,13 +94,13 @@ export function bindRoutePreview(form, type, getRecord, removeRoute) {
     const next = form.querySelector(`[data-${type}-lookup]:not(:disabled)`) || form.querySelector('[type="submit"]:not(:disabled)');
     next?.focus({ preventScroll: true });
   }
-  button.addEventListener('click', toggle);
+  button?.addEventListener('click', toggle);
   remove.addEventListener('click', removeCurrent);
   refresh();
   return {
     refresh,
     dispose() {
-      button.removeEventListener('click', toggle);
+      button?.removeEventListener('click', toggle);
       remove.removeEventListener('click', removeCurrent);
       closePreview();
     }

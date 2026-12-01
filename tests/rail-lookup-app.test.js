@@ -54,7 +54,7 @@ test('the rail editor fetches, saves, reopens and counts rail metadata without c
     const showTimetable=document.querySelector('[data-rail-show-timetable]');
     assert.equal(showTimetable.hidden,true);
     const routeEditor = document.querySelector('[data-rail-route-editor]');
-    const routeToggle = routeEditor.querySelector('[data-preview-rail-route]');
+    assert.equal(routeEditor.querySelector('[data-preview-rail-route]'), null);
     assert.equal(routeEditor.hidden, true);
     assert.equal(service.readOnly,true);
     fill(service,'G2');
@@ -67,14 +67,9 @@ test('the rail editor fetches, saves, reopens and counts rail metadata without c
     assert.equal(elevationRequests, 1);
     assert.equal(routeEditor.hidden, false);
     const routePreview = document.querySelector('#rail-route-preview');
-    assert.equal(routePreview.hidden, true);
-    routeToggle.click();
+    assert.equal(routePreview.hidden, false);
     await wait(() => routePreview.querySelector('.rail-track path'));
-    assert.equal(routeToggle.getAttribute('aria-expanded'), 'true');
     assert.ok(routePreview.querySelector('[data-rail-elevation]'));
-    routeToggle.click();
-    assert.equal(routePreview.hidden, true);
-    assert.equal(routePreview.childElementCount, 0);
     const resultBox = document.querySelector('[data-rail-result]');
     assert.equal(resultBox.previousElementSibling, document.querySelector('.editor-layout'));
     assert.equal(resultBox.nextElementSibling, document.querySelector('.editor-footer'));
@@ -107,6 +102,8 @@ test('the rail editor fetches, saves, reopens and counts rail metadata without c
     const destination=document.querySelector('[name=destination]');
     fill(destination,'南京南');
     assert.equal(routeEditor.hidden, true);
+    assert.equal(routePreview.hidden, true);
+    assert.equal(routePreview.childElementCount, 0);
     assert.equal(document.querySelector('[name=railModel]').value,'');assert.equal(document.querySelector('[name=railRunner]').value,'');assert.equal(arrival.value,'11:25');
     assert.equal(document.querySelector('[data-rail-trainsets]').value,'');
     assert.equal(queryDate.disabled,false);
@@ -144,7 +141,6 @@ test('the rail editor fetches, saves, reopens and counts rail metadata without c
     await wait(() => document.querySelector('[data-rail-elevation] output')?.textContent === '0 公里 · 65 米');
     assert.equal(elevationRequests, 2);
     document.querySelector('[data-action="edit"]').click();await wait(()=>document.querySelector('[name="railModel"]'));
-    document.querySelector('[data-preview-rail-route]').click();
     await wait(() => document.querySelector('#rail-route-preview .rail-track path'));
     document.querySelector('[data-remove-rail-route]').click();
     assert.equal(document.querySelector('[data-rail-route-editor]').hidden, true);

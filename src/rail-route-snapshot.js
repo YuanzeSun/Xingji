@@ -64,7 +64,7 @@ export function normalizeRailRoute(value) {
 export const savedRailRoute = record => railRouteMatches(record) ? normalizeRailRoute(record.railRoute) : null;
 
 export function railRouteNeedsSave(record, route) {
-  if (!railRouteMatches(record, route)) return false;
+  if (!route || !railRouteMatches(record, route)) return false;
   if (!railRouteMatches(record)) return true;
   if (record.railRoute.source && !route.source) return true;
   if (route.source && !record.railRoute.source) return false;
