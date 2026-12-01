@@ -183,20 +183,20 @@ function findTimetableRoute(stops, anchors, high, { allowMismatch = false, disco
       if (mismatch && !allowMismatch) { rejectedByMileage = true; continue; }
       const score = previous.score + cost + 4 * anchors[i].get(node) + .4 * mileageError;
       if (score < (next.get(node)?.score ?? Infinity)) {
-        const mileageWarning = mismatch ? { from: before.station, to: after.station, length, mileage } : null;
-        next.set(node, { score, previous, path, edges, mileageWarning, lengthKm: previous.lengthKm + length });
+        const comparison = { from: before.station, to: after.station, length, mileage: mileage > 0 ? mileage : null, mismatch };
+        next.set(node, { score, previous, path, edges, comparison, lengthKm: previous.lengthKm + length });
       }
     }
     if (!next.size) return { failed: [before.station, after.station].map(railStationKey), reason: '铁路网无法连通区间', rejectedByMileage };
     states = next;
   }
   const best = [...states.values()].sort((a, b) => a.score - b.score)[0];
-  const legs = [], mileageWarnings = [];
+  const legs = [], mileageComparisons = [];
   for (let leg = best; leg?.path; leg = leg.previous) {
     legs.unshift({ points: leg.path.map(vertex => vertex.point), edges: leg.edges });
-    if (leg.mileageWarning) mileageWarnings.unshift(leg.mileageWarning);
+    mileageComparisons.unshift(leg.comparison);
   }
-  return { legs, mileageWarnings, lengthKm: best?.lengthKm ?? 0 };
+  return { legs, mileageComparisons, lengthKm: best?.lengthKm ?? 0 };
 }
 
 function routeCorridor(legs) {

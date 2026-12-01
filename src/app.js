@@ -52,7 +52,7 @@ import { flightStopText } from './flight-stop.js';
 import { bindFlightStopEditor, flightStopField } from './flight-stop-editor.js';
 import { railLookupMarkup, railTimetableMarkup, bindRailLookup, railTrainsetField } from './rail-lookup.js';
 import { RAIL_POINTS_PAGE, railPointsRange, readRailPoints, railPointsRecords } from './rail-points.js';
-import { railJourneyMarkup, railReferenceNotice } from './rail-journey-ui.js';
+import { railJourneyMarkup, railMileageComparisonMarkup, railReferenceNotice } from './rail-journey-ui.js';
 import { railJourneyMatches, railService } from './rail-journey.js';
 import { openRailCamera } from './rail-camera.js';
 import { parseScanText, railPhotoChanges } from './scan-engine.js';
@@ -968,21 +968,26 @@ function reviewRailRoutes(record, candidates) {
   dialog.setAttribute('aria-labelledby', 'rail-route-review-title');
   dialog.innerHTML = `<div class="modal-heading"><h2 id="rail-route-review-title">选择参考铁路线</h2></div>
     <div class="detail-body"><fieldset class="conflict"><legend>${e(record.origin)} → ${e(record.destination)}</legend>
-      ${candidates.map(({ route, lengthKm, mileageWarnings }, index) => {
+      ${candidates.map(({ route, lengthKm, mileageComparisons }, index) => {
         const names = [...new Set(route.lineLabels?.map(item => item.name))].join('、') || '未收录线路名称';
-        return `<label><input type="radio" name="rail-route-choice" value="${index}"${index ? '' : ' checked'} />
-          <span><small>${lengthKm.toFixed(1)} 公里${mileageWarnings.length ? ' · 与时刻表里程有差异' : ''}</small><span>${e(names)}</span></span></label>`;
+        const warning = mileageComparisons.some(segment => segment.mismatch);
+        return `<div class="rail-route-candidate"><label><input type="radio" name="rail-route-choice" value="${index}"${index ? '' : ' checked'} />
+          <span><strong>${e(names)}</strong><small>${lengthKm.toFixed(1)} 公里${warning ? ' · 与时刻表里程差异较大' : ''}</small></span></label>
+          ${railMileageComparisonMarkup(mileageComparisons)}</div>`;
       }).join('')}
     </fieldset><div class="rail-route" data-rail-choice-preview></div></div>
     <div class="modal-footer"><button class="button secondary" type="button">取消</button><div class="spacer"></div>
-    <button class="button primary" type="button" data-use-rail-route>采用所选线路</button></div>`;
+    <button class="button primary" type="button" data-use-rail-route></button></div>`;
   const selected = () => candidates[Number(dialog.querySelector('input:checked').value)];
   const preview = dialog.querySelector('[data-rail-choice-preview]');
+  const confirm = dialog.querySelector('[data-use-rail-route]');
   let disposePreview;
   const showPreview = () => {
+    const { route, mileageComparisons } = selected();
+    confirm.textContent = mileageComparisons.some(segment => segment.mismatch) ? '仍采用所选线路' : '采用所选线路';
     disposePreview?.();
     preview.replaceChildren();
-    disposePreview = loadRouteMap(preview, { ...record, railRoute: selected().route });
+    disposePreview = loadRouteMap(preview, { ...record, railRoute: route });
   };
   dialog.addEventListener('change', showPreview);
   const review = openEditorReview(dialog, button => button.hasAttribute('data-use-rail-route') ? selected() :

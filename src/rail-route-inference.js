@@ -67,7 +67,7 @@ function inferredGeometry(legs, stops) {
       const name = edges[from].name;
       let end = from + 1, length = edges[from].length;
       while (end < edges.length && edges[end].name === name) length += edges[end++].length;
-      if (name && length >= 3) lineLabels.push({ name, coordinates: railGcj02Point(points[Math.floor((from + end) / 2)]) });
+      if (name && length >= 3) lineLabels.push({ name, coordinates: railGcj02Point(points[Math.floor((from + end) / 2)]), distanceKm: length });
       from = end;
     }
     return points.map(railGcj02Point).filter(([lon, lat], i, all) =>
@@ -111,8 +111,8 @@ export async function inferRailRoute(record, { fetcher = globalThis.fetch, signa
   if (!result.legs) throw new Error(`${result.failed.join(' → ')} · ${result.reason}`);
   const { origin, destination } = record.railJourney.query;
   const queriedAt = new Date().toISOString();
-  return [result, ...result.alternatives].map(({ legs, mileageWarnings, lengthKm }) => ({
+  return [result, ...result.alternatives].map(({ legs, mileageComparisons, lengthKm }) => ({
     route: normalizeRailRoute({ service: record.service, origin, destination, ...inferredGeometry(legs, stops), source: RAIL_TIMETABLE_ROUTE, queriedAt }),
-    mileageWarnings, lengthKm
+    mileageComparisons, lengthKm
   }));
 }

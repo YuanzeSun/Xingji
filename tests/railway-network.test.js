@@ -45,22 +45,25 @@ test('timetable routing prefers the right line class and refuses a missing throu
   const high = { name: '高速线', segments: [[south, [116.01, 39.1], north]] };
   const graph = railRoutingGraph([regular, high], [], () => true);
   for (const type of [true, false]) {
-    const { legs, mileageWarnings } = routeTimetable(graph, steps, sites, type);
+    const { legs, mileageComparisons } = routeTimetable(graph, steps, sites, type);
     assert.ok(legs[0].edges.every(edge => edge.high === type));
-    assert.deepEqual(mileageWarnings, []);
+    assert.equal(mileageComparisons.length, 1);
+    assert.deepEqual({ ...mileageComparisons[0], length: Math.round(mileageComparisons[0].length) },
+      { from: '甲', to: '乙', length: 22, mileage: 23, mismatch: false });
   }
   const competing = routeTimetable(graph, steps, sites, false, { findAlternatives: true });
   assert.equal(competing.alternatives.length, 1);
   assert.ok(competing.alternatives[0].legs[0].edges.every(edge => edge.high));
+  assert.equal(competing.alternatives[0].mileageComparisons[0].mileage, 23);
   const parallel = { ...regular, segments: [[south, [115.9901, 39.1], north]] };
   const nearby = routeTimetable(railRoutingGraph([regular, parallel], [], () => true), steps, sites, false, { findAlternatives: true });
   assert.equal(nearby.alternatives.length, 0);
   const longer = [steps[0], { ...steps[1], distanceKm: 36 }];
-  const { legs, mileageWarnings } = routeTimetable(graph, longer, sites, false);
+  const { legs, mileageComparisons } = routeTimetable(graph, longer, sites, false);
   assert.ok(legs[0].edges.every(edge => !edge.high));
-  assert.equal(mileageWarnings.length, 1);
-  assert.deepEqual({ ...mileageWarnings[0], length: Math.round(mileageWarnings[0].length) },
-    { from: '甲', to: '乙', length: 22, mileage: 36 });
+  assert.deepEqual({ ...mileageComparisons[0], length: Math.round(mileageComparisons[0].length) },
+    { from: '甲', to: '乙', length: 22, mileage: 36, mismatch: true });
+  assert.equal(routeTimetable(graph, [steps[0], { station: '乙' }], sites, false).mileageComparisons[0].mileage, null);
   const disconnected = [regular, high].map((line, i) => ({ ...line, segments: [i ? [[116, 39.12], north] : [south, [116, 39.08]]] }));
   assert.deepEqual(routeTimetable(railRoutingGraph(disconnected, [], () => true), steps, sites, false).failed, ['甲', '乙']);
 });

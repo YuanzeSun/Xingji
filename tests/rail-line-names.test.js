@@ -30,7 +30,7 @@ test('catalog directions are deduplicated, source downloads are bounded and cach
 });
 
 test('names persist through backups and the offline journey map only uses labels in the traveled geometry',()=>{
-  const shape=geometry(),route=normalizeRailRoute({service:'G123',origin:'乙',destination:'丙',queriedAt:'2026-11-17T01:00:00Z',segments:[[b,c]],stops:shape.stops.slice(1),lineLabels:[{name:'乙线',coordinates:[116.3,39]}],fullRoute:{...shape,segments:[[a,b],[b,c]],lineLabels:[{name:'甲客专',coordinates:[116.1,39]},{name:'乙线',coordinates:[116.3,39]}]}});
+  const shape=geometry(),route=normalizeRailRoute({service:'G123',origin:'乙',destination:'丙',queriedAt:'2026-11-17T01:00:00Z',segments:[[b,c]],stops:shape.stops.slice(1),lineLabels:[{name:'乙线',coordinates:[116.3,39],distanceKm:16}],fullRoute:{...shape,segments:[[a,b],[b,c]],lineLabels:[{name:'甲客专',coordinates:[116.1,39]},{name:'乙线',coordinates:[116.3,39]}]}});
   // Stop labels are normalized with the same trailing 站 rule used by normal routes.
   const record=createRecord({service:'G123',origin:'乙',destination:'丙',departureDate:'2026-11-17',railRoute:route});
   assert.deepEqual(readArchive(archive([record]))[0].railRoute.lineLabels,route.lineLabels);

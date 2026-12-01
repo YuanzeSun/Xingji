@@ -17,11 +17,14 @@ function geometry(value) {
       new Set(stops.map(stop => railStationKey(stop.name))).size !== stops.length) throw new Error('铁路线路车站资料不正确');
   if (lineLabels !== undefined && (!Array.isArray(lineLabels) || lineLabels.length > 400 ||
       lineLabels.some(label => !label || typeof label.name !== 'string' || !label.name.trim() ||
-        label.name.length > 100 || !isRailCoordinate(label.coordinates)))) throw new Error('铁路线路名称格式不正确');
+        label.name.length > 100 || !isRailCoordinate(label.coordinates) ||
+        (label.distanceKm !== undefined && (!Number.isFinite(label.distanceKm) || label.distanceKm <= 0))))) throw new Error('铁路线路名称格式不正确');
   return {
     segments: segments.map(line => line.map(coordinates => [...coordinates])),
     stops: stops.map(({ name, coordinates }) => ({ name: railStationKey(name).slice(0, 100), coordinates: [...coordinates] })),
-    ...(lineLabels?.length && { lineLabels: lineLabels.map(({ name, coordinates }) => ({ name: name.trim(), coordinates: [...coordinates] })) })
+    ...(lineLabels?.length && { lineLabels: lineLabels.map(({ name, coordinates, distanceKm }) => ({
+      name: name.trim(), coordinates: [...coordinates], ...(distanceKm === undefined ? {} : { distanceKm })
+    })) })
   };
 }
 

@@ -193,9 +193,14 @@ test('railway footprints count each named line once per ridden section within th
     { name: '北京南', coordinates: beijing }, { name: '天津南', coordinates: tianjin }, { name: '上海虹桥', coordinates: shanghai }
   ];
   const route = {
-    service: 'G1', origin: '北京南', destination: '天津南', queriedAt: '2024-03-01T00:00:00Z',
+    service: 'G1', origin: '北京南', destination: '天津南', source: 'rail-inference', queriedAt: '2024-03-01T00:00:00Z',
     segments: [[beijing, tianjin]], stops: stops.slice(0, 2),
-    lineLabels: [{ name: '京沪高速线', coordinates: beijing }, { name: '京沪高速线', coordinates: tianjin }],
+    lineLabels: [
+      { name: '京沪高速线', coordinates: beijing, distanceKm: 6 },
+      { name: '京沪高速线', coordinates: tianjin, distanceKm: 4 },
+      { name: '短支线', coordinates: beijing, distanceKm: 9.9 },
+      { name: '既有联络线', coordinates: tianjin }
+    ],
     fullRoute: { segments: [[beijing, tianjin], [tianjin, shanghai]], stops,
       lineLabels: [{ name: '区间以外的线路', coordinates: shanghai }] }
   };
@@ -209,6 +214,10 @@ test('railway footprints count each named line once per ridden section within th
   assert.equal(all.rail, 4);
   const filtered = journeyStatistics(rows, { ...range, dateTo: '2024-03-01' });
   assert.deepEqual(filtered.railLines, [{ name: '京沪高速线', count: 1 }]);
+  const longConnector = rail({ id: 'long-connector', service: 'G1', destination: '天津南', railRoute: { ...route,
+    lineLabels: [{ name: '既有联络线', coordinates: tianjin, distanceKm: 12 }]
+  } });
+  assert.deepEqual(journeyStatistics([longConnector], range).railLines, [{ name: '既有联络线', count: 1 }]);
 
   const dom = new JSDOM('<div id="root"></div>');
   const root = dom.window.document.querySelector('#root');

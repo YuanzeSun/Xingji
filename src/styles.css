@@ -774,6 +774,19 @@ dialog.related-tickets-dialog.with-flight-comparison{width:min(700px,calc(100% -
 [data-rail-review] h3{font-size:15px}
 [data-rail-review] .conflict{margin:10px 0}
 [data-rail-review] .conflict label span>span{display:block;max-height:9rem;overflow:auto;white-space:pre-line}
+.rail-route-review .conflict{min-width:0;margin:0;padding:0 10px 10px}
+.rail-route-candidate+.rail-route-candidate{border-top:1px solid var(--line);margin-top:12px}
+.rail-route-candidate label{cursor:pointer}
+.rail-route-candidate label small{color:var(--muted)}
+.rail-stops-scroll.rail-mileage-scroll{max-height:12rem}
+.rail-stops.rail-mileage{min-width:0;font-size:13px}
+.rail-stops.rail-mileage th,.rail-stops.rail-mileage td{padding:7px 8px;text-align:right}
+.rail-stops.rail-mileage th:first-child{text-align:left;white-space:normal;overflow-wrap:anywhere}
+.rail-mileage-warning{color:var(--red);font-weight:650}
+@media(min-width:900px){
+  .rail-route-review .detail-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px;align-items:start}
+  .rail-route-review [data-rail-choice-preview]{position:sticky;top:74px}
+}
 .rail-lookup-diagnostics{min-width:0;margin-top:14px;border-top:1px solid #dce5d4;padding-top:8px;font-size:13px}
 .rail-lookup-diagnostics p{margin:12px 0 4px;color:var(--muted);overflow-wrap:anywhere}
 .rail-lookup-diagnostics pre{margin:0;max-height:14rem;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:8px 10px;border:1px solid var(--line);border-radius:6px;color:var(--ink);font-size:12px;line-height:1.65}

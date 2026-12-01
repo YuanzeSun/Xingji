@@ -367,20 +367,11 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
         showFeedback([staleQueryMessage]);
         return;
       }
-      const selected = candidates.length > 1 ? await pickRoute(record, candidates) : candidates[0];
+      const selected = await pickRoute(record, candidates);
       if (!isMounted()) return;
       if (!selected) { showFeedback(['已取消，未填入推算线路。']); return; }
       if (!isCurrent()) { showFeedback([staleQueryMessage]); return; }
-      const { route, mileageWarnings } = selected;
-      if (mileageWarnings.length) {
-        const details = mileageWarnings.map(({ from, to, length, mileage }) =>
-          `${from} → ${to}：推算 ${length.toFixed(1)} km，时刻表 ${mileage.toFixed(1)} km`);
-        const message = ['推算里程与时刻表差异较大，仍要采用这条参考线路吗？', ...details].join('\n');
-        if (!form.ownerDocument.defaultView.confirm(message)) {
-          showFeedback(['已取消，未填入推算线路。']);
-          return;
-        }
-      }
+      const { route } = selected;
       const elevation = await loadElevation(route.segments, { signal: request.signal }).catch(() => undefined);
       if (!isMounted()) return;
       if (!isCurrent()) { showFeedback([staleQueryMessage]); return; }

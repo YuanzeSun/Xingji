@@ -13,6 +13,7 @@ import { journeyStatistics } from '../src/statistics-model.js';
 import { mountStatistics } from '../src/statistics.js';
 import { ticketSVG } from '../src/tickets.js';
 import { ticketDetailsMarkup } from '../src/ticket-details.js';
+import { railMileageComparisonMarkup } from '../src/rail-journey-ui.js';
 import { railRouteNeedsSave, RAIL_TIMETABLE_ROUTE } from '../src/rail-route-snapshot.js';
 
 const record = extra => createRecord({ type:'rail', service:'G1', origin:'北京南', destination:'上海虹桥', departureDate:'2026-11-17', ...extra });
@@ -32,11 +33,12 @@ test('rail inference only runs with a matching timetable and an empty route, and
     stops: [{ name: ticket.origin, coordinates: origin }, { name: ticket.destination, coordinates: destination }] };
   const alternate = { ...route, segments: [[origin, [117.5, 36], destination]] };
   const elevationRoutes = [];
-  let pending, requested = 0, mileageWarnings = [], candidates, chooseAlternate = false;
+  let pending, requested = 0, mileageComparisons = [], candidates, choice = 0;
+  const reviewed = [];
   const dispose = bindRailLookup(form, { getRecord: () => ticket, canQuery: () => true,
     apply: (changes, source) => applyLookupValues(ticket, changes, true, source),
-    inferRoute: async () => { requested++; return candidates || [{ route, mileageWarnings }]; },
-    pickRoute: async (_record, options) => chooseAlternate ? options[1] : null,
+    inferRoute: async () => { requested++; return candidates || [{ route, mileageComparisons }]; },
+    pickRoute: async (_record, options) => { reviewed.push(options); return options[choice]; },
     loadElevation: async segments => { elevationRoutes.push(segments); },
     onPending: promise => { pending = promise; }
   });
@@ -51,6 +53,7 @@ test('rail inference only runs with a matching timetable and an empty route, and
   assert.equal(infer.disabled, true);
   await pending;
   assert.equal(ticket.railRoute, route);
+  assert.equal(reviewed[0].length, 1);
   assert.equal(ticket.fieldSources.railRoute, RAIL_TIMETABLE_ROUTE);
   assert.equal(infer.disabled, true);
   const [saved] = readArchive(archive([ticket]));
@@ -59,25 +62,37 @@ test('rail inference only runs with a matching timetable and an empty route, and
   ticket.railRoute = '';
   form.dispatchEvent(new dom.window.Event('rail-route-removed'));
   assert.equal(infer.disabled, false);
-  mileageWarnings = [{ from: '北京南', to: '上海虹桥', length: 1100, mileage: 1300 }];
-  const prompts = [];
-  dom.window.confirm = message => prompts.push(message) === 2;
+  mileageComparisons = [
+    { from: '北京南', to: '南京南', length: 1015, mileage: 1000, mismatch: false },
+    { from: '南京南', to: '苏州北', length: 85, mileage: 300, mismatch: true },
+    { from: '苏州北', to: '上海虹桥', length: 76, mileage: null, mismatch: false }
+  ];
+  choice = null;
   infer.click();
   await pending;
   assert.equal(ticket.railRoute, '');
-  assert.match(prompts[0], /北京南 → 上海虹桥：推算 1100\.0 km，时刻表 1300\.0 km/);
+  const comparison = JSDOM.fragment(railMileageComparisonMarkup(reviewed[1][0].mileageComparisons));
+  const cells = [...comparison.querySelectorAll('tbody tr')].map(row => [...row.cells].map(cell => cell.textContent));
+  assert.deepEqual(cells, [
+    ['北京南 → 南京南', '1,000.0', '1,015.0', '+15.0'],
+    ['南京南 → 苏州北', '300.0', '85.0', '-215.0'],
+    ['苏州北 → 上海虹桥', '—', '76.0', '—']
+  ]);
+  assert.equal(comparison.querySelector('.rail-mileage-warning').textContent, '-215.0');
   assert.match(form.querySelector('[data-rail-status]').textContent, /已取消/);
+  choice = 0;
   infer.click();
   await pending;
   assert.equal(ticket.railRoute, route);
-  assert.equal('mileageWarnings' in readArchive(archive([ticket]))[0].railRoute, false);
+  assert.equal('mileageComparisons' in readArchive(archive([ticket]))[0].railRoute, false);
   ticket.railRoute = '';
   form.dispatchEvent(new dom.window.Event('rail-route-removed'));
-  candidates = [{ route, mileageWarnings: [] }, { route: alternate, mileageWarnings: [] }];
+  candidates = [{ route, mileageComparisons: [] }, { route: alternate, mileageComparisons: [] }];
+  choice = null;
   infer.click();
   await pending;
   assert.equal(ticket.railRoute, '');
-  chooseAlternate = true;
+  choice = 1;
   infer.click();
   await pending;
   assert.equal(ticket.railRoute, alternate);

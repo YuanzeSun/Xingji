@@ -7,6 +7,22 @@ import { railLookupDataDate } from './rail-lookup-model.js';
 const source = (url, text, date, name = 'RailGo', dataDate) => `<p class="rail-journey-source"><a href="${url}" target="_blank" rel="noopener noreferrer">${text}：${name}</a>${dataDate ? ` · 资料日期 ${e(dataDate)}` : ''}${date ? ` · 查询于 ${e(new Date(date).toLocaleDateString('zh-CN'))}` : ''}</p>`;
 const facts = entries => `<dl class="rail-facts">${entries.filter(([,value])=>value).map(([name,value])=>`<div${String(value).length>35 ? ' class="rail-fact-wide"' : ''}><dt>${e(name)}</dt><dd>${e(value)}</dd></div>`).join('')}</dl>`;
 const carriageNumber = value => Number(/^\s*(\d+)(?:车厢?)?\s*$/.exec(value || '')?.[1]) || 0;
+const mileageNumber = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const mileageDifference = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: 'exceptZero' });
+
+export function railMileageComparisonMarkup(comparisons) {
+  return `<div class="rail-stops-scroll rail-mileage-scroll" tabindex="0" role="region" aria-label="分段里程对照">
+    <table class="rail-stops rail-mileage"><caption class="visually-hidden">各区间里程（公里）</caption>
+      <thead><tr><th scope="col">区间</th><th scope="col">时刻表</th><th scope="col">推算</th><th scope="col">偏离 km</th></tr></thead>
+      <tbody>${comparisons.map(({ from, to, length, mileage, mismatch }) => `<tr>
+        <th scope="row">${e(from)} → ${e(to)}</th>
+        <td>${mileage === null ? '—' : mileageNumber.format(mileage)}</td>
+        <td>${mileageNumber.format(length)}</td>
+        <td${mismatch ? ' class="rail-mileage-warning"' : ''}>${mileage === null ? '—' : mileageDifference.format(length - mileage)}</td>
+      </tr>`).join('')}</tbody>
+    </table>
+  </div>`;
+}
 
 export function railReferenceNotice(record) {
   if (!railJourneyMatches(record)) return '';

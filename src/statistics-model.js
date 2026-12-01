@@ -22,6 +22,7 @@ const regionNames = new Intl.DisplayNames(['zh-CN'], { type: 'region' });
 const compare = new Intl.Collator('zh-CN', { numeric: true }).compare;
 const rankOrder = (a, b) => b.count - a.count || compare(a.name, b.name);
 const fareCents = record => Math.round(Number(record.price) * 100);
+const MIN_RAIL_FOOTPRINT_KM = 10;
 function incrementCount(counts, key) {
   counts.set(key, (counts.get(key) || 0) + 1);
 }
@@ -102,10 +103,18 @@ export function journeyStatistics(records, input = {}, today = todayDate()) {
       rail++;
       if (record.railMileage) railMileage += Number(record.railMileage);
       else missing.railMileage.push(record);
-      const lineLabels = record.railRoute?.lineLabels;
-      if (lineLabels?.length && railRouteMatches(record)) {
+      const route = record.railRoute;
+      if (route?.lineLabels?.length && railRouteMatches(record)) {
         railLineTrips++;
-        for (const name of new Set(lineLabels.map(label => label.name))) incrementCount(railLines, name);
+        const mileageByLine = new Map();
+        for (const { name, distanceKm } of route.lineLabels) {
+          mileageByLine.set(name, (mileageByLine.get(name) ?? 0) + (distanceKm ?? 0));
+        }
+        for (const [name, mileage] of mileageByLine) {
+          // RailGo name matching already requires a sustained run of at least 12 km.
+          const eligible = mileage ? mileage >= MIN_RAIL_FOOTPRINT_KM : !route.source || !/联络线|联络铁路/.test(name);
+          if (eligible) incrementCount(railLines, name);
+        }
       }
       for (const model of railModelsForRecord(record, options)) incrementCount(railModels, model);
       for (const id of railTrainsetIds(record)) if (railText(id)) addTrip(trainsets, id, record);
