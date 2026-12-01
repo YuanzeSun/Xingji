@@ -8,14 +8,32 @@ async function routes(vertices, edges, from, to, options) {
   return found;
 }
 
-test('lists each non-cyclic railway route up to twice the shortest distance in order', async () => {
+test('lists railway alternatives up to twice the shortest distance in order without loops', async () => {
   const found = await routes(6, [[0, 1, 4], [1, 4, 6], [0, 2, 7], [2, 4, 7], [0, 3, 10], [3, 4, 10], [0, 5, 11], [5, 4, 10], [1, 2, 2]], [0], [4]);
-  assert.deepEqual(found.map(route => route.meters), [10, 13, 14, 15, 20]);
+  assert.deepEqual(found.map(route => route.meters), [10, 13, 14, 20]);
   for (const { steps } of found) {
     const vertices = [0, ...steps.map(step => step.to)];
     assert.equal(new Set(vertices).size, vertices.length);
   }
   assert.equal(new Set(found.map(route => route.steps.map(step => step.id).join())).size, found.length);
+});
+
+test('near-parallel tracks collapse while a sustained deviation remains a route', async () => {
+  const edge = (a, b, length, shape) => [a, b, length, '', shape];
+  const edges = [
+    edge(0, 1, 10000, [120, 30, 120.1, 30]),
+    edge(1, 4, 10000, [120.1, 30, 120.2, 30]),
+    edge(0, 1, 10020, [120, 30, 120.05, 30.002, 120.1, 30]),
+    edge(1, 4, 10030, [120.1, 30, 120.15, 29.999, 120.2, 30]),
+    edge(0, 2, 13200, [120, 30, 120.1, 30.075]),
+    edge(2, 4, 13200, [120.1, 30.075, 120.2, 30]),
+    edge(0, 3, 22000, [120, 30, 120.1, 29.83]),
+    edge(3, 4, 22000, [120.1, 29.83, 120.2, 30])
+  ];
+  const found = await routes(5, edges, [0], [4]);
+  assert.deepEqual(found.map(route => route.meters), [20000, 26400]);
+  const back = await routes(5, edges, [4], [0]);
+  assert.deepEqual(back.map(route => route.steps.map(step => step.to)), [[1, 0], [2, 0]]);
 });
 
 test('different tracks at the endpoint stations do not connect through a mid-route stop', async () => {

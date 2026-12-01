@@ -30,6 +30,18 @@ test('published airways join at shared fixes and omit opposite directions, branc
   assert.deepEqual(matchingAirwayPaths(airways, [], 120), []);
 });
 
+test('published airways match sustained partial overlap at an offset from the track', () => {
+  const start = [118, 30.24], end = [119, 30.24];
+  const airways = [
+    ['ALIGNED', start, end, 1],
+    ['OPPOSITE', start, end, 2],
+    ['CROSSING', [118.45, 29.65], [118.45, 30.35], 3],
+    ['TOO_LITTLE', [117, 30.24], [118.4, 30.24], 3]
+  ];
+  const track = [[[118.2, 30], [118.5, 30], [118.8, 30]]];
+  assert.deepEqual(matchingAirwayPaths(airways, track, 120).map(path => path.names), [['ALIGNED']]);
+});
+
 test('reference waypoints appear at close zoom near the visible pieces of a wrapped flight track', () => {
   const index = indexFlightWaypoints([
     ['WEST', 179, 40], ['EAST', -179, 40], ['GAP', 179.99, 40], ['FAR', -179, 46],

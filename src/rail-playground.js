@@ -92,7 +92,6 @@ export function mountRailPlayground(root, records) {
   const inputs = [...form.querySelectorAll('input')], chosen = new Map();
   const status = root.querySelector('[data-network-status]'), results = root.querySelector('.rail-playground-results');
   const resultStatus = results.querySelector('[data-results-status]'), list = results.querySelector('[data-results-list]'), more = results.querySelector('[data-more-results]');
-  const routeGroups = new Map();
   const footprint = svg.querySelector('.rail-playground-footprint'), choice = svg.querySelector('.rail-playground-choice');
   const markers = svg.querySelector('[data-stations]'), fit = frame.querySelector('[data-route-zoom="fit"]');
   const rides = records.filter(record => record.type === 'rail' && record.template !== 'rail-refund-receipt');
@@ -101,7 +100,7 @@ export function mountRailPlayground(root, records) {
   let network, drawing, mode = 'footprint', endpoints = [], routePoints, search, iterator, options = [];
   const footprintStatus = rides.length ? `${saved.length} / ${rides.length} 程已收录铁路线` : '';
   function updateStatus() {
-    status.textContent = !network ? '正在加载铁路底图…' : mode === 'footprint' ? footprintStatus : '按路网连通推算，最长为最短线路的 2 倍';
+    status.textContent = !network ? '正在加载铁路底图…' : mode === 'footprint' ? footprintStatus : '按铁路走向推算，合并相近线路';
   }
   function viewportFor(width, height) {
     let [[left, top], [right, bottom]] = countryBounds;
@@ -171,35 +170,23 @@ export function mountRailPlayground(root, records) {
     const index = options.push(route) - 1;
     const names = [...new Set(route.steps.flatMap(edge => network.names[edge.id].split(' → ')).filter(Boolean))];
     const distance = km.format(route.meters / 1000);
-    const key = names.length ? `${names.join('\0')}\0${distance}` : index;
-    let group = routeGroups.get(key);
-    if (group) {
-      const details = group.querySelector('details');
-      const variants = details.querySelector('div');
-      variants.insertAdjacentHTML('beforeend', `<button type="button" data-index="${index}" aria-pressed="false">走法 ${variants.childElementCount + 2}</button>`);
-      details.querySelector('summary').textContent = `另有 ${variants.childElementCount} 种相近走法`;
-      details.hidden = false;
-      return false;
-    }
-    list.insertAdjacentHTML('beforeend', `<div class="rail-playground-result"><button type="button" data-index="${index}" aria-pressed="false"><strong>${index === 0 ? '最短线路' : `线路 ${routeGroups.size + 1}`}</strong><span>${distance} km</span>${names.length ? `<small>${e(names.join(' · '))}</small>` : ''}</button><details hidden><summary></summary><div></div></details></div>`);
-    routeGroups.set(key, list.lastElementChild);
+    list.insertAdjacentHTML('beforeend', `<button type="button" data-index="${index}" aria-pressed="false"><strong>${index === 0 ? '最短线路' : `线路 ${index + 1}`}</strong><span>${distance} km</span>${names.length ? `<small>${e(names.join(' · '))}</small>` : ''}</button>`);
     if (index === 0) showRoute(0);
-    return true;
   }
 
   async function appendRoutes(current) {
     more.disabled = true;
     resultStatus.textContent = options.length ? `已列出 ${options.length} 条，正在继续查找…` : '正在查找线路…';
     let done = false;
-    for (let i = 0, newGroups = 0; i < 64 && newGroups < 8; i++) {
+    for (let i = 0; i < 8; i++) {
       const entry = await iterator.next();
       if (current.signal.aborted) return;
       if (entry.done) { done = true; break; }
-      if (addRoute(entry.value)) newGroups++;
+      addRoute(entry.value);
     }
     const shortest = options[0]?.meters;
     resultStatus.textContent = !shortest ? '铁路底图中这两个车站暂无连通线路。'
-      : `${done ? '共' : '已列出'} ${options.length} 条 · 里程上限 ${km.format(shortest * 2 / 1000)} km`;
+      : `${done ? '找到' : '已列出'} ${options.length} 条 · 里程上限 ${km.format(shortest * 2 / 1000)} km`;
     more.disabled = done;
     more.hidden = done;
   }
@@ -218,7 +205,6 @@ export function mountRailPlayground(root, records) {
     const current = search = new AbortController();
     results.hidden = false;
     list.replaceChildren();
-    routeGroups.clear();
     more.hidden = true;
     options = [];
     endpoints = [];
