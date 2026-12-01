@@ -1,15 +1,15 @@
 import {calendarDate,sameDate} from './journey-date.js';
 import { dayOffsetLabel } from './journey-days.js';
 import { escape as e } from './html.js';
-import { railQuery, railLookupDataDate, segmentTimetable, RAIL_LOOKUP_LABELS } from './rail-lookup-model.js';
+import { railQuery, railLookupDataDate, segmentTimetable, sameRailValue, RAIL_LOOKUP_LABELS } from './rail-lookup-model.js';
 import { mergeRailLookups, railLookupSource, railSourceName } from './rail-lookup-merge.js';
 import { RAIL_UNIT_FIELDS } from './rail-details.js';
 import { lookupRailDetails, RAIL_DETAILS_SOURCE } from './rail-data.js';
 import { railRouteReferenceLabel } from './rail-route.js';
 import { railJourneyMarkup, railReferenceNotice } from './rail-journey-ui.js';
-import { normalizeRailTrainsets, railJourneyMatches, railJourneyRange, RAIL_TIMETABLE_REFERENCES } from './rail-journey.js';
+import { normalizeRailTrainsets, railJourneyMatches, railJourneyRange, sameRailStopTimes, RAIL_TIMETABLE_REFERENCES } from './rail-journey.js';
 import { lookupRailTimetableReference } from './rail-timetable-reference.js';
-import {fieldSourceBadge,fieldSourceLabel,railTimetableSource} from './field-sources.js';
+import {fieldSourceBadge,fieldSourceLabel,railTimetableSource,RAILGO_REFERENCE_SOURCE} from './field-sources.js';
 import { ticketFieldLocked } from './barcode-fields.js';
 import { RAIL_TIMETABLE_ROUTE } from './rail-route-snapshot.js';
 import { queryRailElevation } from './rail-elevation.js';
@@ -157,7 +157,7 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
   const choiceLabel = (dataset, field) => {
     const { name, date } = railLookupSource(dataset);
     const { railJourney } = dataset.result;
-    return name + ' · ' + (railJourney ? railLookupDataDate(railJourney, field) : date);
+    return [name, railJourney ? railLookupDataDate(railJourney, field) : date].filter(Boolean).join(' · ');
   };
   const reviewText = (field, fields) => {
     if (field === 'railJourney') return timetableText(fields.railJourney);
@@ -174,6 +174,7 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
     for (const { dataset, values } of choices) grouped.set(dataset, { ...grouped.get(dataset), ...values });
     const timetableChoice = choices.find(choice => choice.values.railJourney);
     const stockChoice = choices.find(choice => choice.values.railTrainsets);
+    const mileageChoice = choices.find(choice => choice.values.railMileage);
     const timetable = timetableChoice?.values.railJourney || saved;
     const timetableChanged = timetableChoice && (!saved || segmentTimetable(saved) !== segmentTimetable(timetable));
     if (timetable && (timetableChoice || stockChoice)) {
@@ -190,6 +191,23 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
         grouped.get(owner).railJourney = { ...timetable, trainsets, coupling: selectedStock?.coupling || false, coaches: coaches || '' };
       }
     }
+    const mileage = mileageChoice?.values.railMileage || record.railMileage;
+    let distanceSource;
+    if (mileage && timetable && (mileageChoice || !timetable.distanceQueriedAt)) {
+      distanceSource = (mileageChoice ? [mileageChoice.dataset] : datasets).find(({ result }) =>
+        result.railJourney?.distanceQueriedAt && sameRailValue('railMileage', mileage, result.railMileage) &&
+        sameRailStopTimes(timetable, result.railJourney) &&
+        (!timetable.distanceQueriedAt || timetable.stops.some((stop, index) => stop.distanceKm !== result.railJourney.stops[index].distanceKm)));
+      if (distanceSource) {
+        const owner = timetableChoice?.dataset || stockChoice?.dataset || distanceSource;
+        const changes = grouped.get(owner);
+        const distance = distanceSource.result.railJourney;
+        grouped.set(owner, { ...changes, railJourney: { ...(changes?.railJourney || timetable),
+          distanceQueriedAt: distance.distanceQueriedAt,
+          stops: timetable.stops.map((stop, index) => ({ ...stop, distanceKm: distance.stops[index].distanceKm }))
+        } });
+      }
+    }
     const summaries = [];
     for (const [dataset, changes] of grouped) {
       const { kind, date: dataDate, name } = railLookupSource(dataset);
@@ -204,6 +222,10 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
       if (changes.railRoute?.elevation && changes.railRoute.elevation !== previousElevation) updated.push('沿线地表海拔');
       if (updated.length) summaries.push(`${label} · 已补全或更新 ${updated.join('、')}`);
     }
+    if (distanceSource) {
+      const { name, date } = railLookupSource(distanceSource);
+      summaries.push(`${name}（资料日期 ${date}） · 已补全各站里程`);
+    }
     renderResult();
     const route = choices.find(choice => choice.values.railRoute)?.values.railRoute;
     const notices = datasets.flatMap(dataset => [bureauNotice(dataset),
@@ -216,6 +238,14 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
 
   function reviewResults(datasets, trigger, failed = []) {
     const record = getRecord();
+    const references = [record.railJourney, ...datasets.map(({ result }) => result.railJourney)]
+      .filter(journey => journey?.timetableReference && railJourneyMatches(record, journey));
+    for (const { result } of [...datasets]) {
+      const undated = result.undatedUnits;
+      if (undated && references.some(journey => sameRailStopTimes(journey, undated.railJourney))) {
+        datasets.push({ kind: RAILGO_REFERENCE_SOURCE, result: undated.units });
+      }
+    }
     const { accepted, conflicts } = mergeRailLookups(record, datasets);
     if (!conflicts.length) { finishLookup(datasets, accepted, failed); return; }
     review = { datasets, accepted, conflicts, trigger, failed };

@@ -102,6 +102,17 @@ export function sameRailTimetable(saved, fresh) {
   });
 }
 
+export function sameRailStopTimes(first, second) {
+  if (!first || !second || first.stops.length !== second.stops.length ||
+      !sameDate(first.query.startDate, second.query.startDate)) return false;
+  return first.stops.every((stop, index, stops) => {
+    const other = second.stops[index];
+    return stop.station === other.station &&
+      (index === 0 || stop.arrivalTime === other.arrivalTime && calendarDate(stop.arrivalDate) === calendarDate(other.arrivalDate)) &&
+      (index === stops.length - 1 || stop.departureTime === other.departureTime && calendarDate(stop.departureDate) === calendarDate(other.departureDate));
+  });
+}
+
 export function railJourneyMatches(record, journey = record.railJourney) {
   if (record.type !== 'rail' || record.template === 'rail-refund-receipt' || !journey?.query) return false;
   const query = journey.query;

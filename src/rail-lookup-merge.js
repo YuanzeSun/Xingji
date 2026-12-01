@@ -2,6 +2,8 @@ import { hasFieldValue, railTimetableSource, RAILGO_REFERENCE_SOURCE } from './f
 import { railCompletion, railLookupDataDate, sameRailValue, segmentTimetable } from './rail-lookup-model.js';
 import { railRouteNeedsSave } from './rail-route-snapshot.js';
 import { RAIL_TIMETABLE_REFERENCES } from './rail-journey.js';
+import { RAIL_UNIT_FIELDS } from './rail-details.js';
+import { ticketFieldLocked } from './barcode-fields.js';
 
 export const railSourceName = kind => RAIL_TIMETABLE_REFERENCES[kind]?.name ||
   (kind === RAILGO_REFERENCE_SOURCE ? 'RailGo 参考' : 'RailGo');
@@ -14,7 +16,9 @@ function sameChoice(field, first, second) {
   return fieldsFor(field).every(key => sameRailValue(key, first[key], second[key]));
 }
 
-function proposedFields(record, { result, startDate }) {
+function proposedFields(record, { result, startDate, kind }) {
+  if (kind === RAILGO_REFERENCE_SOURCE) return Object.fromEntries(RAIL_UNIT_FIELDS
+    .filter(field => !ticketFieldLocked(record, field) && hasFieldValue(result[field])).map(field => [field, result[field]]));
   if (!result.railJourney) {
     return railRouteNeedsSave(record, result.railRoute) ? { railRoute: result.railRoute } : {};
   }
@@ -70,7 +74,8 @@ export function mergeRailLookups(record, datasets) {
 export function railLookupSource(dataset) {
   const { result } = dataset;
   const journey = result.railJourney;
-  const kind = journey ? railTimetableSource(journey) : 'rail-lookup';
+  const kind = journey ? railTimetableSource(journey) : dataset.kind || 'rail-lookup';
   const date = journey ? railLookupDataDate(journey) : '';
-  return { kind, date, name: railSourceName(kind) };
+  const name = dataset.kind === RAILGO_REFERENCE_SOURCE ? 'RailGo 参考（开行日未确认）' : railSourceName(kind);
+  return { kind, date, name };
 }

@@ -147,9 +147,9 @@ export async function lookupRailDetails(query, { fetcher = globalThis.fetch, sig
     });
     result = railDetails(payload, query, undefined, { allowReference });
   } catch (error) {
-    if (signal?.aborted || !enrich || hasProviderRoute || !(renumbering || error?.hasUndatedTimetable)) throw error;
+    if (signal?.aborted || !enrich || !(error?.undatedUnits || renumbering && !hasProviderRoute)) throw error;
     timetableError = error;
-    result = { query };
+    result = { query, undatedUnits: error.undatedUnits };
   }
   const journey = result.railJourney;
   const reference = journey?.query.referenceFor;
@@ -176,7 +176,7 @@ export async function lookupRailDetails(query, { fetcher = globalThis.fetch, sig
     if (!hasProviderRoute) await track().catch(() => { signal?.throwIfAborted(); });
     signal?.throwIfAborted();
     if (timetableError) {
-      if (!result.railRoute) throw timetableError;
+      if (!result.railRoute && !result.undatedUnits) throw timetableError;
       result.timetableError = timetableError.message;
       result.retryDate = timetableError.retryDate;
     }

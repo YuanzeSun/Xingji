@@ -218,10 +218,56 @@ test('a RailGo timetable without run dates can still supply independently matche
   assert.equal(calls.some(path => path.endsWith('/query') || path.endsWith('/getCoachPic')), false);
 
   const mismatchedTrack = { ...track, data: { ...track.data, stations: [...track.data.stations].reverse() } };
-  await assert.rejects(lookup(main, mismatchedTrack), /未提供开行日期/);
+  const unmatched = await lookup(main, mismatchedTrack);
+  assert.match(unmatched.timetableError, /未提供开行日期/);
+  assert.equal(unmatched.railRoute, undefined);
+  assert.equal(unmatched.railJourney, undefined);
+  assert.equal(unmatched.railRunner, undefined);
   calls.length = 0;
   await assert.rejects(lookup(payload({ numberFull: ['G2'], rundays: [] }), track), /未确认所查车次/);
   assert.deepEqual(calls, ['/api/v2/getTrainMain']);
+});
+
+test('one rail query adds station mileage to an identical saved timetable and uses undated units only after cross-checking', async () => {
+  const ticket = record({ departureTime: '06:30' }), query = railQuery(ticket);
+  const dated = railDetails(payload(), query);
+  const snapshotDate = journeyDate('2026-11-14');
+  ticket.railJourney = { ...dated.railJourney, timetableReference: { provider: 'open-crh-tracker' } };
+  const log = { ...dated, railBureau: '', railRunner: '', railCarOwner: '', railModel: '', railMileage: '1318',
+    railJourney: { ...dated.railJourney, timetableReference: { provider: 'raillog', snapshotDate },
+      distanceQueriedAt: dated.railJourney.queriedAt,
+      stops: dated.railJourney.stops.map((stop, i) => ({ ...stop, distanceKm: [0, 1018, 1318][i] })) } };
+  const dom = new JSDOM('<form>' + railEditor(ticket) + '</form>');
+  const form = dom.window.document.querySelector('form');
+  let pending, disagrees = true;
+  const cleanup = bindRailLookup(form, {
+    getRecord: () => ticket, canQuery: () => true, onPending: value => { pending = value; },
+    apply: (changes, source) => applyLookupValues(ticket, changes, true, source),
+    lookup: (request, options) => lookupRailDetails(request, { ...options, fetcher: async url => {
+      if (!new URL(url).pathname.endsWith('/getTrainMain')) return new Response(null, { status: 404 });
+      const result = payload({ rundays: [], bureau: 'C', bureauShortName: '呼局', runner: '包头客运段', carOwner: '包头车辆段' });
+      if (disagrees) result.data.timetable[1].depart = '10:16';
+      return Response.json(result);
+    } }),
+    lookupReference: async provider => { if (provider === 'raillog') return log; throw Error('暂无资料'); }
+  });
+  try {
+    const run = async () => { form.querySelector('[data-rail-lookup]').click(); await pending; };
+    await run();
+    assert.equal(ticket.railBureau, '');
+    assert.equal(ticket.railMileage, '1318');
+    assert.deepEqual(ticket.railJourney.stops.map(stop => stop.distanceKm), [0, 1018, 1318]);
+    assert.equal(ticket.railJourney.timetableReference.provider, 'open-crh-tracker');
+    assert.match(form.querySelector('[data-rail-result]').textContent, /距始发 km/);
+    assert.match(form.querySelector('[data-rail-status]').textContent, /RailLog.*已补全各站里程/s);
+    disagrees = false;
+    await run();
+    assert.deepEqual([ticket.railBureau, ticket.railRunner, ticket.railCarOwner], ['呼和浩特局', '包头客运段', '包头车辆段']);
+    assert.equal(fieldSourceLabel(ticket, 'railBureau'), 'RailGo 参考');
+    assert.equal(ticket.railJourney.timetableReference.provider, 'open-crh-tracker');
+    assert.equal(ticket.railFieldDates.railBureau, undefined);
+    assert.match(form.querySelector('[data-rail-status]').textContent, /RailGo 参考（开行日未确认）.*已补全或更新/s);
+  } finally { cleanup(); dom.window.close(); }
 });
 
 test('a renumbered old train can save its reference geometry without a matching historical timetable', async () => {

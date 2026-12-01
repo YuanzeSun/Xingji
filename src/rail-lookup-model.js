@@ -62,20 +62,19 @@ export function railDetails(payload, query, queriedAt = new Date().toISOString()
   const stop = row.timetable[from];
   if (!Number.isInteger(stop.day) || stop.day < 0 || stop.day > 7 || !railTime(stop.depart)) throw new Error('无法确认该站的发车日期，未填入');
   const rundays = row.rundays;
-  if (!Array.isArray(rundays) || !rundays.length) {
-    throw Object.assign(new Error('RailGo 返回了时刻表，但未提供开行日期，未填入时刻表'), {
-      hasUndatedTimetable: Array.isArray(rundays) && from < to
-    });
-  }
+  const undatedError = new Error('RailGo 返回了时刻表，但未提供开行日期，未填入时刻表');
+  if (!Array.isArray(rundays)) throw undatedError;
+  const undated = !rundays.length;
   const offset = railDepartureDay(stop.day, railTime(stop.arrive), railTime(stop.depart));
-  if (!rundays.includes(query.date)) throw railRunDayError('RailGo 未确认查询日期开行，未填入', rundays, query, offset);
-  const startDate = runDateLabel(query.date);
+  if (!undated && !rundays.includes(query.date)) throw railRunDayError('RailGo 未确认查询日期开行，未填入', rundays, query, offset);
+  const startDate = undated ? shiftRailDate(query.boardingDate, -offset) : runDateLabel(query.date);
   const boardingDate = shiftRailDate(startDate, offset);
   const reference = boardingDate !== query.boardingDate;
   if (reference && !allowReference) throw railRunDayError(`查询结果对应的上车日为 ${boardingDate}，未填入`, rundays, query, offset);
   const railRunner = clean(row.runner);
   const bureau = resolveRailBureau(clean(row.bureau), clean(row.bureauShortName), railRunner);
-  if (!bureau.railBureau && bureau.reportedBureaus.length > 1) throw new Error('返回路局信息不一致，未填入');
+  if (!undated && !bureau.railBureau && bureau.reportedBureaus.length > 1) throw new Error('返回路局信息不一致，未填入');
+  const units = { ...bureau, railRunner, railCarOwner: clean(row.carOwner) };
   const stops = row.timetable.map(item => {
     if (!Number.isInteger(item?.day) || item.day < 0 || item.day > 7) throw new Error('经停站跨日资料异常，未填入');
     const arrivalTime = railTime(item.arrive), departureTime = railTime(item.depart);
@@ -92,8 +91,9 @@ export function railDetails(payload, query, queriedAt = new Date().toISOString()
     queriedAt,
     stops
   });
+  if (undated) throw Object.assign(undatedError, { undatedUnits: { railJourney, units } });
   const model=parseRailGoModel(clean(row.car));
-  return { query, ...bureau, railModel:model.model, railPowerSupply:model.powerSupply, railRunner, railCarOwner:clean(row.carOwner), departureTime:stops[from].departureTime, arrivalDate:calendarDate(stops[to].arrivalDate), arrivalTime:stops[to].arrivalTime, railJourney };
+  return { query, ...units, railModel:model.model, railPowerSupply:model.powerSupply, departureTime:stops[from].departureTime, arrivalDate:calendarDate(stops[to].arrivalDate), arrivalTime:stops[to].arrivalTime, railJourney };
 }
 export const RAIL_LOOKUP_LABELS = {
   railBureau: '担当路局', railRunner: '担当客运段', railCarOwner: '车辆归属单位',
