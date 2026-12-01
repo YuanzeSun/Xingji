@@ -14,6 +14,7 @@ import { showRelatedTickets } from './related-tickets.js';
 import { FLIGHT_WAYPOINT_ZOOM, flightWaypointMarkup, loadFlightWaypointIndex } from './flight-waypoints.js';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+const MAX_MAP_ZOOM = 100_000;
 const layerGroups = [
   { label: '铁路图层', layers: { rail: '火车', railway: '铁路线' } },
   { label: '航空图层', layers: { flight: '飞机', airway: '航线', 'flight-track': '航迹' } }
@@ -98,7 +99,7 @@ export function mountJourneyMap(container, records, { icon, options = {} }) {
     }
     const svg = container.querySelector('.journey-map-canvas'), frame = container.querySelector('.map-frame');
     let waypointLayer, waypointLegend, waypointKey, waypointIndex, requestedWaypoints;
-    if ((flightTracks || options.layers.includes('airway')) && geometry.routes.some(route => route.type === 'flight')) {
+    if (flightTracks && geometry.routes.some(route => route.type === 'flight')) {
       svg.insertAdjacentHTML('beforeend', '<g class="map-waypoints" aria-hidden="true"></g>');
       waypointLayer = svg.querySelector('.map-waypoints');
       waypointLegend = frame.querySelector('.map-legend');
@@ -233,7 +234,7 @@ export function mountJourneyMap(container, records, { icon, options = {} }) {
     }
     function zoom(factor, anchor = [width / 2, height / 2], base = viewport, currentAnchor = anchor, interactive = false) {
       options.userMoved = true;
-      const next = clamp(base.zoom * factor, .8, railway ? 50000 : 40), oldUnit = 1000 / base.zoom / width, newUnit = 1000 / next / width;
+      const next = clamp(base.zoom * factor, .8, MAX_MAP_ZOOM), oldUnit = 1000 / base.zoom / width, newUnit = 1000 / next / width;
       viewport = { x: base.x + (anchor[0] - width / 2) * oldUnit - (currentAnchor[0] - width / 2) * newUnit, y: base.y + (anchor[1] - height / 2) * oldUnit - (currentAnchor[1] - height / 2) * newUnit, zoom: next }; if(interactive)scheduleDraw();else draw();
     }
     const pointerPosition = event => [event.clientX-frameBounds.left,event.clientY-frameBounds.top];

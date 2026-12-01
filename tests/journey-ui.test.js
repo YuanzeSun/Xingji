@@ -75,13 +75,19 @@ test('an aggregated airline route overlays its saved tracks and lets a ticket se
     flight('without-track', '2026-10-23')
   ];
   const root = window.document.querySelector('#map');
-  const dispose = mountJourneyMap(root, rows, { icon: () => '', options: { layers: ['airway'] } });
+  const options = { layers: ['airway'] };
+  const dispose = mountJourneyMap(root, rows, { icon: () => '', options });
   t.after(() => {
     dispose();
     dom.window.close();
     if (previous) Object.defineProperty(globalThis, 'window', previous);
     else delete globalThis.window;
   });
+  const zoomIn = root.querySelector('[data-map-zoom="in"]');
+  for (let i = 0; i < 35; i++) zoomIn.click();
+  assert.equal(options.viewport.zoom, 100_000);
+  assert.equal(root.querySelector('.map-waypoints'), null);
+  root.querySelector('[data-map-fit]').click();
   root.querySelector('.map-route').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
   const dialog = root.querySelector('.related-tickets-dialog[open]');
   const trackButton = id => dialog.querySelector(`[data-compare-track="${id}"]`);
@@ -111,4 +117,6 @@ test('an aggregated airline route overlays its saved tracks and lets a ticket se
     ['without-track', 'return-track', 'outbound-track']);
   dialog.querySelector('[data-close-related]').click();
   assert.equal(dialog.isConnected, false);
+  root.querySelector('[data-map-layer="flight-track"]').click();
+  assert.ok(root.querySelector('.map-waypoints'));
 });
