@@ -1,7 +1,7 @@
 import {calendarDate,sameDate} from './journey-date.js';
 import { dayOffsetLabel } from './journey-days.js';
 import { escape as e } from './html.js';
-import { railQuery, railLookupDataDate, RAIL_LOOKUP_LABELS } from './rail-lookup-model.js';
+import { railQuery, railLookupDataDate, segmentTimetable, RAIL_LOOKUP_LABELS } from './rail-lookup-model.js';
 import { mergeRailLookups, railLookupSource, railSourceName } from './rail-lookup-merge.js';
 import { RAIL_UNIT_FIELDS } from './rail-details.js';
 import { lookupRailDetails, RAIL_DETAILS_SOURCE } from './rail-data.js';
@@ -175,6 +175,7 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
     const timetableChoice = choices.find(choice => choice.values.railJourney);
     const stockChoice = choices.find(choice => choice.values.railTrainsets);
     const timetable = timetableChoice?.values.railJourney || saved;
+    const timetableChanged = timetableChoice && (!saved || segmentTimetable(saved) !== segmentTimetable(timetable));
     if (timetable && (timetableChoice || stockChoice)) {
       const matchingDate = journey => journey && sameDate(journey.query.startDate, timetable.query.startDate);
       const candidates = [saved, ...datasets.map(({ result }) => result.railJourney)].filter(matchingDate);
@@ -197,9 +198,11 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
       const unitsDate = RAIL_UNIT_FIELDS.some(key => changes[key]) && result.railJourney?.timetableReference?.unitsDate;
       const label = `${name}（资料日期 ${dataDate}${unitsDate ? '，担当单位 ' + calendarDate(unitsDate) : ''}）`;
       applyResult(changes, { kind, label, dataDate, fieldDates });
-      const updated = Object.keys(changes).map(key => key === 'railRoute' ? '铁路线路' : RAIL_LOOKUP_LABELS[key]);
+      const updated = Object.keys(changes)
+        .filter(key => key !== 'railJourney' || timetableChanged)
+        .map(key => key === 'railRoute' ? '铁路线路' : RAIL_LOOKUP_LABELS[key]);
       if (changes.railRoute?.elevation && changes.railRoute.elevation !== previousElevation) updated.push('沿线地表海拔');
-      summaries.push(`${label} · 已补全或更新 ${updated.join('、')}`);
+      if (updated.length) summaries.push(`${label} · 已补全或更新 ${updated.join('、')}`);
     }
     renderResult();
     const route = choices.find(choice => choice.values.railRoute)?.values.railRoute;
@@ -208,7 +211,7 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
       dataset.result.partial && '部分附加资料暂不可用']);
     const names = [...new Set((route?.lineLabels || []).map(item => item.name))];
     const timetableFound = !resultBox.hidden && datasets.some(({ result }) => result.railJourney);
-    showFeedback([...(summaries.length ? summaries : ['已核查，保留已有资料']),
+    showFeedback([...summaries,
       railRouteReferenceLabel(route), names.length && '线路：' + names.join('、'), ...notices], failed, timetableFound);
   }
 

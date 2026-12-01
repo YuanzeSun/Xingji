@@ -573,6 +573,46 @@ test('an explicitly selected RailGo start date can fill reference data without a
   assert.doesNotMatch(form.querySelector('[data-rail-status]').textContent, /后重查/);
 });
 
+test('rail lookup labels only a newly filled timetable or a reviewed change', async t => {
+  const ticket = record();
+  const dom = new JSDOM('<form>' + railEditor(ticket) + '</form>');
+  const form = dom.window.document.querySelector('form');
+  const status = form.querySelector('[data-rail-status]');
+  const review = form.querySelector('[data-rail-review]');
+  let lookupCount = 0;
+  const cleanup = bindRailLookup(form, {
+    getRecord: () => ticket, canQuery: () => true,
+    apply: (changes, source) => applyLookupValues(ticket, changes, true, source),
+    lookup: async query => {
+      const response = payload();
+      if (++lookupCount === 3) response.data.timetable[1].depart = '10:17';
+      return railDetails(response, query, `2026-11-17T00:00:0${lookupCount}.000Z`);
+    }
+  });
+  t.after(() => { cleanup(); dom.window.close(); });
+  const query = async () => {
+    form.querySelector('[data-rail-lookup]').click();
+    await new Promise(done => setImmediate(done));
+  };
+  await query();
+  assert.match(status.textContent, /已补全或更新.*列车时刻表/);
+
+  await query();
+  assert.equal(review.hidden, true);
+  assert.equal(status.textContent, '');
+  assert.equal(ticket.railJourney.queriedAt, '2026-11-17T00:00:02.000Z');
+
+  await query();
+  assert.equal(review.hidden, false);
+  const timetable = [...review.querySelectorAll('fieldset')]
+    .find(group => group.querySelector('legend').textContent === '列车时刻表');
+  assert.ok(timetable);
+  timetable.querySelector('[value=use]').click();
+  review.querySelector('[data-rail-review-apply]').click();
+  assert.match(status.textContent, /已补全或更新.*列车时刻表/);
+  assert.equal(ticket.railJourney.stops[1].departureTime, '10:17');
+});
+
 test('RailGo diagnostics remain available when a response is rejected and reset on the next lookup', async t => {
   const ticket = record({ origin: '深圳北' });
   const dom = new JSDOM('<form>' + railEditor(ticket) + '</form>');
