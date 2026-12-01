@@ -11,6 +11,7 @@ import { prepareCloud } from './helpers/cloud.js';
 import { readSyncState } from '../src/sync-state.js';
 import { solarTerminator, subsolarPoint } from '../src/solar-terminator.js';
 import { AIRPORT_POINTS } from '../src/data/airport-points.js';
+import { mountFlightTrack } from '../src/flight-track-ui.js';
 
 const flight = createRecord({
   id: 'test-flight', type: 'flight', template: 'air-boarding-pass', service: 'JL62',
@@ -84,6 +85,36 @@ test('sunrise and sunset follow track bends and the date line without connecting
   assert.deepEqual(events([[[176, 0], [-178, 0], [-176, 0]]], '05:00', '07:00').map(event => event.kind), ['sunset']);
   assert.deepEqual(events([[[0, 0], [2, 0]], [[120, 0], [123, 0]]]), []);
   assert.deepEqual(routeSolarEvents(coordinates, NaN, time('14:00')), []);
+});
+
+test('ticket details toggle other tracks and reference airways on the same map', async t => {
+  const dom = new JSDOM('<section class="flight-track"></section>', { pretendToBeVisual: true });
+  const container = dom.window.document.querySelector('section');
+  const track = (id, service, lat) => ({ id, type: 'flight', service, departureDate: '2026-11-28', flightTrack: {
+    flightStr: `${service}_PEK_SHA_2026-11-28_0`, queriedAt: '2026-11-28T00:00:00Z',
+    segments: [[[118, lat], [118.5, lat], [119, lat]]]
+  } });
+  t.mock.method(globalThis, 'fetch', async () => Response.json([
+    ['V12', [118.2, 30], [118.5, 30], 1], ['V12', [118.5, 30], [118.8, 30], 1]
+  ]));
+  const unmount = mountFlightTrack(container, track('current', 'CA123', 30), { matchingTracks: [track('other', 'CA456', 30.1)] });
+  t.after(() => { unmount(); dom.window.close(); });
+  const toggle = container.querySelector('[data-flight-track-compare]');
+  const layer = container.querySelector('.flight-reference-airways');
+  const other = container.querySelector('.flight-inline-other-tracks');
+  assert.equal(toggle.checked, false);
+  assert.equal(layer.style.display, 'none');
+  const svg = container.querySelector('svg[tabindex]'), viewport = svg.getAttribute('viewBox');
+  toggle.click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(layer.children.length, 1);
+  assert.equal(layer.querySelector('path').getAttribute('d').split('L').length, 3);
+  assert.match(other.textContent, /CA456/);
+  assert.equal(svg.getAttribute('viewBox'), viewport);
+  assert.equal(container.querySelector('dialog'), null);
+  toggle.click();
+  assert.equal(layer.style.display, 'none');
+  assert.equal(other.style.display, 'none');
 });
 
 test('flight track queries run in the editor and saved tracks replay in details', async () => {

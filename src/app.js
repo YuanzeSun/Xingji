@@ -48,7 +48,6 @@ import { bindDatePickers,dateControl,ticketDateField,bindTicketDates,readTicketD
 import { flightLookupMarkup, bindFlightLookup } from './flight-lookup.js';
 import { normalizeAircraftRegistration, setAircraftRegistration } from './aircraft.js';
 import { bindRoutePreview, loadRouteMap, routePreviewMarkup } from './route-preview.js';
-import { showRelatedTickets } from './related-tickets.js';
 import { flightAirportCode } from './flight-query.js';
 import { flightStopText } from './flight-stop.js';
 import { bindFlightStopEditor, flightStopField } from './flight-stop-editor.js';
@@ -1098,20 +1097,13 @@ function viewRecord(id) {
   });
   const routeMap = dialog.querySelector('[data-rail-route], [data-flight-track]');
   if (routeMap) {
-    let disposeComparison;
     const [, departure, arrival] = record.flightTrack?.flightStr.split('_') || [];
-    const onCompare = departure && arrival ? trigger => {
-      const matching = records.filter(ticket => {
-        if (ticket.type !== 'flight' || !isJourneyRecord(ticket)) return false;
-        const from = flightAirportCode(ticket, 'origin'), to = flightAirportCode(ticket, 'destination');
-        return (from === departure && to === arrival) || (from === arrival && to === departure);
-      });
-      const title = `${record.origin || departure} ↔ ${record.destination || arrival}`;
-      disposeComparison = showRelatedTickets(modalRoot, title, matching, trigger, { compareFlightTracks: true,
-        onClose() { disposeComparison = undefined; } }) ?? disposeComparison;
-    } : undefined;
-    const disposeRoute = loadRouteMap(routeMap, record, { onCompare });
-    routeMapCleanup = () => { disposeComparison?.(); disposeRoute?.(); };
+    const matchingTracks = departure && arrival ? records.filter(ticket => {
+      if (ticket.id === id || ticket.type !== 'flight' || !ticket.flightTrack || !isJourneyRecord(ticket)) return false;
+      const from = flightAirportCode(ticket, 'origin'), to = flightAirportCode(ticket, 'destination');
+      return (from === departure && to === arrival) || (from === arrival && to === departure);
+    }) : undefined;
+    routeMapCleanup = loadRouteMap(routeMap, record, { matchingTracks });
   }
 }
 function field(key, r, options = {}) {

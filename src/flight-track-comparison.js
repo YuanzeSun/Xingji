@@ -3,7 +3,7 @@ import { escape as e } from './html.js';
 import { journeyNetwork, mapPoint, networkGeometry } from './journey-map-model.js';
 import { createMapBasemap } from './map-basemap.js';
 import { WORLD_COPIES } from './geo.js';
-import { AIRWAY_SOURCE, loadAirwayReference, nearbyAirwaySegments } from './flight-airway-reference.js';
+import { AIRWAY_SOURCE, airwayPathsMarkup, loadAirwayReference, matchingAirwayPaths } from './flight-airway-reference.js';
 import { LAND_PATH, COUNTRY_PATH, PROVINCE_PATH } from './data/map-reference.js';
 
 const colors = ['#5bdfed', '#ffbb64', '#d1a6ff', '#78e8ad', '#ffa5a8', '#b9db6c', '#8dbdff', '#f7e07b'];
@@ -64,10 +64,9 @@ export function mountFlightTrackComparison(dialog, records) {
   const drawReference = () => {
     if (!showAirways.checked || !reference) return;
     const lines = trackByTicket.get(selected)?.segments ?? allTracks;
-    const segments = nearbyAirwaySegments(reference, lines, center);
-    airwayLayer.innerHTML = segments.flatMap(({ name, from, to }) => WORLD_COPIES.map(offset =>
-      `<path transform="translate(${offset},0)" d="M${from}L${to}" vector-effect="non-scaling-stroke"><title>${e(name)}</title></path>`)).join('');
-    airwayStatus.textContent = segments.length ? '' : '附近无已收录航路';
+    const paths = matchingAirwayPaths(reference, lines, center);
+    airwayLayer.innerHTML = airwayPathsMarkup(paths, WORLD_COPIES);
+    airwayStatus.textContent = paths.length ? '' : '未匹配到参考航路';
   };
   const updateLayers = () => {
     lineLayer.style.display = showTracks.checked ? '' : 'none';

@@ -6,23 +6,28 @@ import { longitudeCenter, projectPoint } from '../src/geo.js';
 import { FLIGHT_WAYPOINT_ZOOM, flightWaypointMarkup, indexFlightWaypoints } from '../src/flight-waypoints.js';
 import { LAND_PATH, PROVINCE_PATH, COUNTRY_PATH, MAP_REFERENCE } from '../src/data/map-reference.js';
 import { railwayGeometry } from '../src/railway-network.js';
-import { nearbyAirwaySegments } from '../src/flight-airway-reference.js';
+import { matchingAirwayPaths } from '../src/flight-airway-reference.js';
 
 const rail = (extra = {}) => createRecord({ id: 'rail', origin: '清河', destination: '上海虹桥', departureDate: '2025-08-16', service: 'G103', ...extra });
 const flight = (extra = {}) => createRecord({ id: 'flight', type: 'flight', template: 'air-boarding-pass', origin: '首都国际机场', destination: '东京羽田', departureDate: '2026-01-01', service: 'CA181', ...extra });
 
-test('published airways near the saved track are overlaid without linking separate legs', () => {
+test('published airways join at shared fixes and omit opposite directions, branches, and gaps', () => {
   const airways = [
-    ['ALONG', [118.1, 30.05], [118.5, 30.05]],
-    ['CROSS', [118.4, 29.9], [118.4, 30.1]],
-    ['GAP', [120.1, 30.05], [120.5, 30.05]],
-    ['DISTANT', [118.1, 31], [118.5, 31]]
+    ['ALONG', [118.1, 30.05], [118.5, 30.05], 1],
+    ['CONTINUED', [118.5, 30.05], [118.9, 30.05], 3],
+    ['OPPOSITE', [118.2, 30], [118.8, 30], 2],
+    ['BRANCH', [118.5, 30.05], [118.92, 30.15], 3],
+    ['CROSS', [118.4, 29.9], [118.4, 30.1], 3],
+    ['GAP', [120.1, 30.05], [120.5, 30.05], 3],
+    ['NEXT', [122.1, 30.05], [122.5, 30.05], 3],
+    ['DISTANT', [118.1, 31], [118.5, 31], 3]
   ];
   const track = [[[118, 30], [119, 30]], [[122, 30], [123, 30]]];
-  const [match] = nearbyAirwaySegments(airways, track, 120);
-  assert.deepEqual(nearbyAirwaySegments(airways, track, 120).map(segment => segment.name), ['ALONG']);
-  assert.deepEqual(match.from, projectPoint(airways[0][1], 120));
-  assert.deepEqual(nearbyAirwaySegments(airways, [], 120), []);
+  const paths = matchingAirwayPaths(airways, track, 120);
+  assert.deepEqual(paths.map(path => path.names), [['ALONG', 'CONTINUED'], ['NEXT']]);
+  assert.deepEqual(paths[0].points, [[118.1, 30.05], [118.5, 30.05], [118.9, 30.05]].map(point => projectPoint(point, 120)));
+  assert.deepEqual(matchingAirwayPaths([airways[2]], [track[0].toReversed()], 120)[0].names, ['OPPOSITE']);
+  assert.deepEqual(matchingAirwayPaths(airways, [], 120), []);
 });
 
 test('reference waypoints appear at close zoom near the visible pieces of a wrapped flight track', () => {

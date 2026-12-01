@@ -19,7 +19,7 @@ def degrees(text):
 
 def extract(archive):
     points = {}
-    segments = set()
+    airways = []
     for entry in archive.namelist():
         if entry.startswith("__MACOSX/") or not entry.endswith(".js"):
             continue
@@ -31,20 +31,32 @@ def extract(archive):
         if section.startswith("ENR 4.4 "):
             for row in rows:
                 points[row["designator"]] = (degrees(row["longitude"]), degrees(row["latitude"]))
-            continue
-        for airway in rows:
-            legs = airway["routePointSegment"]["list"]
-            for index, leg in enumerate(legs):
-                if leg["type"] != "1":
-                    continue
-                start, end = legs[index - 1], legs[index + 1]
-                assert start["type"] == end["type"] == "0"
-                endpoints = []
-                for point in (start, end):
-                    lat, lon = (degrees(coord[0]) for coord in POSITION.finditer(point["coordinate"]))
-                    endpoints.append((lon, lat))
-                if endpoints[0] != endpoints[1]:
-                    segments.add((airway["designator"], *sorted(endpoints)))
+        else:
+            airways.extend(rows)
+
+    def position(point):
+        lat, lon = (degrees(coord[0]) for coord in POSITION.finditer(point["coordinate"]))
+        published = points.get(point["pointDesignator"] or point["sigDesignator"])
+        # The same named fix can be rounded differently in the route and waypoint tables.
+        if published and max(abs(lon - published[0]), abs(lat - published[1])) <= 0.001:
+            return published
+        return lon, lat
+
+    segments = set()
+    for airway in airways:
+        legs = airway["routePointSegment"]["list"]
+        for index, leg in enumerate(legs):
+            if leg["type"] != "1":
+                continue
+            start, end = legs[index - 1], legs[index + 1]
+            assert start["type"] == end["type"] == "0"
+            a, b = position(start), position(end)
+            forward, backward = leg["directionForward"] == "1", leg["directionBackward"] == "1"
+            # Encode the permitted directions relative to the stored endpoint order.
+            if a > b:
+                a, b, forward, backward = b, a, backward, forward
+            if a != b and (forward or backward):
+                segments.add((airway["designator"], a, b, int(forward) + 2 * int(backward)))
     if not points or not segments:
         raise ValueError("The archive must contain both ENR 4.4 and ENR 3 airway data")
     return [(name, *points[name]) for name in sorted(points)], sorted(segments)

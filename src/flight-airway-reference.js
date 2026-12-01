@@ -1,4 +1,5 @@
 import { projectPoint, unwrapLongitude } from './geo.js';
+import { escape as e } from './html.js';
 
 export const AIRWAY_SOURCE = 'https://www.eaipchina.cn/e-AIP';
 let loading;
@@ -14,47 +15,153 @@ export function loadAirwayReference() {
   return loading;
 }
 
-function sampleTrackSegments(lines, center) {
-  const segments = [];
-  for (const line of lines) {
-    const stride = Math.max(1, Math.ceil(line.length / 100));
-    let longitude = center, previous;
-    for (const [index, [lon, lat]] of line.entries()) {
-      longitude = unwrapLongitude(lon, longitude);
-      if (index % stride && index !== line.length - 1) continue;
-      if (previous) {
-        const [x, y] = previous;
-        segments.push({ x, y, lon: longitude, lat,
-          west: Math.min(x, longitude) - 1, east: Math.max(x, longitude) + 1,
-          south: Math.min(y, lat) - 1, north: Math.max(y, lat) + 1 });
-      }
-      previous = [longitude, lat];
-    }
+const corridor = .22;
+
+function trackProjection(line, center) {
+  const stride = Math.max(1, Math.ceil(line.length / 160));
+  const cosine = Math.cos(line[Math.floor(line.length / 2)][1] * Math.PI / 180);
+  const points = [];
+  let longitude = center;
+  for (const [index, [lon, lat]] of line.entries()) {
+    longitude = unwrapLongitude(lon, longitude);
+    if (index % stride === 0 || index === line.length - 1) points.push([longitude * cosine, lat]);
   }
-  return segments;
+  const middle = (points[0][0] + points.at(-1)[0]) / (2 * cosine);
+  const project = ([lon, lat]) => [unwrapLongitude(lon, middle) * cosine, lat];
+  let progress = 0;
+  const edges = [];
+  for (let i = 1; i < points.length; i++) {
+    const [x, y] = points[i - 1], [endX, endY] = points[i];
+    const dx = endX - x, dy = endY - y, length = Math.hypot(dx, dy);
+    if (!length) continue;
+    edges.push({ x, y, dx, dy, length, progress });
+    progress += length;
+  }
+  const xs = points.map(point => point[0]), ys = points.map(point => point[1]);
+  const [west, east, south, north] = [Math.min(...xs) - corridor, Math.max(...xs) + corridor, Math.min(...ys) - corridor, Math.max(...ys) + corridor];
+  function locate([x, y]) {
+    if (x < west || x > east || y < south || y > north) return;
+    let best, nearest = corridor ** 2;
+    for (const edge of edges) {
+      const px = x - edge.x, py = y - edge.y;
+      const t = Math.max(0, Math.min(1, (px * edge.dx + py * edge.dy) / edge.length ** 2));
+      const distance = (px - t * edge.dx) ** 2 + (py - t * edge.dy) ** 2;
+      if (distance >= nearest) continue;
+      nearest = distance;
+      best = { at: edge.progress + t * edge.length, edge, distance: Math.sqrt(distance) };
+    }
+    return best;
+  }
+  return { project, locate };
 }
 
-// Pick published segments near and aligned with the displayed trajectories.
-// A segment remains a reference even if the trajectory follows it closely.
-export function nearbyAirwaySegments(airways, lines, center) {
-  const tracks = sampleTrackSegments(lines, center);
-  const candidates = [];
-  for (const [name, a, b] of airways) {
-    const start = [unwrapLongitude(a[0], center), a[1]], end = [unwrapLongitude(b[0], start[0]), b[1]];
-    const midLon = (start[0] + end[0]) / 2, midLat = (start[1] + end[1]) / 2;
-    const cos = Math.cos(midLat * Math.PI / 180);
-    const dx = end[0] * cos - start[0] * cos, dy = end[1] - start[1];
-    const length = Math.hypot(dx, dy);
-    let nearest = Infinity;
-    for (const { x, y, lon, lat, west, east, south, north } of tracks) {
-      if (midLat < south || midLat > north || midLon < west || midLon > east) continue;
-      const tx = lon * cos - x * cos, ty = lat - y;
-      if (Math.abs(dx * tx + dy * ty) < .55 * length * Math.hypot(tx, ty)) continue;
-      const offsetX = midLon * cos - x * cos, offsetY = midLat - y;
-      const t = Math.max(0, Math.min(1, (offsetX * tx + offsetY * ty) / (tx * tx + ty * ty || 1)));
-      nearest = Math.min(nearest, Math.hypot(offsetX - t * tx, offsetY - t * ty));
+function alignedSegments(airways, line, center) {
+  const { project, locate } = trackProjection(line, center);
+  const fixes = new Map(), candidates = [];
+  const fix = point => {
+    const key = point.join(',');
+    if (!fixes.has(key)) {
+      const position = project(point);
+      fixes.set(key, { key, position, match: locate(position) });
     }
-    if (nearest <= .32) candidates.push({ name, from: projectPoint(start, center), to: projectPoint(end, start[0]), nearest });
+    return fixes.get(key);
+  };
+  for (const [name, a, b, directions] of airways) {
+    const first = fix(a), last = fix(b);
+    if (!first.match || !last.match) continue;
+    const forward = first.match.at < last.match.at;
+    if (!(directions & (forward ? 1 : 2))) continue;
+    const [from, to] = forward ? [first, last] : [last, first];
+    const [x, y] = from.position, [endX, endY] = to.position;
+    const dx = endX - x, dy = endY - y, length = Math.hypot(dx, dy);
+    const start = from.match.at, end = to.match.at, span = end - start;
+    if (!length || span < .65 * length || span > 1.5 * length) continue;
+    const middle = locate([(x + endX) / 2, (y + endY) / 2]);
+    if (!middle || middle.at < start || middle.at > end) continue;
+    const alignment = (dx * middle.edge.dx + dy * middle.edge.dy) / (length * middle.edge.length);
+    if (alignment < .86) continue;
+    const deviation = (from.match.distance + middle.distance + to.match.distance) / 3;
+    const score = span * (.5 + .25 * alignment + .25 * (1 - deviation / corridor));
+    candidates.push({ name, a, b, from: from.key, to: to.key, start, end, score, deviation, alignment });
   }
-  return candidates.sort((a, b) => a.nearest - b.nearest).slice(0, 90);
+  return candidates.sort((a, b) => a.start - b.start);
+}
+
+function bestChain(candidates) {
+  const ends = new Map();
+  let best;
+  for (const segment of candidates) {
+    const previous = ends.get(segment.from);
+    const score = (previous?.score || 0) + segment.score;
+    if (score <= (ends.get(segment.to)?.score || 0)) continue;
+    const choice = { previous, segment, score };
+    ends.set(segment.to, choice);
+    if (!best || score > best.score) best = choice;
+  }
+  const chain = [];
+  for (let at = best; at; at = at.previous) chain.push(at.segment);
+  return chain.reverse();
+}
+
+function connectedPaths(segments, center) {
+  const fixes = new Map();
+  const fix = point => {
+    const key = point.join(',');
+    if (!fixes.has(key)) fixes.set(key, { point, edges: [] });
+    return fixes.get(key);
+  };
+  const edges = segments.map(({ a, b, names }) => {
+    const from = fix(a), to = fix(b), edge = { from, to, names };
+    from.edges.push(edge);
+    to.edges.push(edge);
+    return edge;
+  });
+  const remaining = new Set(edges), paths = [];
+  function walk(start, edge) {
+    const points = [projectPoint(start.point, center)], names = new Set();
+    let at = start, longitude = unwrapLongitude(start.point[0], center);
+    while (remaining.delete(edge)) {
+      for (const name of edge.names) names.add(name);
+      at = at === edge.from ? edge.to : edge.from;
+      longitude = unwrapLongitude(at.point[0], longitude);
+      points.push(projectPoint(at.point, longitude));
+      if (at.edges.length !== 2) break;
+      edge = at.edges.find(next => remaining.has(next));
+    }
+    paths.push({ names: [...names], points });
+  }
+  for (const fix of fixes.values()) if (fix.edges.length !== 2) {
+    for (const edge of fix.edges) if (remaining.has(edge)) walk(fix, edge);
+  }
+  for (const edge of remaining) walk(edge.from, edge);
+  return paths;
+}
+
+export function matchingAirwayPaths(airways, lines, center) {
+  const selected = new Map();
+  for (const line of lines) {
+    if (line.length < 2) continue;
+    let candidates = alignedSegments(airways, line, center);
+    while (candidates.length) {
+      const chain = bestChain(candidates);
+      const first = chain[0], last = chain.at(-1);
+      // Prefer a connected route, keeping isolated segments only when the fit is clear.
+      if (chain.length === 1 && (first.deviation > .10 || first.alignment < .93)) {
+        candidates = candidates.filter(segment => segment !== first);
+        continue;
+      }
+      for (const { a, b, name } of chain) {
+        const key = a.join(',') + ':' + b.join(',');
+        if (!selected.has(key)) selected.set(key, { a, b, names: new Set() });
+        selected.get(key).names.add(name);
+      }
+      candidates = candidates.filter(segment => segment.end <= first.start || segment.start >= last.end);
+    }
+  }
+  return connectedPaths([...selected.values()], center);
+}
+
+export function airwayPathsMarkup(paths, offsets = [0]) {
+  return paths.flatMap(({ names, points }) => offsets.map(offset =>
+    `<path transform="translate(${offset},0)" d="M${points.join('L')}" vector-effect="non-scaling-stroke"><title>${e(names.join(' / '))}</title></path>`)).join('');
 }
