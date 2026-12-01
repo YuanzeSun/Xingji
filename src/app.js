@@ -810,7 +810,7 @@ function bindPage() {
   }).catch(error => { if (statisticsRoot.isConnected) statisticsRoot.innerHTML = '<p class="form-error">' + e(error.message) + '</p>'; });
   const mapRoot = root.querySelector('#journey-map-root'), epoch = mapEpoch;
   if (mapRoot) import('./journey-map.js').then(({ mountJourneyMap }) => {
-    if (mapRoot.isConnected && epoch === mapEpoch) mapCleanup = mountJourneyMap(mapRoot, live(), { icon, options: state.mapView });
+    if (mapRoot.isConnected && epoch === mapEpoch) mapCleanup = mountJourneyMap(mapRoot, live(), { icon, onViewTicket: viewRecord, options: state.mapView });
   }).catch(error => { if (mapRoot.isConnected) mapRoot.innerHTML = '<p class="form-error">' + e(error.message) + '</p>'; });
   if (state.page === 'archive') refreshArchiveSelection();
   bindPlaceFields(root);

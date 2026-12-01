@@ -22,7 +22,7 @@ const layerGroups = [
 const layers = layerGroups.flatMap(group => Object.entries(group.layers));
 let mapSequence = 0;
 
-export function mountJourneyMap(container, records, { icon, options = {} }) {
+export function mountJourneyMap(container, records, { icon, onViewTicket, options = {} }) {
   records = records.filter(isJourneyRecord);
   options.layers ??= ['airway', 'railway'];
   const mapId = ++mapSequence;
@@ -294,7 +294,14 @@ export function mountJourneyMap(container, records, { icon, options = {} }) {
       if (target?.hasAttribute('data-map-fit')) { fit(); draw(); return; }
       if (playback?.running || !svg.contains(event.target)) return;
       if (target?.hasAttribute('data-map-route')) {
-        selected = network.routes.find(route => route.id === target.dataset.mapRoute);
+        const route = network.routes.find(route => route.id === target.dataset.mapRoute);
+        if (!route) return;
+        if (onViewTicket && !route.aggregated && route.records.length === 1) {
+          (target.matches('.map-route') ? target : svg).focus({ preventScroll: true });
+          onViewTicket(route.records[0].id);
+          return;
+        }
+        selected = route;
         node = undefined;
         options.selected = selected.id;
         options.node = '';

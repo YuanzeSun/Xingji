@@ -17,7 +17,11 @@ test('the timeline and related map tickets omit names, and map tickets open the 
   bindTestDialogs(window);
   const wait = async fn => { for (let i = 0; i < 300; i++) { if (fn()) return; await new Promise(r => setTimeout(r, 10)); } assert.fail('Journey UI did not settle'); };
   const click = selector => { const target = document.querySelector(selector); assert.ok(target, selector); target.click(); };
-  const records = [createRecord({ id: 'a', origin: '清河', destination: '上海虹桥', service: 'G103', departureDate: '2025-08-16', passenger: '隐私中文旅客' }), createRecord({ id: 'b', type: 'flight', template: 'air-boarding-pass', origin: '首都国际', destination: '东京羽田', departureDate: '2026-01-01', service: 'CA181', passenger: 'PRIVATE ENGLISH NAME' })];
+  const records = [
+    createRecord({ id: 'a', origin: '清河', destination: '上海虹桥', service: 'G103', departureDate: '2025-08-16', passenger: '隐私中文旅客' }),
+    createRecord({ id: 'b', type: 'flight', template: 'air-boarding-pass', origin: '首都国际', destination: '东京羽田', departureDate: '2026-01-01', service: 'CA181', passenger: 'PRIVATE ENGLISH NAME',
+      flightTrack: { flightStr: 'CA181_PEK_HND_2026-01-01_0', queriedAt: '2026-01-01T12:00:00Z', segments: [[[116.59, 40.08], [126, 37.8], [139.78, 35.55]]] } })
+  ];
   await prepareCloud(records);
   const db = await import('../src/db.js');
   await import('../src/app.js'); await wait(() => document.querySelector('[data-action="new"]')?.disabled === false);
@@ -28,12 +32,27 @@ test('the timeline and related map tickets omit names, and map tickets open the 
   assert.equal(routeCount(), 1);
   assert.equal(document.querySelector('.map-route-panel'), null);
   assert.equal(document.querySelector('.map-unresolved'), null);
+  const related = () => document.querySelector('.related-tickets-dialog[open]');
+  const openDirectly = async (selector, service, keyboard = false) => {
+    const route = document.querySelector(selector);
+    assert.ok(route, selector);
+    route.dispatchEvent(keyboard ? new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }) : new window.MouseEvent('click', { bubbles: true }));
+    assert.equal(related(), null);
+    assert.equal(document.querySelector('.ticket-detail-modal .heading-service').textContent, service);
+    click('.ticket-detail-modal [data-action=close-modal]');
+    await wait(() => !document.querySelector('.ticket-detail-modal'));
+    assert.equal(document.activeElement, route);
+  };
   click('[data-map-layer="rail"]'); assert.equal(routeCount(), 2);
+  await openDirectly('.map-route.rail', 'G103');
   click('[data-map-layer="flight"]'); assert.equal(routeCount(), 2);
+  await openDirectly('.map-route.flight', 'CA181');
+  click('[data-map-layer="flight-track"]'); assert.equal(routeCount(), 2);
+  await openDirectly('.map-route.map-flight-track', 'CA181', true);
+  click('[data-map-layer="airway"]');
   click('[data-map-layer="rail"]'); assert.equal(routeCount(), 1);
   document.querySelector('.map-route').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
   assert.ok(document.querySelector('.map-route.selected'));
-  const related = () => document.querySelector('.related-tickets-dialog[open]');
   assert.doesNotMatch(related().textContent, /PRIVATE ENGLISH NAME/);
   assert.deepEqual([...related().querySelectorAll('[data-action=view]')].map(row => row.dataset.id), ['b']);
   click('.related-tickets-dialog [data-action=view]');
