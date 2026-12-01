@@ -11,32 +11,18 @@ import {RAIL_LINE_SOURCE} from './rail-line-names.js';
 import { bindRailElevation } from './rail-elevation-ui.js';
 import { scheduledJourneyTiming } from './journey-duration.js';
 import { detailRoutePlayback, routeDaylightMarkup } from './detail-route-playback.js';
+import { progressiveRoutePath, routePathPoint } from './progressive-route-path.js';
 
 function bindRailPlayback(container, svg, segments, route, followElevation, period) {
   const button = container.querySelector('[data-rail-play-route]');
   const status = container.querySelector('[data-rail-play-status]');
-  const track = svg.querySelector('.rail-track');
-  const overlay = track.cloneNode(true);
-  overlay.setAttribute('class', 'rail-playback-track');
-  overlay.setAttribute('aria-hidden', 'true');
-  track.after(overlay);
-
-  const stopPoints = route.stops.map(stop => railMapPoint(stop.coordinates).join(','));
+  const overlay = svg.querySelector('.rail-playback-track');
+  const stopPoints = route.stops.map(stop => routePathPoint(railMapPoint(stop.coordinates)));
   const distances = new Map(stopPoints.map(point => [point, Infinity]));
-  let total = 0;
-  const paths = [...overlay.children].map((path, index) => {
-    path.setAttribute('pathLength', '1');
-    const start = total;
-    segments[index].forEach(([x, y], pointIndex, line) => {
-      if (pointIndex) {
-        const [previousX, previousY] = line[pointIndex - 1];
-        total += Math.hypot(x - previousX, y - previousY);
-      }
-      const key = [x, y].join(',');
-      if (distances.get(key) === Infinity) distances.set(key, total);
-    });
-    return { path, start, length: total - start, offset: 1 };
+  const track = progressiveRoutePath(overlay, segments, (point, distance) => {
+    if (distances.get(point) === Infinity) distances.set(point, distance);
   });
+  const { total } = track;
   const arrivals = new Map(route.stops.map((stop, i) => [stop.name, distances.get(stopPoints[i])]));
   arrivals.set(route.origin, 0);
   arrivals.set(route.destination, total);
@@ -50,13 +36,7 @@ function bindRailPlayback(container, svg, segments, route, followElevation, peri
   function paint(distance) {
     if (traveled === distance) return;
     traveled = distance;
-    for (const segment of paths) {
-      const { path, start, length } = segment;
-      const offset = distance === total ? 0 : 1 - Math.max(0, Math.min(1, (distance - start) / (length || 1)));
-      if (segment.offset === offset) continue;
-      path.style.strokeDashoffset = String(offset);
-      segment.offset = offset;
-    }
+    track.paint(distance);
     updateStations();
     followElevation?.(distance, distance < total);
   }
@@ -103,7 +83,7 @@ function mountMap(container, route, lineLabels, record) {
   const { departure, arrival } = scheduledJourneyTiming(record);
   const period = arrival > departure ? { start: departure, end: arrival } : undefined;
   const daylight = period ? routeDaylightMarkup : '';
-  svg.innerHTML = `${background}${daylight}<g class="rail-full-track">${route.fullRoute ? paths(fullSegments) : ''}</g><g class="rail-track-halo">${track}</g><g class="rail-track">${track}</g><g data-rail-lines></g><g data-rail-context></g><g data-rail-stops></g><g data-rail-elevation-marker aria-hidden="true"><circle r="6"/><circle r="2"/></g>`;
+  svg.innerHTML = `${background}${daylight}<g class="rail-full-track">${route.fullRoute ? paths(fullSegments) : ''}</g><g class="rail-track-halo">${track}</g><g class="rail-track">${track}</g><g class="rail-playback-track" aria-hidden="true"></g><g data-rail-lines></g><g data-rail-context></g><g data-rail-stops></g><g data-rail-elevation-marker aria-hidden="true"><circle r="6"/><circle r="2"/></g>`;
   const stationLayer = svg.querySelector('[data-rail-stops]');
   const lineLayer = svg.querySelector('[data-rail-lines]');
   const labelLayer = svg.querySelector('[data-rail-context]');
@@ -123,8 +103,6 @@ function mountMap(container, route, lineLabels, record) {
     const viewWidth = 1000 / viewport.zoom, viewHeight = viewWidth * height / width, unit = viewWidth / width;
     mapUnit = unit;
     svg.setAttribute('viewBox', `${viewport.x - viewWidth / 2} ${viewport.y - viewHeight / 2} ${viewWidth} ${viewHeight}`);
-    // Scale the playback stroke separately so its dashes stay in the same units as the path.
-    svg.style.setProperty('--rail-playback-width', String(4 * unit));
     basemap?.draw(viewport, width, height, interactive);
     const annotations = railMapAnnotations(context, stops, viewport, width, height, { lineLabels });
     const text = row => mapLabelText(row, unit);

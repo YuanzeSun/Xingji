@@ -851,7 +851,7 @@ select:not([multiple]){-webkit-appearance:none;appearance:none;min-width:0;max-w
 .rail-playback-track{visibility:hidden;pointer-events:none}
 [data-rail-playback] .rail-track{opacity:.35}
 [data-rail-playback] .rail-playback-track{visibility:visible}
-.rail-route-frame .rail-playback-track path{stroke:#fff4d9;stroke-width:var(--rail-playback-width);stroke-dasharray:1;stroke-dashoffset:1;stroke-linecap:butt;vector-effect:none}
+.rail-playback-track path{stroke:#fff4d9;stroke-width:4}
 [data-rail-playback] [data-rail-segment="selected"] .rail-stop{fill:#a98d64}
 [data-rail-playback] [data-rail-stop-lit] .rail-stop{fill:#fff4d9;stroke:#e4bb79}
 .flight-track-status{margin:0}

@@ -3,14 +3,13 @@ import { calendarDate } from './journey-date.js';
 import { pathDistanceKm } from './geo.js';
 import { mapPoint } from './journey-map-model.js';
 import { railMapPoint } from './rail-projection.js';
+import { progressiveRoutePath, routePathPoint } from './progressive-route-path.js';
 
 const MIN_TRIP_MS = 2000;
 const MAX_TRIP_MS = 6000;
 const LONG_TRIP_KM = 1800;
 const END_PAUSE = 450;
-const CHUNK_SIZE = 96;
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const pointText = ([x, y]) => `${x.toFixed(6)},${y.toFixed(6)}`;
 const departureKey = record => {
   const date = calendarDate(record.departureDate);
   if (!date) return '';
@@ -41,27 +40,13 @@ function drawTrip(layer, trip, id, visitStation) {
   const segments = trip.rail ? trip.rail.segments.map(line => line.map(railMapPoint)) : trip.segments;
   const stations = new Map((trip.rail?.stops.slice(1, -1) || []).map(stop => {
     const point = railMapPoint(stop.coordinates);
-    return [pointText(point), { id: 'station:' + stop.name, point, name: stop.name, trips: new Set([trip.record.id]), routes: new Set() }];
+    return [routePathPoint(point), { id: 'station:' + stop.name, point, name: stop.name, trips: new Set([trip.record.id]), routes: new Set() }];
   }));
-  let total = 0;
-  const paths = [], arrivals = [];
-  for (const segment of segments) for (let start = 0; start < segment.length - 1; start += CHUNK_SIZE) {
-    // Keep per-frame SVG updates bounded even for a long, densely sampled track.
-    const points = segment.slice(start, start + CHUNK_SIZE + 1);
-    const coordinates = points.map(pointText), distances = [total];
-    for (const [index, [x, y]] of points.entries()) {
-      if (index) {
-        total += Math.hypot(x - points[index - 1][0], y - points[index - 1][1]);
-        distances.push(total);
-      }
-      const station = stations.get(coordinates[index]);
-      if (station) { arrivals.push({ station, distance: total }); stations.delete(coordinates[index]); }
-    }
-    if (total === distances[0]) continue;
-    const path = layer.ownerDocument.createElementNS(SVG_NS, 'path');
-    group.append(path);
-    paths.push({ path, points, coordinates, distances, end: total });
-  }
+  const arrivals = [];
+  const track = progressiveRoutePath(group, segments, (point, distance) => {
+    const station = stations.get(point);
+    if (station) { arrivals.push({ station, distance }); stations.delete(point); }
+  });
   const overlay = layer.ownerDocument.createElementNS(SVG_NS, 'g');
   overlay.setAttribute('class', `map-playback-trip ${trip.record.type}${trip.key.track ? ' map-flight-track' : ''}`);
   overlay.dataset.mapPlaybackTrip = trip.record.id;
@@ -73,23 +58,12 @@ function drawTrip(layer, trip, id, visitStation) {
     overlay.append(use);
   }
   layer.append(overlay);
-  let cursor = 0, arrival = 0;
+  let arrival = 0;
   return {
     duration,
     paint(progress) {
-      const distance = total * progress;
-      while (cursor < paths.length && distance >= paths[cursor].end) {
-        const { path, coordinates } = paths[cursor++];
-        path.setAttribute('d', 'M' + coordinates.join('L'));
-      }
-      const active = paths[cursor];
-      if (active && distance > active.distances[0]) {
-        const { path, points, coordinates, distances } = active;
-        const next = distances.findIndex(value => value > distance);
-        const previous = next - 1, fraction = (distance - distances[previous]) / (distances[next] - distances[previous]);
-        const head = points[previous].map((value, i) => value + (points[next][i] - value) * fraction);
-        path.setAttribute('d', 'M' + coordinates.slice(0, next).join('L') + 'L' + pointText(head));
-      }
+      const distance = track.total * progress;
+      track.paint(distance);
       const firstArrival = arrival;
       while (arrival < arrivals.length && arrivals[arrival].distance <= distance) visitStation(arrivals[arrival++].station);
       return arrival > firstArrival;
