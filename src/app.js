@@ -52,7 +52,7 @@ import { flightStopText } from './flight-stop.js';
 import { bindFlightStopEditor, flightStopField } from './flight-stop-editor.js';
 import { railLookupMarkup, railTimetableMarkup, bindRailLookup, railTrainsetField } from './rail-lookup.js';
 import { RAIL_POINTS_PAGE, railPointsRange, readRailPoints, railPointsRecords } from './rail-points.js';
-import { railJourneyMarkup, railMileageComparisonMarkup, railReferenceNotice } from './rail-journey-ui.js';
+import { railJourneyMarkup, railMileageComparisonMarkup, railMileageSummary, railReferenceNotice } from './rail-journey-ui.js';
 import { railJourneyMatches, railService } from './rail-journey.js';
 import { openRailCamera } from './rail-camera.js';
 import { parseScanText, railPhotoChanges } from './scan-engine.js';
@@ -968,11 +968,11 @@ function reviewRailRoutes(record, candidates) {
   dialog.setAttribute('aria-labelledby', 'rail-route-review-title');
   dialog.innerHTML = `<div class="modal-heading"><h2 id="rail-route-review-title">选择参考铁路线</h2></div>
     <div class="detail-body"><fieldset class="conflict"><legend>${e(record.origin)} → ${e(record.destination)}</legend>
-      ${candidates.map(({ route, lengthKm, mileageComparisons }, index) => {
+      ${candidates.map(({ route, lengthKm, totalDeviationKm, mileageComparisons }, index) => {
         const names = [...new Set(route.lineLabels?.map(item => item.name))].join('、') || '未收录线路名称';
         const warning = mileageComparisons.some(segment => segment.mismatch);
         return `<div class="rail-route-candidate"><label><input type="radio" name="rail-route-choice" value="${index}"${index ? '' : ' checked'} />
-          <span><strong>${e(names)}</strong><small>${lengthKm.toFixed(1)} 公里${warning ? ' · 与时刻表里程差异较大' : ''}</small></span></label>
+          <span><strong>${e(names)}</strong><small>${railMileageSummary(lengthKm, totalDeviationKm)}${warning ? ' · 与时刻表里程差异较大' : ''}</small></span></label>
           ${railMileageComparisonMarkup(mileageComparisons)}</div>`;
       }).join('')}
     </fieldset><div class="rail-route" data-rail-choice-preview></div></div>

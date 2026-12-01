@@ -10,6 +10,11 @@ const carriageNumber = value => Number(/^\s*(\d+)(?:车厢?)?\s*$/.exec(value ||
 const mileageNumber = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const mileageDifference = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: 'exceptZero' });
 
+export function railMileageSummary(lengthKm, totalDeviationKm) {
+  const deviation = totalDeviationKm === null ? '—' : `${mileageDifference.format(totalDeviationKm)} 公里`;
+  return `${mileageNumber.format(lengthKm)} 公里 · 总偏离 ${deviation}`;
+}
+
 export function railMileageComparisonMarkup(comparisons) {
   return `<div class="rail-stops-scroll rail-mileage-scroll" tabindex="0" role="region" aria-label="分段里程对照">
     <table class="rail-stops rail-mileage"><caption class="visually-hidden">各区间里程（公里）</caption>

@@ -111,8 +111,9 @@ export async function inferRailRoute(record, { fetcher = globalThis.fetch, signa
   if (!result.legs) throw new Error(`${result.failed.join(' → ')} · ${result.reason}`);
   const { origin, destination } = record.railJourney.query;
   const queriedAt = new Date().toISOString();
+  const timetableKm = (stops.at(-1).distanceKm ?? NaN) - (stops[0].distanceKm ?? NaN);
   return [result, ...result.alternatives].map(({ legs, mileageComparisons, lengthKm }) => ({
     route: normalizeRailRoute({ service: record.service, origin, destination, ...inferredGeometry(legs, stops), source: RAIL_TIMETABLE_ROUTE, queriedAt }),
-    mileageComparisons, lengthKm
+    mileageComparisons, lengthKm, totalDeviationKm: timetableKm > 0 ? lengthKm - timetableKm : null
   }));
 }
