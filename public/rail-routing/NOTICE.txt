@@ -1,0 +1,4 @@
+Railway junction geometry and station points: © OpenStreetMap contributors.
+Source: https://www.openstreetmap.org/copyright
+Database license: Open Database License 1.0 (ODbL).
+The included extracts provide junction geometry for the railway routing graph.

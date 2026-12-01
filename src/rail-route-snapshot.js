@@ -4,6 +4,8 @@ import { normalizeRailElevation } from './rail-elevation.js';
 export const railStationKey = value => String(value || '').trim().replace(/\s/g, '').replace(/站$/, '');
 const service = value => String(value || '').trim().toUpperCase();
 export const isRailCoordinate = value => Array.isArray(value) && value.length === 2 && value.every(Number.isFinite) && Math.abs(value[0]) <= 180 && Math.abs(value[1]) < 90;
+export const RAIL_TIMETABLE_ROUTE = 'rail-inference';
+export const RAIL_NETWORK_SOURCE = 'https://www.openstreetmap.org/copyright';
 
 function geometry(value) {
   const { segments, stops, lineLabels } = value;
@@ -26,11 +28,12 @@ function geometry(value) {
 export function normalizeRailRoute(value) {
   if (!value) return '';
   const train = service(value.service), origin = railStationKey(value.origin), destination = railStationKey(value.destination);
-  const { queriedAt, elevation, sourceService } = value;
+  const { queriedAt, elevation, sourceService, source } = value;
   if (typeof value !== 'object' || Array.isArray(value) || !/^[A-Z]?\d{1,5}(?:\/[A-Z]?\d{1,5})*$/.test(train) ||
       !origin || !destination || origin === destination || typeof queriedAt !== 'string' ||
       !/^\d{4}-\d\d-\d\dT/.test(queriedAt) || !Number.isFinite(Date.parse(queriedAt)) ||
-      (sourceService !== undefined && (typeof sourceService !== 'string' || !/^[A-Z]\d{1,5}$/.test(sourceService) || sourceService === train.split('/')[0]))) {
+      (source !== undefined && source !== RAIL_TIMETABLE_ROUTE) ||
+      (sourceService !== undefined && (source || typeof sourceService !== 'string' || !/^[A-Z]\d{1,5}$/.test(sourceService) || sourceService === train.split('/')[0]))) {
     throw new Error('铁路线路资料格式不正确');
   }
   const selected = geometry(value);
@@ -50,7 +53,7 @@ export function normalizeRailRoute(value) {
   }
   return {
     service: train, origin, destination, ...selected, ...(fullRoute && { fullRoute }), queriedAt: queriedAt.slice(0, 40),
-    ...(sourceService && { sourceService }),
+    ...(sourceService && { sourceService }), ...(source && { source }),
     ...(elevation === undefined ? {} : { elevation: normalizeRailElevation(elevation) })
   };
 }
@@ -60,6 +63,8 @@ export const savedRailRoute = record => railRouteMatches(record) ? normalizeRail
 export function railRouteNeedsSave(record, route) {
   if (!railRouteMatches(record, route)) return false;
   if (!railRouteMatches(record)) return true;
+  if (record.railRoute.source && !route.source) return true;
+  if (route.source && !record.railRoute.source) return false;
   if (route.sourceService && !record.railRoute.sourceService) return false;
   // With a saved timetable, the lookup has already checked whether it can retain the full route.
   if (!record.railJourney && record.railRoute.fullRoute && !route.fullRoute) return false;

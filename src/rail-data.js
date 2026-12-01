@@ -136,6 +136,7 @@ export async function lookupRailDetails(query, { fetcher = globalThis.fetch, sig
   const options = { fetcher, signal };
   const routeRecord = { type: 'rail', service: query.trainNum, origin: query.origin, destination: query.destination };
   const previousRoute = railRouteMatches(routeRecord, railRoute) ? railRoute : null;
+  const hasProviderRoute = previousRoute && !previousRoute.source;
   const renumbering = enrich ? await railRenumbering(query) : undefined;
   const url = new URL('https://rg-api.zenglingkun.cn/api/v2/getTrainMain');
   url.search = new URLSearchParams({ trainNum: query.trainNum, date: query.date });
@@ -146,7 +147,7 @@ export async function lookupRailDetails(query, { fetcher = globalThis.fetch, sig
     });
     result = railDetails(payload, query, undefined, { allowReference });
   } catch (error) {
-    if (signal?.aborted || !enrich || previousRoute || !(renumbering || error?.hasUndatedTimetable)) throw error;
+    if (signal?.aborted || !enrich || hasProviderRoute || !(renumbering || error?.hasUndatedTimetable)) throw error;
     timetableError = error;
     result = { query };
   }
@@ -172,7 +173,7 @@ export async function lookupRailDetails(query, { fetcher = globalThis.fetch, sig
     result.railRoute = namedRoute;
   };
   if (!journey || reference) {
-    if (!previousRoute) await track().catch(() => { signal?.throwIfAborted(); });
+    if (!hasProviderRoute) await track().catch(() => { signal?.throwIfAborted(); });
     signal?.throwIfAborted();
     if (timetableError) {
       if (!result.railRoute) throw timetableError;

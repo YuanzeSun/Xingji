@@ -19,7 +19,8 @@ export function savedRailwayNetwork(records) {
   }
   for (const group of groups.values()) {
     try {
-      routes.push({ route: normalizeRailRoute(group[0].railRoute), records: group });
+      const representative = group.find(record => !record.railRoute.source) || group[0];
+      routes.push({ route: normalizeRailRoute(representative.railRoute), records: group });
     } catch {
       failed.push(...group);
     }

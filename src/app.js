@@ -1364,6 +1364,7 @@ function editRecord(record, {
       delete draft.fieldSources.railRoute;
       editor.dirty = true;
       form.querySelector('[data-rail-status]').textContent = '已删除线路图，保存后生效。';
+      form.dispatchEvent(new window.Event('rail-route-removed'));
     }
     return true;
   });
@@ -1622,6 +1623,7 @@ function editRecord(record, {
     try {
       changes = applyLookupValues(draft,changes,!!source,source);
       writeEditorFields(changes);
+      if (!flight && Object.hasOwn(changes, 'railRoute')) routePreview.refresh();
       if (flight) {
         for (const side of ['origin', 'destination']) if (changes[side] || changes[side + 'Code']) {
           const input = form.elements[side];

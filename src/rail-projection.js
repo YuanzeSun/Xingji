@@ -14,3 +14,13 @@ export function railWgs84Point([longitude, latitude]) {
   return [longitude - deltaLon, latitude - deltaLat];
 }
 export const railMapPoint = coordinates => projectPoint(railWgs84Point(coordinates));
+
+export function railGcj02Point(point) {
+  const result = [...point];
+  // Preserve the coordinate format shared by RailGo and the saved railway maps.
+  for (let pass = 0; pass < 3; pass++) {
+    const projected = railWgs84Point(result);
+    for (let axis = 0; axis < 2; axis++) result[axis] += point[axis] - projected[axis];
+  }
+  return result.map(value => Math.round(value * 1000000) / 1000000);
+}

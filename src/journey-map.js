@@ -8,6 +8,7 @@ import { createMapBasemap } from './map-basemap.js';
 import { WORLD_COPIES } from './geo.js';
 import { savedRailwayNetwork, railwayGeometry, railwayTicketPicker } from './railway-network.js';
 import { RAIL_ROUTE_SOURCE } from './rail-route.js';
+import { RAIL_NETWORK_SOURCE } from './rail-route-snapshot.js';
 import {railLineAnnotations} from './rail-line-names.js';
 import { showRelatedTickets } from './related-tickets.js';
 import { FLIGHT_WAYPOINT_ZOOM, flightWaypointMarkup, loadFlightWaypointIndex } from './flight-waypoints.js';
@@ -89,7 +90,11 @@ export function mountJourneyMap(container, records, { icon, options = {} }) {
       const { records, unmatched, failed } = railState.data;
       container.querySelector('.map-totals').insertAdjacentHTML('afterend', `<div class="map-railway-status"><span>铁路 <strong>${railMapped} / ${records.length}</strong> 已匹配</span><span><strong>${unmatched.length}</strong>未匹配</span><span><strong>${failed.length}</strong>加载失败</span></div>`);
       container.querySelector('.map-card').classList.add('is-railway');
-      container.querySelector('.map-frame').insertAdjacentHTML('beforeend','<a class="railgo-map-credit" href="' + RAIL_ROUTE_SOURCE + '" target="_blank" rel="noopener noreferrer">RailGo</a>');
+      const showInference = savedRoutes.some(({ route }) => route.source);
+      const showRailGo = !showInference || savedRoutes.some(({ route }) => !route.source);
+      container.querySelector('.map-frame').insertAdjacentHTML('beforeend', `<span class="railgo-map-credit">${showRailGo
+        ? `<a href="${RAIL_ROUTE_SOURCE}" target="_blank" rel="noopener noreferrer">RailGo</a>` : ''}${showRailGo && showInference ? ' · ' : ''}${showInference
+        ? `<a href="${RAIL_NETWORK_SOURCE}" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>` : ''}</span>`);
     }
     const svg = container.querySelector('.journey-map-canvas'), frame = container.querySelector('.map-frame');
     let waypointLayer, waypointLegend, waypointKey, waypointIndex, requestedWaypoints;

@@ -5,10 +5,26 @@ import { createRecord } from '../src/model.js';
 import { savedRailwayNetwork, uniqueRailEdges, railwayGeometry, railwayTicketPicker } from '../src/railway-network.js';
 import { railMapPoint } from '../src/rail-projection.js';
 import { mountJourneyMap } from '../src/journey-map.js';
+import { railRoutingGraph, routeTimetable } from '../src/rail-routing-graph.js';
 
 const record = extra => createRecord({ type: 'rail', service: 'D3759', origin: '柳州', destination: '来宾北', departureDate: '2024-01-01', ...extra });
 const route = (segments = [[[109, 24], [109.5, 24], [110, 24]]]) => ({ service: 'D3759', origin: '柳州', destination: '来宾北', segments, stops: [{ name: '柳州', coordinates: segments[0][0] }, { name: '来宾北', coordinates: segments.at(-1).at(-1) }] });
 const saved = (extra, track) => record({ railRoute: { ...route(), queriedAt: '2026-11-25T00:00:00Z', ...track }, ...extra });
+
+test('timetable routing prefers the right line class and refuses a missing through connection', () => {
+  const south = [116, 39], north = [116, 39.2];
+  const steps = [{ station: '甲', distanceKm: 0 }, { station: '乙', distanceKm: 23 }];
+  const sites = new Map([['甲', [south]], ['乙', [north]]]);
+  const regular = { name: '普速线', segments: [[south, [115.99, 39.1], north]] };
+  const high = { name: '高速线', segments: [[south, [116.01, 39.1], north]] };
+  const graph = railRoutingGraph([regular, high], [], () => true);
+  for (const type of [true, false]) {
+    const { legs } = routeTimetable(graph, steps, sites, type);
+    assert.ok(legs[0].edges.every(edge => edge.high === type));
+  }
+  const disconnected = [regular, high].map((line, i) => ({ ...line, segments: [i ? [[116, 39.12], north] : [south, [116, 39.08]]] }));
+  assert.deepEqual(routeTimetable(railRoutingGraph(disconnected, [], () => true), steps, sites, false).failed, ['甲', '乙']);
+});
 
 test('track union removes repeats, reversed geometry and differently sampled partial overlaps without merging separate tracks', () => {
   const routes = [{ route: route() }, { route: route([[[110, 24], [109, 24]]]) }, { route: route([[[109.25, 24], [110.5, 24]]]) }, { route: route([[[109, 24.001], [110, 24.001]]]) }, { route: route([[[109.5, 23], [109.5, 25]]]) }];

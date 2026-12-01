@@ -9,12 +9,12 @@ export function showRelatedTickets(container, title, records, trigger, { onClose
   dialog.className = 'modal related-tickets-dialog';
   dialog.setAttribute('aria-labelledby', 'related-tickets-title');
   tickets.sort(compareRecentDepartures);
-  const comparison = compareFlightTracks && tickets.some(ticket => ticket.flightTrack);
+  const comparison = compareFlightTracks;
   dialog.classList.toggle('with-flight-comparison', comparison);
   dialog.innerHTML = `<div class="modal-heading">
     <div><h2 id="related-tickets-title">${e(title)}</h2><p>${tickets.length} 张相关票据</p></div>
     <button class="button secondary small" type="button" data-close-related autofocus>关闭</button>
-  </div>${comparison ? '<section class="flight-track-comparison" data-flight-track-comparison aria-label="真实航迹对照"></section>' : ''}
+  </div>${comparison ? '<section class="flight-track-comparison" data-flight-track-comparison aria-label="航路与航迹对照"></section>' : ''}
   ${tickets.length ? `<ul class="related-tickets-list">${tickets.map(record => `<li><button type="button" data-action="${edit ? 'edit' : 'view'}" data-id="${e(record.id)}">
       <span class="related-ticket-meta"><strong>${e(ticketService(record) || (record.type === 'rail' ? '火车票' : '机票'))}</strong>
         <span>${e(dateLabel(record.departureDate))}</span>${comparison && record.aircraftRegistration ? `<span>${e(record.aircraftRegistration)}</span>` : ''}</span>

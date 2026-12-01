@@ -87,7 +87,9 @@ export function matchRailLineNames(geometry,lines) {
   return labels;
 }
 
-async function sourceJSON(path,fetcher,cache,maxBytes,signal) {
+async function sourceJSON(path,{fetcher=globalThis.fetch,signal,maxBytes=300000}={}) {
+  if(!caches.has(fetcher))caches.set(fetcher,new Map());
+  const cache=caches.get(fetcher);
   if(!cache.has(path)){
     const promise=(async()=>{
       const response=await fetcher.call(globalThis,new URL(path,origin).href,{signal:signal?AbortSignal.any([signal,AbortSignal.timeout(12000)]):AbortSignal.timeout(12000),credentials:'omit',referrerPolicy:'no-referrer'});
@@ -98,19 +100,18 @@ async function sourceJSON(path,fetcher,cache,maxBytes,signal) {
   }
   return cache.get(path);
 }
-export async function loadRailLineNames(route,{fetcher=globalThis.fetch,signal}={}) {
-  if(!caches.has(fetcher))caches.set(fetcher,new Map());const cache=caches.get(fetcher);
-  let catalog;
-  try{catalog=await sourceJSON('/json/railsConfig/rails.json',fetcher,cache,300000,signal);}catch{return route;}
-  if(signal?.aborted)return route;
-  const candidates=candidateRailLines(route,catalog),lines=[];let next=0;
+export const railLineCatalog=options=>sourceJSON('/json/railsConfig/rails.json',options);
+export const railStationCatalog=options=>sourceJSON('/json/railsConfig/stations.geojson',{...options,maxBytes:1500000});
+
+export async function loadRailGeometries(candidates,{fetcher=globalThis.fetch,signal}={}) {
+  const lines=[];let next=0;
   // Keep a slow optional source from consuming the entire RailGo query budget.
   const deadline=AbortSignal.timeout(15000), downloadSignal=signal ? AbortSignal.any([signal,deadline]) : deadline;
   await Promise.all(Array.from({length:Math.min(3,candidates.length)},async()=>{
     while(next<candidates.length&&!downloadSignal.aborted){
       const candidate=candidates[next++];
       try{
-        const data=await sourceJSON('/json/rails/'+encodeURIComponent(candidate.name)+'.geojson',fetcher,cache,2000000,downloadSignal);
+        const data=await sourceJSON('/json/rails/'+encodeURIComponent(candidate.name)+'.geojson',{fetcher,signal:downloadSignal,maxBytes:2000000});
         if(!Array.isArray(data.features)||data.features.length>1000)continue;
         const segments=data.features.flatMap(feature=>feature?.geometry?.type==='LineString'?[feature.geometry.coordinates]:feature?.geometry?.type==='MultiLineString'?feature.geometry.coordinates:[]);
         if(segments.some(line=>!Array.isArray(line)||line.length<2||!line.every(validPoint))||segments.reduce((sum,line)=>sum+line.length,0)>100000)continue;
@@ -118,7 +119,15 @@ export async function loadRailLineNames(route,{fetcher=globalThis.fetch,signal}=
       }catch{ /* A missing name must not discard a matched RailGo route. */ }
     }
   }));
-  if(!lines.length||signal?.aborted)return route;
+  return lines;
+}
+
+export async function loadRailLineNames(route,options={}) {
+  let catalog;
+  try{catalog=await railLineCatalog(options);}catch{return route;}
+  if(options.signal?.aborted)return route;
+  const lines=await loadRailGeometries(candidateRailLines(route,catalog),options);
+  if(!lines.length||options.signal?.aborted)return route;
   return {...route,lineLabels:matchRailLineNames(route,lines),...(route.fullRoute?{fullRoute:{...route.fullRoute,lineLabels:matchRailLineNames(route.fullRoute,lines)}}:{})};
 }
 

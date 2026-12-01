@@ -1,8 +1,9 @@
-import { normalizeRailRoute, railStationKey, isRailCoordinate } from './rail-route-snapshot.js';
+import { normalizeRailRoute, railStationKey, isRailCoordinate, RAIL_TIMETABLE_ROUTE } from './rail-route-snapshot.js';
 import { resolvePlace } from './places.js';
 
 export const RAIL_ROUTE_SOURCE = 'https://api.railgo.dev/479769351e0';
-export const railRouteReferenceLabel = route => route?.sourceService ? `参考线路（按 ${route.sourceService} 查询）` : '';
+export const railRouteReferenceLabel = route => route?.source === RAIL_TIMETABLE_ROUTE
+  ? '参考线路 · 按时刻表推算' : route?.sourceService ? `参考线路（按 ${route.sourceService} 查询）` : '';
 const distance = (a, b) => Math.hypot((a[0] - b[0]) * Math.cos((a[1] + b[1]) / 2 * Math.PI / 180), a[1] - b[1]) * 111;
 
 function stationName(record, side) {

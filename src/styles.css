@@ -634,6 +634,13 @@ dialog.related-tickets-dialog.with-flight-comparison{width:min(700px,calc(100% -
 .flight-comparison-lines g{stroke:var(--track-color);stroke-width:2.4}
 .flight-comparison-lines .dimmed{opacity:.2}
 .flight-comparison-lines .selected{stroke-width:3.4}
+.flight-reference-airways path{fill:none;stroke:#ced7e3;stroke-width:1.6;stroke-dasharray:5 3;pointer-events:stroke}
+.flight-comparison-legend{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;margin-top:8px;color:var(--muted);font-size:13px}
+.flight-comparison-legend :is(.comparison-airway,.comparison-actual){display:inline-flex;align-items:center;gap:5px}
+.flight-comparison-legend :is(.comparison-airway,.comparison-actual)::before{content:"";width:15px;border-top:2px solid #007b86}
+.flight-comparison-legend .comparison-airway::before{border-top-style:dashed;border-top-color:currentColor}
+.rail-inference-row{margin-top:10px}
+.rail-inference-row button{min-height:44px}
 .flight-comparison-airports circle{fill:#d8f1f6;stroke:#173047;stroke-width:1.6;vector-effect:non-scaling-stroke}
 .with-flight-comparison .related-tickets-list{overflow-y:auto;max-height:min(29dvh,270px)}
 .with-flight-comparison .related-tickets-list li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
@@ -737,7 +744,8 @@ select:not([multiple]){-webkit-appearance:none;appearance:none;min-width:0;max-w
 
 .archive-selection-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 18px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#eff2e9}.archive-select-all{display:flex;align-items:center;gap:8px;cursor:pointer;min-height:32px}.archive-select-all input,.card-select input{width:18px;height:18px;margin:0;accent-color:var(--green)}.archive-selection-count{font-size:13px;color:var(--muted)}.archive-selection-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto}.archive-selection-actions .button{min-height:36px;padding:7px 11px}.card-select{display:flex;align-items:center;justify-content:center;min-width:28px;min-height:30px;cursor:pointer;flex:none}.card-top{gap:8px}.card-top .transport-tag{margin-right:auto}.ticket-card.is-selected{border-color:#60836f;box-shadow:0 0 0 1px #60836f}.archive-selection-actions .button.danger{border-color:#d5b4af}
 @media(max-width:680px){.archive-selection-actions{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0}.archive-selection-actions .button{width:100%;min-width:0}.archive-selection-bar{gap:8px 12px;padding:8px 10px}.card-top{margin-bottom:10px}}
-.railgo-map-credit{position:absolute;right:12px;bottom:12px;color:#bfd2dd;font-size:11px;background:#10263ac9;padding:2px 6px;border-radius:3px;text-decoration:underline;text-underline-offset:2px}
+.railgo-map-credit{position:absolute;right:12px;bottom:12px;color:#bfd2dd;font-size:11px;background:#10263ac9;padding:2px 6px;border-radius:3px}
+.railgo-map-credit a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 .rail-my-range{display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap;padding:10px 12px;margin-bottom:12px;background:#e9f0e4;border-radius:7px;font-size:13px}.rail-my-range>span:last-child{margin-left:auto;color:#64765b}.rail-stops .rail-my-stop{background:#f0f5e9}.rail-stops .rail-my-stop th{border-left:3px solid #6c8d5a}.rail-stops .rail-outside-stop{color:#8b9386}.rail-stops .rail-endpoint{background:#e3edda}.arithmetic-field{max-width:330px}.arithmetic-field strong{font-size:20px;letter-spacing:2px}.arithmetic-field input{font-variant-numeric:tabular-nums}
 .rail-full-track path{stroke:#e4bb79;stroke-width:3;stroke-dasharray:7 6}.rail-route-legend .rail-full-line:before{border-top:2px dashed #e4bb79}.rail-route-legend .rail-border:before{border-top:1px dashed #a4bac9}
 .rail-route-heading{flex-wrap:wrap}

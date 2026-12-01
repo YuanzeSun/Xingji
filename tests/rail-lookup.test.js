@@ -13,6 +13,7 @@ import { journeyStatistics } from '../src/statistics-model.js';
 import { mountStatistics } from '../src/statistics.js';
 import { ticketSVG } from '../src/tickets.js';
 import { ticketDetailsMarkup } from '../src/ticket-details.js';
+import { railRouteNeedsSave, RAIL_TIMETABLE_ROUTE } from '../src/rail-route-snapshot.js';
 
 const record = extra => createRecord({ type:'rail', service:'G1', origin:'北京南', destination:'上海虹桥', departureDate:'2026-11-17', ...extra });
 const railEditor = ticket => railLookupMarkup(ticket) + railTimetableMarkup(ticket);
@@ -20,6 +21,42 @@ const bindRailLookup = (form, options) => bindRailLookupUI(form, {
   lookupReference: async () => { throw new Error('测试未返回参考资料'); }, ...options
 });
 const payload = extra => ({ success:true, data:{ bureau:'H', bureauShortName:'上局', car:'CR400BF-S', numberFull:['G1'], rundays:['20261116','20261117'], timetable:[{station:'北京南',day:0,arrive:'06:30',depart:'06:30'},{station:'南京南',day:0,arrive:'10:13',depart:'10:15'},{station:'上海虹桥',day:0,arrive:'11:24',depart:'11:24'}], ...extra } });
+
+test('rail inference only runs with a matching timetable and an empty route, and records its own source', async () => {
+  const ticket = record();
+  const dom = new JSDOM('<form>' + railEditor(ticket) + '</form>');
+  const form = dom.window.document.querySelector('form');
+  const origin = [116.38, 39.87], destination = [121.32, 31.19];
+  const route = { service: ticket.service, origin: ticket.origin, destination: ticket.destination,
+    source: RAIL_TIMETABLE_ROUTE, queriedAt: '2026-12-01T00:00:00Z', segments: [[origin, destination]],
+    stops: [{ name: ticket.origin, coordinates: origin }, { name: ticket.destination, coordinates: destination }] };
+  let pending, requested = 0;
+  const dispose = bindRailLookup(form, { getRecord: () => ticket, canQuery: () => true,
+    apply: (changes, source) => applyLookupValues(ticket, changes, true, source),
+    inferRoute: async () => { requested++; return route; }, onPending: promise => { pending = promise; }
+  });
+  const infer = form.querySelector('[data-rail-infer]');
+  assert.equal(infer.disabled, true);
+  infer.click();
+  assert.equal(requested, 0);
+  ticket.railJourney = railDetails(payload(), railQuery(ticket)).railJourney;
+  form.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+  assert.equal(infer.disabled, false);
+  infer.click();
+  assert.equal(infer.disabled, true);
+  await pending;
+  assert.equal(ticket.railRoute, route);
+  assert.equal(ticket.fieldSources.railRoute, RAIL_TIMETABLE_ROUTE);
+  assert.equal(infer.disabled, true);
+  const [saved] = readArchive(archive([ticket]));
+  assert.equal(saved.railRoute.source, RAIL_TIMETABLE_ROUTE);
+  assert.equal(railRouteNeedsSave(saved, { ...route, source: undefined }), true);
+  ticket.railRoute = '';
+  form.dispatchEvent(new dom.window.Event('rail-route-removed'));
+  assert.equal(infer.disabled, false);
+  dispose();
+  dom.window.close();
+});
 
 test('RailGo requests send only public train and start-day identifiers and reject absent or mismatched data', async () => {
   const ticket = record({service:'ｇ１',passenger:'示例旅客',identity:'P000001',price:'100'}), query=railQuery(ticket), calls=[];

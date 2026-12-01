@@ -11,6 +11,7 @@ import { normalizeRailTrainsets, railJourneyMatches, railJourneyRange, RAIL_TIME
 import { lookupRailTimetableReference } from './rail-timetable-reference.js';
 import {fieldSourceBadge,fieldSourceLabel,railTimetableSource} from './field-sources.js';
 import { ticketFieldLocked } from './barcode-fields.js';
+import { RAIL_TIMETABLE_ROUTE } from './rail-route-snapshot.js';
 
 const staleQueryMessage = '查询条件已改变，本次结果未填入';
 
@@ -67,6 +68,7 @@ export function railLookupMarkup(record) {
         <summary>查看 RailGo 原始返回</summary><div data-rail-responses></div>
         <a href="${RAIL_DETAILS_SOURCE}" target="_blank" rel="noopener noreferrer">RailGo 接口说明</a>
       </details>
+      <div class="rail-inference-row"><button class="button secondary small" type="button" data-rail-infer disabled>推算铁路线</button></div>
     </section>`;
 }
 
@@ -76,10 +78,13 @@ export function railTimetableMarkup(record) {
       <div data-rail-journey-preview>${railJourneyMarkup(record)}</div>
     </section>`;
 }
-export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = lookupRailDetails, lookupReference = lookupRailTimetableReference, scannedRail, scannedRailQR, railPointsTrip, onPending }) {
+export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = lookupRailDetails, lookupReference = lookupRailTimetableReference,
+  inferRoute = (record, options) => import('./rail-route-inference.js').then(({ inferRailRoute }) => inferRailRoute(record, options)),
+  scannedRail, scannedRailQR, railPointsTrip, onPending }) {
   const section = form.querySelector('.rail-lookup');
   if (!section) return () => {};
   const button = section.querySelector('[data-rail-lookup]'), date = section.querySelector('[data-rail-query-date]'), status = section.querySelector('[data-rail-status]');
+  const infer = section.querySelector('[data-rail-infer]');
   const resultBox = form.querySelector('[data-rail-result]'), preview = resultBox.querySelector('[data-rail-journey-preview]');
   const showTimetable = section.querySelector('[data-rail-show-timetable]'), resultHeading = resultBox.querySelector('h3');
   const warnings = section.querySelector('[data-rail-lookup-warnings]'), warningText = warnings.querySelector('p');
@@ -131,6 +136,7 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
     const record = getRecord(), matched = railJourneyMatches(record);
     const ready = canStart();
     retry.disabled = !ready;
+    infer.disabled = !ready || !matched || Boolean(record.railRoute);
     if (removeRoute) removeRoute.disabled = Boolean(request || review);
     button.disabled = true;
     for (const provider of providers) {
@@ -352,6 +358,35 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
     const pending = query(automatic, trigger);
     onPending?.(pending);
   }
+  async function calculate() {
+    const record = getRecord(), journey = record.railJourney, trip = tripStamp();
+    request = new AbortController();
+    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(45000)]);
+    refresh();
+    infer.textContent = '正在推算…';
+    showFeedback(['正在按时刻表匹配铁路线路…']);
+    try {
+      const route = await inferRoute(record, { signal });
+      if (!isMounted()) return;
+      if (!canApply(trip) || getRecord().railJourney !== journey || getRecord().railRoute) {
+        showFeedback([staleQueryMessage]);
+        return;
+      }
+      applyResult({ railRoute: route }, { kind: RAIL_TIMETABLE_ROUTE, label: '按时刻表推算' });
+      showFeedback(['已推算参考线路，保存后生效。']);
+    } catch (error) {
+      if (isMounted()) showFeedback([trip === tripStamp() ? '未能推算铁路线 · ' +
+        (error.name === 'TimeoutError' ? '查询超时' : error.message) : staleQueryMessage]);
+    } finally {
+      request = undefined;
+      if (isMounted()) { infer.textContent = '推算铁路线'; refresh(); }
+    }
+  }
+  const inferOnClick = () => {
+    if (infer.disabled || !canStart()) return;
+    const pending = calculate();
+    onPending?.(pending);
+  };
   const queryOnClick = () => startQuery();
   const querySuggestedDate = () => {
     if (retry.hidden || !canStart()) return;
@@ -389,6 +424,8 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
     resultHeading.scrollIntoView?.({ block: 'center' });
   };
   showTimetable.addEventListener('click', jumpToTimetable);
+  infer.addEventListener('click', inferOnClick);
+  form.addEventListener('rail-route-removed', refresh);
   retry.addEventListener('click', querySuggestedDate);
   reviewBox.addEventListener('click', chooseReview);
   for (const provider of providers) provider.addEventListener('click', queryHistorical);
@@ -407,6 +444,8 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
     clearDiagnostics();
     clearReview();
     showTimetable.removeEventListener('click', jumpToTimetable);
+    infer.removeEventListener('click', inferOnClick);
+    form.removeEventListener('rail-route-removed', refresh);
     retry.removeEventListener('click', querySuggestedDate);
     for (const provider of providers) provider.removeEventListener('click', queryHistorical);
     button.removeEventListener('click', queryOnClick);
