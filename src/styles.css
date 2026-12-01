@@ -627,8 +627,13 @@ dialog.related-tickets-dialog::backdrop{backdrop-filter:none}
 .related-ticket-route{font-size:15px;overflow-wrap:anywhere}
 dialog.related-tickets-dialog.with-flight-comparison{width:min(700px,calc(100% - 28px));max-height:87dvh}
 .flight-track-comparison{padding:12px 24px 0}
-.flight-comparison-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
-.flight-comparison-heading h3{font-size:15px}
+.flight-comparison-heading{display:flex;align-items:center;flex-wrap:wrap;gap:0 12px;margin-bottom:6px}
+.flight-comparison-heading h3{font-size:15px;margin-right:auto}
+.flight-comparison-layers{display:flex;flex-wrap:wrap;gap:0 12px;font-size:13px;color:var(--ink)}
+.flight-comparison-layers label{display:inline-flex;align-items:center;gap:5px;min-height:44px;white-space:nowrap}
+.flight-comparison-layers input{margin:0;accent-color:var(--green)}
+.flight-comparison-heading .text-button{min-height:44px;font-size:13px;color:var(--green);text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.flight-comparison-heading .text-button[aria-pressed=true]{font-weight:600;text-decoration:none}
 .flight-comparison-frame{height:clamp(150px,27dvh,275px);background:#162d42}
 .flight-comparison-lines{fill:none}
 .flight-comparison-lines g{stroke:var(--track-color);stroke-width:2.4}
@@ -637,6 +642,7 @@ dialog.related-tickets-dialog.with-flight-comparison{width:min(700px,calc(100% -
 .flight-reference-airways path{fill:none;stroke:#ced7e3;stroke-width:1.6;stroke-dasharray:5 3;pointer-events:stroke}
 .flight-comparison-legend{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;margin-top:8px;color:var(--muted);font-size:13px}
 .flight-comparison-legend :is(.comparison-airway,.comparison-actual){display:inline-flex;align-items:center;gap:5px}
+.flight-comparison-legend [hidden]{display:none}
 .flight-comparison-legend :is(.comparison-airway,.comparison-actual)::before{content:"";width:15px;border-top:2px solid #007b86}
 .flight-comparison-legend .comparison-airway::before{border-top-style:dashed;border-top-color:currentColor}
 .rail-inference-row{margin-top:10px}
@@ -644,10 +650,10 @@ dialog.related-tickets-dialog.with-flight-comparison{width:min(700px,calc(100% -
 .flight-comparison-airports circle{fill:#d8f1f6;stroke:#173047;stroke-width:1.6;vector-effect:non-scaling-stroke}
 .with-flight-comparison .related-tickets-list{overflow-y:auto;max-height:min(29dvh,270px)}
 .with-flight-comparison .related-tickets-list li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
-.related-tickets-list .related-ticket-track,.flight-comparison-heading .button{min-height:44px;white-space:nowrap}
+.related-tickets-list .related-ticket-track{min-height:44px;white-space:nowrap}
 .related-ticket-track::before{content:"";width:9px;height:9px;border:1px solid #56635b;border-radius:50%;background:var(--track-color,transparent)}
 .related-ticket-no-track{font-size:12px;color:var(--muted);padding:0 10px}
-:is(.related-ticket-track,.flight-comparison-heading .button)[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fffefa}
+.related-ticket-track[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fffefa}
 @media(max-width:680px){
   dialog.modal.related-tickets-dialog{inset:auto 0 0;margin:0;width:100%;max-width:100%;max-height:72dvh;border-radius:14px 14px 0 0;padding-bottom:env(safe-area-inset-bottom)}
   dialog.modal.related-tickets-dialog.with-flight-comparison{width:100%;max-height:86dvh}

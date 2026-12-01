@@ -24,7 +24,11 @@ export function mountFlightTrackComparison(dialog, records) {
   const allTracks = tracks.length ? tracks.flatMap(track => track.segments) : [endpoints.map(point => point.coordinates)];
   const prefix = `route-comparison-${++sequence}`;
   panel.innerHTML = `<header class="flight-comparison-heading"><h3>航路与航迹</h3>
-    ${tracks.length ? '<button type="button" class="button secondary small" data-compare-track="" aria-pressed="true">全部航迹</button>' : ''}
+    <div class="flight-comparison-layers" role="group" aria-label="显示图层">
+      <label><input type="checkbox" data-show-tracks ${tracks.length ? 'checked' : 'disabled'} />航迹</label>
+      <label><input type="checkbox" data-show-airways ${tracks.length ? '' : 'checked disabled'} />参考航路</label>
+    </div>
+    ${tracks.length ? '<button type="button" class="text-button" data-compare-track="" aria-pressed="true">全部航迹</button>' : ''}
   </header>
   <div class="rail-route-frame flight-comparison-frame"><canvas aria-hidden="true"></canvas>
     <svg tabindex="0" role="group" aria-label="参考航路和实际航迹，可拖动或缩放"></svg>${detailMapControls('航迹')}</div>
@@ -43,6 +47,11 @@ export function mountFlightTrackComparison(dialog, records) {
     <g class="flight-reference-airways"></g><g class="flight-comparison-airports" aria-hidden="true"></g>`;
   const lineLayer = svg.querySelector('.flight-comparison-lines');
   const airwayLayer = svg.querySelector('.flight-reference-airways');
+  const layerControls = panel.querySelector('.flight-comparison-layers');
+  const showTracks = layerControls.querySelector('[data-show-tracks]');
+  const showAirways = layerControls.querySelector('[data-show-airways]');
+  const trackLegend = panel.querySelector('.comparison-actual');
+  const airwayLegend = panel.querySelector('.comparison-airway');
   const airwayStatus = panel.querySelector('[data-airway-status]');
   const airports = svg.querySelector('.flight-comparison-airports');
   const paths = [...lineLayer.children], buttons = [...dialog.querySelectorAll('[data-compare-track]')];
@@ -53,13 +62,29 @@ export function mountFlightTrackComparison(dialog, records) {
   }
   let reference, selected = '', disposed = false;
   const drawReference = () => {
-    if (!reference) return;
+    if (!showAirways.checked || !reference) return;
     const lines = trackByTicket.get(selected)?.segments ?? allTracks;
     const segments = nearbyAirwaySegments(reference, lines, center);
     airwayLayer.innerHTML = segments.flatMap(({ name, from, to }) => WORLD_COPIES.map(offset =>
       `<path transform="translate(${offset},0)" d="M${from}L${to}" vector-effect="non-scaling-stroke"><title>${e(name)}</title></path>`)).join('');
     airwayStatus.textContent = segments.length ? '' : '附近无已收录航路';
   };
+  const updateLayers = () => {
+    lineLayer.style.display = showTracks.checked ? '' : 'none';
+    airwayLayer.style.display = showAirways.checked ? '' : 'none';
+    trackLegend.hidden = tracks.length > 0 && !showTracks.checked;
+    airwayLegend.hidden = airwayStatus.hidden = !showAirways.checked;
+    drawReference();
+  };
+  const changeLayers = event => {
+    if (!showTracks.checked && !showAirways.checked) {
+      const otherLayer = event.target === showTracks ? showAirways : showTracks;
+      otherLayer.checked = true;
+    }
+    updateLayers();
+  };
+  layerControls.addEventListener('change', changeLayers);
+  updateLayers();
   loadAirwayReference().then(value => {
     if (disposed) return;
     reference = value;
@@ -76,7 +101,8 @@ export function mountFlightTrackComparison(dialog, records) {
       path.classList.toggle('dimmed', Boolean(id) && !active);
       if (active) lineLayer.append(path);
     }
-    drawReference();
+    showTracks.checked = true;
+    updateLayers();
   };
   dialog.addEventListener('click', select);
   const unbind = bindDetailMapControls(frame, {
@@ -97,5 +123,10 @@ export function mountFlightTrackComparison(dialog, records) {
       })).join('');
     }
   });
-  return () => { disposed = true; dialog.removeEventListener('click', select); unbind(); };
+  return () => {
+    disposed = true;
+    layerControls.removeEventListener('change', changeLayers);
+    dialog.removeEventListener('click', select);
+    unbind();
+  };
 }
