@@ -1,0 +1,9 @@
+Railway network and station locations: © OpenStreetMap contributors.
+https://www.openstreetmap.org/copyright
+
+The derived railway database in network.json.gz is available under the Open Database License 1.0 (ODbL).
+https://opendatacommons.org/licenses/odbl/1-0/
+
+Source extract: Geofabrik China, 2026-11-30.
+https://download.geofabrik.de/asia/china.html
+The complete derived database is distributed here. It can be rebuilt from the source extract with scripts/prepare-rail-playground.py.

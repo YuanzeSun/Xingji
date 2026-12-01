@@ -83,7 +83,7 @@ async function fingerprint(paths) {
 
 const outputFiles = (await readdir(out, { recursive: true, withFileTypes: true }))
   .filter(entry => !entry.isDirectory()).map(entry => assetPath(join(entry.parentPath, entry.name))).sort();
-const shell = outputFiles.filter(p => p !== './index.html' && !p.startsWith('./vendor/') && !p.startsWith('./ocr/') && !p.endsWith('sw.js'));
+const shell = outputFiles.filter(p => p !== './index.html' && !p.startsWith('./vendor/') && !p.startsWith('./ocr/') && p !== './rail-playground/network.json.gz' && !p.endsWith('sw.js'));
 const ocrFiles = outputFiles.filter(p =>
   (p.startsWith('./ocr/') && !p.endsWith('.txt')) ||
   (p.startsWith('./vendor/paddle/') && /\.(?:m?js|wasm)$/.test(p)) ||

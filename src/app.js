@@ -89,7 +89,8 @@ const icons = {
   trash: '<path d="M3 6h18M8 6V3h8v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-11v1"/>',
   map: '<path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16"/>',
-  chart: '<path d="M4 3v17h17M7 14l4-5 4 3 5-7"/>'
+  chart: '<path d="M4 3v17h17M7 14l4-5 4 3 5-7"/>',
+  compass: '<circle cx="12" cy="12" r="9"/><path d="m16 8-2.4 5.6L8 16l2.4-5.6L16 8Z"/>'
 };
 const icon = (name, cls = '') => `<svg class="icon ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name] || icons.ticket}</svg>`;
 const labels = { ...BOARDING_METADATA_LABELS, flightStop: '经停机场', ...SUPPLEMENT_FIELDS, railPlatform:'上车站台', type: '交通方式', template: '票面样式', origin: '出发站 / 机场', destination: '到达站 / 机场', originCity: '出发城市', destinationCity: '到达城市', originCode: '出发站拼音 / 机场码', destinationCode: '到达站拼音 / 机场码', service: '车次 / 航班号', departureDate: '出发日期', departureTime: '出发时间', arrivalDayOffset: '到达日期', arrivalTime: '到达时间', departureZone: '出发地时区', arrivalZone: '到达地时区', passenger: '旅客姓名', identity: '证件号（身份证 / 护照）', carriage: '车厢', seat: '座位 / 铺位', seatClass: '席别 / 舱位', price: '票价（元）', orderNumber: '订单号', ticketNumber: '票号', saleCode: '底部售票码', issuer: '售票站', gate: '检票口 / 登机口', departureTerminal: '出发航站楼', arrivalTerminal: '到达航站楼', boardingTime: '登机时间', aircraft: '机型', railBureau: '担当路局', railModel: '车型', railTrainsets:'车组编号', railInvoice:'电子报销凭证资料', railPowerSupply:'供电制式', railMileage:'铁路里程（km）', flightTrack: '飞行航迹', flightDistance:'航程距离（km）', railRunner: '担当客运段', railCarOwner: '车辆归属单位', railJourney: '铁路行程资料', aircraftRegistration: '飞机编号', pnr: '订座编号 PNR', provenance: '票面性质', deleted: '删除状态', ticketMarks: '票面标识', ticketCode: '条码', boardingCode: '机票条码' };
@@ -102,6 +103,7 @@ const archiveIsSpace=()=>ticketView.mode==='space';
 let ticketSpaceCleanup=null;
 let mapCleanup = null, mapEpoch = 0;
 let statisticsCleanup = null;
+let playgroundCleanup = null;
 let flightLookupCleanup = null, railLookupCleanup = null;
 const statisticsView = {};
 let routeMapCleanup = null;
@@ -327,9 +329,9 @@ function applyAccessPolicy() {
   if (form && editor) refreshRailReceipt(form, editor);
 }
 function nav() {
-  const items = [['archive', 'ticket', '我的票据'], ['map', 'map', '行程地图'], ['statistics', 'chart', '数据统计'], ['data', 'database', '数据与同步']].filter(([id])=>!state.showDemo || id !== 'data');
+  const items = [['archive', 'ticket', '我的票据', '票夹'], ['map', 'map', '行程地图', '地图'], ['statistics', 'chart', '数据统计', '统计'], ['playground', 'compass', '游乐场', '游乐场'], ['data', 'database', '数据与同步', '同步']].filter(([id])=>!state.showDemo || id !== 'data');
   const count=live().length;
-  return `<aside class="sidebar"><a class="brand" href="#archive" aria-label="行迹首页"><span class="brand-symbol">${icon('ticket')}</span><span class="brand-name">行迹<small>${versionMarkup()}</small></span></a><div class="nav-label">票据存档</div><nav aria-label="主要导航">${items.map(([id, i, text]) => `<button aria-label="${text}${id === 'archive' ? ' ' + count : ''}" data-action="navigate" data-page="${id}" class="nav-item ${state.page === id ? 'active' : ''}" ${state.page === id ? 'aria-current="page"' : ''}>${icon(i)}<span class="nav-desktop-text">${text}</span><span class="nav-mobile-text" aria-hidden="true">${({archive:'票夹',map:'地图',statistics:'统计',data:'同步'})[id]}</span>${id === 'archive' ? `<span class="nav-count">${count}</span>` : ''}</button>`).join('')}</nav><div class="sidebar-bottom"><div class="private-note">${state.showDemo ? '' : icon('lock')+'<span>'+(state.d1?'D1':'GitHub')+' 云同步</span>'}</div>${authorCredit('sidebar-credit')}</div></aside>`;
+  return `<aside class="sidebar"><a class="brand" href="#archive" aria-label="行迹首页"><span class="brand-symbol">${icon('ticket')}</span><span class="brand-name">行迹<small>${versionMarkup()}</small></span></a><div class="nav-label">票据存档</div><nav aria-label="主要导航">${items.map(([id, i, text, short]) => `<button aria-label="${text}${id === 'archive' ? ' ' + count : ''}" data-action="navigate" data-page="${id}" class="nav-item ${state.page === id ? 'active' : ''}" ${state.page === id ? 'aria-current="page"' : ''}>${icon(i)}<span class="nav-desktop-text">${text}</span><span class="nav-mobile-text" aria-hidden="true">${short}</span>${id === 'archive' ? `<span class="nav-count">${count}</span>` : ''}</button>`).join('')}</nav><div class="sidebar-bottom"><div class="private-note">${state.showDemo ? '' : icon('lock')+'<span>'+(state.d1?'D1':'GitHub')+' 云同步</span>'}</div>${authorCredit('sidebar-credit')}</div></aside>`;
 }
 function header(title, subtitle, actions = '', archive = false) {
   const syncButton=className=>state.showDemo ? '' : `<button class="sync-button ${className}" data-action="sync" title="${e(syncLabel())}">${icon(state.syncing ? 'refresh' : 'cloud', state.syncing ? 'spin' : '')}<span>${e(syncLabel())}</span></button>`;
@@ -655,6 +657,9 @@ function journeyMapPage() {
 function statisticsPage() {
   return header('数据统计') + (guestDemoNotice() || (state.showDemo ? '<div class="demo-banner">' + icon('info') + '<span><strong>示例数据</strong> · 虚构记录</span></div>' : '')) + '<div id="statistics-root"><div class="map-loading" role="status">正在整理统计…</div></div>';
 }
+function playgroundPage() {
+  return header('游乐场') + guestDemoNotice() + '<div id="rail-playground-root"><div class="map-loading" role="status">正在加载铁路底图…</div></div>';
+}
 let connectorInstalled = false, checkingConnector = false;
 async function refreshConnectorStatus() {
   if (checkingConnector || !root.querySelector('[data-connector-installation]')) return;
@@ -708,13 +713,15 @@ function render() {
   const active = document.activeElement, focused = root.contains(active) ? { id: active.id, name: active.name, form: active.form?.id, start: active.selectionStart, end: active.selectionEnd } : null;
   mapCleanup?.(); mapCleanup = null; mapEpoch++;
   statisticsCleanup?.(); statisticsCleanup = null;
+  playgroundCleanup?.(); playgroundCleanup = null;
   ticketSpaceCleanup?.();ticketSpaceCleanup=null;
   clearTimeout(searchTimer);
   searchTimer = null;
   const scroll = window.scrollY;
-  if(!['archive','map','statistics','data'].includes(state.page) || (state.showDemo && state.page === 'data')){state.page='archive';history.replaceState(null,'','#archive');}
+  const pages = { archive: archivePage, map: journeyMapPage, statistics: statisticsPage, playground: playgroundPage, data: dataPage };
+  if(!Object.hasOwn(pages, state.page) || (state.showDemo && state.page === 'data')){state.page='archive';history.replaceState(null,'','#archive');}
   if (!state.showDemo && (!hasCloud() || !state.syncMeta.verified)) { root.innerHTML = connectionPage(); bindPage(); }
-  else { root.innerHTML = `${nav()}<main id="main"><div id="connection-state">${connectionNotice()}</div>${({ archive: archivePage, map: journeyMapPage, statistics: statisticsPage, data: dataPage }[state.page] || archivePage)()}${state.page === 'archive' ? '' : pageFooter()}</main>`;
+  else { root.innerHTML = `${nav()}<main id="main"><div id="connection-state">${connectionNotice()}</div>${pages[state.page]()}${state.page === 'archive' ? '' : pageFooter()}</main>`;
   bindPage(); applyAccessPolicy(); renderedRecords = JSON.stringify(state.records); renderedSettings = JSON.stringify(state.settings); }
   if (focused) {
     const input = focused.id ? document.getElementById(focused.id) : [...root.querySelectorAll('[name]')].find(input => input.name === focused.name && input.form?.id === focused.form);
@@ -812,6 +819,10 @@ function bindPage() {
   if (mapRoot) import('./journey-map.js').then(({ mountJourneyMap }) => {
     if (mapRoot.isConnected && epoch === mapEpoch) mapCleanup = mountJourneyMap(mapRoot, live(), { icon, onViewTicket: viewRecord, options: state.mapView });
   }).catch(error => { if (mapRoot.isConnected) mapRoot.innerHTML = '<p class="form-error">' + e(error.message) + '</p>'; });
+  const playgroundRoot = root.querySelector('#rail-playground-root');
+  if (playgroundRoot) import('./rail-playground.js').then(({ mountRailPlayground }) => {
+    if (playgroundRoot.isConnected) playgroundCleanup = mountRailPlayground(playgroundRoot, live());
+  }).catch(error => { if (playgroundRoot.isConnected) playgroundRoot.innerHTML = '<p class="form-error">' + e(error.message) + '</p>'; });
   if (state.page === 'archive') refreshArchiveSelection();
   bindPlaceFields(root);
   bindDatePickers(root);
