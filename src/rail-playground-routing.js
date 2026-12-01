@@ -1,35 +1,6 @@
+import { MinQueue } from './min-queue.js';
+
 const MIN_ROUTE_DIFFERENCE = .40;
-
-class MinQueue {
-  items = [];
-
-  push(value, score) {
-    const items = this.items;
-    let index = items.length;
-    while (index > 0) {
-      const parent = (index - 1) >> 1;
-      if (items[parent].score <= score) break;
-      items[index] = items[parent];
-      index = parent;
-    }
-    items[index] = { value, score };
-  }
-
-  pop() {
-    const items = this.items, first = items[0], last = items.pop();
-    if (!items.length) return first?.value;
-    let index = 0;
-    while (index * 2 + 1 < items.length) {
-      let child = index * 2 + 1;
-      if (items[child + 1]?.score < items[child].score) child++;
-      if (last.score <= items[child].score) break;
-      items[index] = items[child];
-      index = child;
-    }
-    items[index] = last;
-    return first.value;
-  }
-}
 
 export function buildRailGraph({ vertices, edges }) {
   const graph = Array.from({ length: vertices }, () => []);
@@ -46,20 +17,23 @@ function shortestTree(graph, roots) {
   const previous = new Array(graph.length);
   for (const node of roots) {
     distance[node] = 0;
-    queue.push({ node, meters: 0 }, 0);
+    queue.push(0, node);
   }
-  for (let current; (current = queue.pop());) {
-    if (distance[current.node] !== current.meters) continue;
-    for (const edge of graph[current.node]) {
-      const meters = current.meters + edge.meters;
+  for (let entry; (entry = queue.pop());) {
+    const [traveled, node] = entry;
+    if (distance[node] !== traveled) continue;
+    for (const edge of graph[node]) {
+      const meters = traveled + edge.meters;
       if (meters >= distance[edge.to]) continue;
       distance[edge.to] = meters;
       previous[edge.to] = edge;
-      queue.push({ node: edge.to, meters }, meters);
+      queue.push(meters, edge.to);
     }
   }
   return { distance, previous };
 }
+
+const reverseStep = step => ({ ...step, from: step.to, to: step.from });
 
 function buildRoute(bridge, start, end, origins, destinations) {
   const steps = [];
@@ -76,8 +50,7 @@ function buildRoute(bridge, start, end, origins, destinations) {
     seen.add(leg.to);
     steps.push(leg);
     const next = end.previous[leg.to];
-    if (next && destinations.has(leg.to)) return;
-    leg = next && { ...next, from: next.to, to: next.from };
+    leg = next && reverseStep(next);
   }
   return steps;
 }
@@ -178,7 +151,7 @@ export async function* railRoutes({ graph, edges, lineNames }, from, to, { signa
   const seen = new Set(), alternatives = [];
   const shapeAvailable = Boolean(edges[0]?.[4]);
   const toResult = ({ steps, meters, names }) => ({ meters,
-    steps: reversed ? steps.toReversed().map(step => ({ ...step, from: step.to, to: step.from })) : steps,
+    steps: reversed ? steps.toReversed().map(reverseStep) : steps,
     names });
   let selected, yieldAt = performance.now() + 12;
   for (const { edge, meters } of candidates) {

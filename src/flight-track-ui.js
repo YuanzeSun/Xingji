@@ -8,7 +8,7 @@ import { AIRPORT_POINTS } from './data/airport-points.js';
 import { flightTiming } from './journey-duration.js';
 import { detailRoutePlayback, routeDaylightMarkup } from './detail-route-playback.js';
 import { FLIGHT_WAYPOINT_ZOOM, flightWaypointMarkup, loadFlightWaypointIndex } from './flight-waypoints.js';
-import { AIRWAY_SOURCE, airwayPathsMarkup, loadAirwayReference, matchingAirwayPaths } from './flight-airway-reference.js';
+import { AIRWAY_SOURCE, loadAirwayReference, renderReferenceAirways } from './flight-airway-reference.js';
 import { bindFlightAirspace, flightAirspaceControls } from './flight-airspace.js';
 
 const clamp = value => Math.max(0, Math.min(1, value));
@@ -33,9 +33,7 @@ function bindReferenceAirways(svg, trackLines, center, { toggle, legend }) {
     status.textContent = '正在加载航路…';
     loadAirwayReference().then(reference => {
       if (disposed) return;
-      const paths = matchingAirwayPaths(reference, trackLines, center);
-      airways.innerHTML = airwayPathsMarkup(paths);
-      status.textContent = paths.length ? '' : '未匹配到参考航路';
+      renderReferenceAirways(airways, status, reference, trackLines, center);
     }).catch(() => {
       started = false;
       if (!disposed) status.textContent = '参考航路未能加载';

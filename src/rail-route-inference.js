@@ -101,9 +101,9 @@ export async function inferRailRoute(record, { fetcher = globalThis.fetch, signa
   if (!result.legs && typeof DOMParser === 'function') {
     // Fetch small areas around the missing transfer instead of downloading a national rail graph.
     const positions = result.failed.flatMap(name => (result.points.get(name) || []).slice(-1));
-    const tiles = await Promise.all(positions.map(point => fetchJunctions(point, options).catch(() => null)));
-    if (tiles.some(Boolean)) {
-      junctions.push(...tiles.filter(Boolean));
+    const tiles = (await Promise.all(positions.map(point => fetchJunctions(point, options).catch(() => null)))).filter(Boolean);
+    if (tiles.length) {
+      junctions.push(...tiles);
       result = calculateRoute(stops, stations, lines, junctions, high, signal);
     }
   }

@@ -181,7 +181,9 @@ export function matchingAirwayPaths(airways, lines, center) {
   return connectedPaths([...selected.values()], center);
 }
 
-export function airwayPathsMarkup(paths, offsets = [0]) {
-  return paths.flatMap(({ names, points }) => offsets.map(offset =>
+export function renderReferenceAirways(layer, status, reference, tracks, center, offsets = [0]) {
+  const paths = matchingAirwayPaths(reference, tracks, center);
+  layer.innerHTML = paths.flatMap(({ names, points }) => offsets.map(offset =>
     `<path transform="translate(${offset},0)" d="M${points.join('L')}" vector-effect="non-scaling-stroke"><title>${e(names.join(' / '))}</title></path>`)).join('');
+  status.textContent = paths.length ? '' : '未匹配到参考航路';
 }

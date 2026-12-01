@@ -1,4 +1,5 @@
 import { distanceKm } from './geo.js';
+import { MinQueue } from './min-queue.js';
 import { calendarDate } from './journey-date.js';
 import { railStationKey } from './rail-route-snapshot.js';
 
@@ -116,39 +117,11 @@ export function railRoutingGraph(lines, junctions, vicinity) {
   return index;
 }
 
-class Queue {
-  values = [];
-  add(item) {
-    const values = this.values;
-    let i = values.length;
-    while (i > 0) {
-      const parent = (i - 1) >> 1;
-      if (values[parent][0] <= item[0]) break;
-      values[i] = values[parent]; i = parent;
-    }
-    values[i] = item;
-  }
-  next() {
-    const values = this.values, first = values[0], item = values.pop();
-    if (values.length) {
-      let i = 0;
-      while (2 * i + 1 < values.length) {
-        let child = 2 * i + 1;
-        if (child + 1 < values.length && values[child + 1][0] < values[child][0]) child++;
-        if (item[0] <= values[child][0]) break;
-        values[i] = values[child]; i = child;
-      }
-      values[i] = item;
-    }
-    return first;
-  }
-}
-
 function* pathsFrom(start, goals, high, limit, discouraged) {
-  const queue = new Queue(), scores = new Map([[start, 0]]), previous = new Map();
+  const queue = new MinQueue(), scores = new Map([[start, 0]]), previous = new Map();
   const pending = new Set(goals.keys());
-  queue.add([0, start]);
-  for (let item; pending.size && (item = queue.next());) {
+  queue.push(0, start);
+  for (let item; pending.size && (item = queue.pop());) {
     const [score, node] = item;
     if (score !== scores.get(node)) continue;
     if (pending.delete(node)) {
@@ -162,7 +135,7 @@ function* pathsFrom(start, goals, high, limit, discouraged) {
       if (cost > limit || cost >= (scores.get(next) ?? Infinity)) continue;
       scores.set(next, cost);
       previous.set(next, node);
-      queue.add([cost, next]);
+      queue.push(cost, next);
     }
   }
 }
@@ -190,15 +163,15 @@ function stationAnchors(graph, coordinates, high) {
 
 const stopTime = (stop, time, date) => stop[time] && Date.parse(calendarDate(stop[date]) + 'T' + stop[time] + ':00Z');
 
-function findTimetableRoute(stops, anchors, high, allowMileageMismatch, discouraged) {
-  let states = new Map([...anchors[0]].map(([node, offset]) => [node, { score: offset * 4 }]));
+function findTimetableRoute(stops, anchors, high, { allowMismatch = false, discouraged } = {}) {
+  let states = new Map([...anchors[0]].map(([node, offset]) => [node, { score: offset * 4, lengthKm: 0 }]));
   for (let i = 1; i < stops.length; i++) {
     const before = stops[i - 1], after = stops[i], next = new Map();
     const mileage = (after.distanceKm ?? NaN) - (before.distanceKm ?? NaN);
-    const straight = mileage > 0 ? 0 : Math.min(...[...states.keys()].flatMap(from =>
+    const expectedDistance = mileage > 0 ? mileage : 1.8 * Math.min(...[...states.keys()].flatMap(from =>
       [...anchors[i].keys()].map(to => distanceKm(from.point, to.point))));
     const minutes = (stopTime(after, 'arrivalTime', 'arrivalDate') - stopTime(before, 'departureTime', 'departureDate')) / 60000;
-    const limit = ((mileage > 0 ? mileage : straight * 1.8) * 2.5 + 35) * (discouraged ? 3 : 1);
+    const limit = (expectedDistance * 2.5 + 35) * (discouraged ? 3 : 1);
     let rejectedByMileage = false;
     for (const [start, previous] of states) for (const [node, cost, path] of pathsFrom(start, anchors[i], high, limit, discouraged)) {
       if (path.length < 2) continue;
@@ -207,26 +180,24 @@ function findTimetableRoute(stops, anchors, high, allowMileageMismatch, discoura
       const mileageError = mileage > 0 ? Math.abs(length - mileage) : 0;
       const mismatch = mileageError > Math.max(7, mileage * .15);
       if (minutes > 0 && length / minutes * 60 > (high ? 400 : 210) + 2) continue;
-      if (mismatch && !allowMileageMismatch) { rejectedByMileage = true; continue; }
+      if (mismatch && !allowMismatch) { rejectedByMileage = true; continue; }
       const score = previous.score + cost + 4 * anchors[i].get(node) + .4 * mileageError;
       if (score < (next.get(node)?.score ?? Infinity)) {
         const mileageWarning = mismatch ? { from: before.station, to: after.station, length, mileage } : null;
-        next.set(node, { score, previous, path, edges, mileageWarning });
+        next.set(node, { score, previous, path, edges, mileageWarning, lengthKm: previous.lengthKm + length });
       }
     }
     if (!next.size) return { failed: [before.station, after.station].map(railStationKey), reason: '铁路网无法连通区间', rejectedByMileage };
     states = next;
   }
-  let best = [...states.values()].sort((a, b) => a.score - b.score)[0];
+  const best = [...states.values()].sort((a, b) => a.score - b.score)[0];
   const legs = [], mileageWarnings = [];
-  for (; best?.path; best = best.previous) {
-    legs.unshift({ points: best.path.map(vertex => vertex.point), edges: best.edges });
-    if (best.mileageWarning) mileageWarnings.unshift(best.mileageWarning);
+  for (let leg = best; leg?.path; leg = leg.previous) {
+    legs.unshift({ points: leg.path.map(vertex => vertex.point), edges: leg.edges });
+    if (leg.mileageWarning) mileageWarnings.unshift(leg.mileageWarning);
   }
-  return { legs, mileageWarnings, lengthKm: routeLength(legs) };
+  return { legs, mileageWarnings, lengthKm: best?.lengthKm ?? 0 };
 }
-
-const routeLength = legs => legs.reduce((total, leg) => total + leg.edges.reduce((sum, edge) => sum + edge.length, 0), 0);
 
 function routeCorridor(legs) {
   const index = new Map();
@@ -253,9 +224,9 @@ export function routeTimetable(graph, stops, stationPoints, high, { findAlternat
   const anchors = positions.map(points => stationAnchors(graph, points, high));
   const missing = anchors.findIndex(candidates => !candidates.size);
   if (missing !== -1) return { failed: [railStationKey(stops[missing].station)], reason: '未定位车站' };
-  const strict = findTimetableRoute(stops, anchors, high, false);
+  const strict = findTimetableRoute(stops, anchors, high);
   const allowMismatch = Boolean(strict.rejectedByMileage);
-  const result = allowMismatch ? findTimetableRoute(stops, anchors, high, true) : strict;
+  const result = allowMismatch ? findTimetableRoute(stops, anchors, high, { allowMismatch }) : strict;
   if (!findAlternatives || !result.legs) return result;
   const length = result.lengthKm, alternatives = [], corridors = [routeCorridor(result.legs)];
   const discouraged = new Set(result.legs.flatMap(leg => leg.edges));
@@ -263,7 +234,7 @@ export function routeTimetable(graph, stops, stationPoints, high, { findAlternat
   // Reweight reused track to find other corridors while keeping scheduled stops and limits.
   for (let attempt = 0; attempt < 2; attempt++) {
     signal?.throwIfAborted();
-    const candidate = findTimetableRoute(stops, alternateAnchors, high, allowMismatch, discouraged);
+    const candidate = findTimetableRoute(stops, alternateAnchors, high, { allowMismatch, discouraged });
     if (!candidate.legs) break;
     const before = discouraged.size;
     for (const { edges } of candidate.legs) for (const edge of edges) discouraged.add(edge);
