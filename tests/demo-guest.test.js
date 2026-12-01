@@ -45,7 +45,7 @@ test('a fresh visitor can browse examples without GitHub, then return to the con
       await wait(() => document.querySelector('.detail-grid'));
       assert.equal(document.querySelector('.heading-service').textContent, service);
       const times = document.querySelector('[data-ticket-detail="actual-times"]');
-      assert.equal(times.querySelectorAll('[data-flight-time-comparison] .flight-timing-axis').length, 2);
+      assert.equal(times.querySelectorAll('[data-flight-time-comparison] .journey-timing-axis').length, 2);
       assert.equal(times.querySelectorAll('.flight-timing-boarding').length, 1);
       assert.equal(document.querySelector('[data-detail-field="boardingTime"]'), null);
       const journey = document.querySelector('[data-ticket-detail="journey"]');
@@ -56,9 +56,9 @@ test('a fresh visitor can browse examples without GitHub, then return to the con
       assert.deepEqual([...passenger.querySelectorAll('[data-detail-field]')].map(field => field.dataset.detailField), ['passenger', 'identity']);
       const connection = times.querySelector('[data-flight-connection-timing]');
       assert.deepEqual([...connection.querySelectorAll('li > strong')].map(leg => leg.textContent), ['CA181', 'NH108']);
-      assert.equal(connection.querySelectorAll('.flight-timing-range').length, 2);
-      assert.equal(connection.querySelector('.flight-timing-axis .flight-connection-transfer').textContent, '3h12m');
-      assert.equal(connection.querySelector('.flight-connection-day-break, dl'), null);
+      assert.equal(connection.querySelectorAll('.journey-timing-range').length, 2);
+      assert.equal(connection.querySelector('.journey-timing-axis .flight-connection-transfer').textContent, '3h12m');
+      assert.equal(connection.querySelector('.journey-day-break, dl'), null);
       assert.equal(document.querySelector('#modal-root [data-action="edit"],#modal-root [data-action="delete"]'), null);
       click('[data-action="close-modal"]');
     }

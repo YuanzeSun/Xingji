@@ -4,7 +4,7 @@ import { JSDOM } from 'jsdom';
 import { indexedDB } from 'fake-indexeddb';
 import { createRecord, validateRecord } from '../src/model.js';
 import { flightTrackDistanceKm, flightTrackRequest, readFlightTrack } from '../src/flight-track.js';
-import { flightSolarEvents } from '../src/flight-solar-events.js';
+import { routeSolarEvents } from '../src/route-solar-events.js';
 import { journeyNetwork, networkGeometry } from '../src/journey-map-model.js';
 import { longitudeCenter } from '../src/geo.js';
 import { prepareCloud } from './helpers/cloud.js';
@@ -73,17 +73,17 @@ test('the terminator shades the pole opposite the sun and wraps off-center maps'
   assert.doesNotMatch(boundary, /NaN|Infinity/);
 });
 
-test('flight sunrise and sunset follow track bends and the date line without connecting gaps', () => {
+test('sunrise and sunset follow track bends and the date line without connecting gaps', () => {
   const time = clock => Date.parse(`2026-03-20T${clock}:00Z`);
   const events = (segments, start = '12:00', end = '14:00') =>
-    flightSolarEvents({ flightStr: 'fixture', segments }, time(start), time(end));
+    routeSolarEvents(segments, time(start), time(end));
 
   const detour = events([[[0, 0], [115, 0], [0, 0]]]);
   assert.deepEqual(detour.map(event => event.kind), ['sunset', 'sunrise']);
   assert.ok(time('12:00') < detour[0].instant && detour[0].instant < detour[1].instant && detour[1].instant < time('14:00'));
   assert.deepEqual(events([[[176, 0], [-178, 0], [-176, 0]]], '05:00', '07:00').map(event => event.kind), ['sunset']);
   assert.deepEqual(events([[[0, 0], [2, 0]], [[120, 0], [123, 0]]]), []);
-  assert.deepEqual(flightSolarEvents({ flightStr: 'fixture', segments: coordinates }, NaN, time('14:00')), []);
+  assert.deepEqual(routeSolarEvents(coordinates, NaN, time('14:00')), []);
 });
 
 test('flight track queries run in the editor and saved tracks replay in details', async () => {

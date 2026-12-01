@@ -1,15 +1,13 @@
 import { distanceKm, pathDistanceKm, unwrapLongitude } from './geo.js';
-import { flightTrackInDirection } from './flight-track.js';
 import { solarHorizon } from './solar-terminator.js';
 
 const sampleInterval = 5 * 60_000;
 
-export function flightSolarEvents(track, departure, arrival) {
-  if (!track || !(arrival > departure)) return [];
-  const segments = flightTrackInDirection(track);
+export function routeSolarEvents(segments, departure, arrival) {
+  if (!segments?.length || !(arrival > departure)) return [];
   const distance = pathDistanceKm(segments);
   if (!(distance > 0)) return [];
-  // Track lines only contain positions. Distribute actual elapsed time by distance,
+  // Track lines only contain positions. Distribute elapsed time by distance,
   // and never test an invented edge between separate segments for a crossing.
   const msPerKm = (arrival - departure) / distance;
   const events = [];

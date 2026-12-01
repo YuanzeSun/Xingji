@@ -2,7 +2,9 @@ import { escape as e } from './html.js';
 import { journeyCalendarDate } from './journey-days.js';
 import { flightsInDepartureOrder, flightTiming, localInstant } from './journey-duration.js';
 import { sameTicketFlights } from './flight-ticket-shared.js';
-import { flightSolarEvents } from './flight-solar-events.js';
+import { flightTrackInDirection } from './flight-track.js';
+import { routeSolarEvents } from './route-solar-events.js';
+import { axisClock, axisDayBreaks, axisPosition, axisSolarMarkers } from './journey-time-axis.js';
 
 const dayMilliseconds = 86_400_000;
 
@@ -25,40 +27,29 @@ function inferredBoardingDate(record) {
   return journeyCalendarDate({ ...record, boardingDayOffset: offset }, 'boardingDayOffset');
 }
 
-function clock(time, date, label) {
-  return `<time class="flight-timing-clock" datetime="${e(date)}T${e(time)}"><span class="visually-hidden">${label}</span><strong>${e(time)}</strong><small>${e(date)}</small></time>`;
-}
-
 function difference(minutes, earlier, later, equal) {
   if (!minutes) return equal;
   return `${minutes < 0 ? earlier : later} ${Math.abs(minutes)} 分钟`;
-}
-
-function solarIcon(kind) {
-  const arrow = kind === 'sunrise' ? 'M12 8V2m-3 3 3-3 3 3' : 'M12 2v6m-3-3 3 3 3-3';
-  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${arrow}M3 20h18M7 17a5 5 0 0 1 10 0M4 14l2 1m12 0 2-1"/></svg>`;
 }
 
 export function flightTimeComparison(record, timing = flightTiming(record)) {
   const { plannedDeparture, plannedArrival, actualDeparture, actualArrival, plannedMinutes,
     actualMinutes, departureDifference, arrivalDifference } = timing;
   if (!actualMinutes) return '';
-  const events = flightSolarEvents(record.flightTrack, actualDeparture, actualArrival);
+  const segments = record.flightTrack && flightTrackInDirection(record.flightTrack);
+  const events = routeSolarEvents(segments, actualDeparture, actualArrival);
   if (!plannedMinutes && !events.length) return '';
 
   const boarding = boardingOnTimeline(record);
   const first = Math.min(plannedMinutes ? plannedDeparture : Infinity, actualDeparture, boarding?.instant ?? Infinity);
-  const span = Math.max(plannedMinutes ? plannedArrival : -Infinity, actualArrival, boarding?.instant ?? -Infinity) - first;
-  const position = instant => ((instant - first) / span * 100).toFixed(3) + '%';
-  const solarMarkers = events.map(({ kind, instant }) => {
-    const label = kind === 'sunrise' ? '日出' : '日落';
-    return `<span class="flight-solar-marker ${kind}" style="--at:${position(instant)}" role="img" aria-label="${label}" title="${label}">${solarIcon(kind)}</span>`;
-  }).join('');
+  const last = Math.max(plannedMinutes ? plannedArrival : -Infinity, actualArrival, boarding?.instant ?? -Infinity);
+  const position = axisPosition(first, last);
+  const solarMarkers = axisSolarMarkers(events, position);
   const row = (kind, label, departure, arrival, departureClock, arrivalClock, boardingPoint) => `
     <div class="flight-timing-row ${kind}">
       <span class="flight-timing-label">${label}</span>${departureClock}
-      <span class="flight-timing-axis" style="--from:${position(departure)};--to:${position(arrival)}${boardingPoint ? ';--boarding:' + position(boardingPoint.instant) : ''}">
-        <span class="flight-timing-range" aria-hidden="true"></span>
+      <span class="journey-timing-axis" style="--from:${position(departure)};--to:${position(arrival)}${boardingPoint ? ';--boarding:' + position(boardingPoint.instant) : ''}">
+        <span class="journey-timing-range" aria-hidden="true"></span>
         ${boardingPoint ? `<time class="flight-timing-boarding" datetime="${e(boardingPoint.date)}T${e(record.boardingTime)}">登机 ${e(record.boardingTime)}</time>` : ''}
         ${kind === 'actual' ? solarMarkers : ''}
       </span>
@@ -67,8 +58,8 @@ export function flightTimeComparison(record, timing = flightTiming(record)) {
 
   return `<div class="flight-time-comparison" data-flight-time-comparison>
     <div class="flight-timing-row flight-timing-head" aria-hidden="true"><span></span><span>起飞</span><span>当地时间</span><span>落地</span></div>
-    ${plannedMinutes ? row('planned', '计划', plannedDeparture, plannedArrival, clock(record.departureTime, journeyCalendarDate(record, 'departureDate'), '起飞'), clock(record.arrivalTime, journeyCalendarDate(record, 'arrivalDayOffset'), '落地')) : ''}
-    ${row('actual', '实际', actualDeparture, actualArrival, clock(record.actualDepartureTime, journeyCalendarDate(record, 'actualDepartureDayOffset'), '起飞'), clock(record.actualArrivalTime, journeyCalendarDate(record, 'actualArrivalDayOffset'), '落地'), boarding)}
+    ${plannedMinutes ? row('planned', '计划', plannedDeparture, plannedArrival, axisClock(record.departureTime, journeyCalendarDate(record, 'departureDate'), '起飞'), axisClock(record.arrivalTime, journeyCalendarDate(record, 'arrivalDayOffset'), '落地')) : ''}
+    ${row('actual', '实际', actualDeparture, actualArrival, axisClock(record.actualDepartureTime, journeyCalendarDate(record, 'actualDepartureDayOffset'), '起飞'), axisClock(record.actualArrivalTime, journeyCalendarDate(record, 'actualArrivalDayOffset'), '落地'), boarding)}
     ${plannedMinutes ? `<dl class="flight-timing-differences">
       <div><dt>起飞较计划</dt><dd>${difference(departureDifference, '提前', '晚', '准点')}</dd></div>
       <div><dt>落地较计划</dt><dd>${difference(arrivalDifference, '提前', '晚', '准点')}</dd></div>
@@ -78,27 +69,12 @@ export function flightTimeComparison(record, timing = flightTiming(record)) {
 }
 
 function connectionEndpoint(airport, time, date, label) {
-  return `<div class="flight-connection-endpoint"><span>${e(airport)}</span>${time && date ? clock(time, date, label) : '—'}</div>`;
+  return `<div class="flight-connection-endpoint"><span>${e(airport)}</span>${time && date ? axisClock(time, date, label) : '—'}</div>`;
 }
 
 function transferDuration(gap) {
   const minutes = Math.round((gap.end - gap.start) / 60_000);
   return `${Math.floor(minutes / 60)}h${minutes % 60}m`;
-}
-
-function connectionDayBreaks(first, last, position) {
-  const zone = first.leg.departureZone;
-  const firstDay = Date.parse(journeyCalendarDate(first.leg, 'actualDepartureDayOffset'));
-  const lastDay = Date.parse(journeyCalendarDate(last.leg, 'actualArrivalDayOffset'));
-  const marks = [];
-  for (let day = firstDay + dayMilliseconds; day <= lastDay; day += dayMilliseconds) {
-    const date = new Date(day).toISOString().slice(0, 10);
-    const midnight = localInstant(date, '00:00', zone);
-    if (midnight > first.actualDeparture && midnight <= last.actualArrival) {
-      marks.push(`<span class="flight-connection-day-break" style="--at:${position(midnight)}" title="${date} 00:00" role="img" aria-label="${date} 00:00"></span>`);
-    }
-  }
-  return marks.join('');
 }
 
 export function flightConnectionTimeline(record, records) {
@@ -112,17 +88,18 @@ export function flightConnectionTimeline(record, records) {
   const knownTransfer = gap => gap && gap.end >= gap.start;
   const hasAxis = transfers.every(knownTransfer) && legs.every(({ actualDeparture, actualArrival }) => actualArrival > actualDeparture);
   const first = legs[0], last = legs.at(-1);
-  const start = first.actualDeparture;
-  const span = last.actualArrival - start;
+  const departure = first.actualDeparture, arrival = last.actualArrival;
   const zone = first.leg.departureZone;
   const sameZone = legs.every(({ leg }) => leg.departureZone === zone && leg.arrivalZone === zone);
-  const position = instant => ((instant - start) / span * 100).toFixed(3) + '%';
+  const position = axisPosition(departure, arrival);
   return `<section class="flight-connection-timing" data-flight-connection-timing aria-labelledby="flight-connection-title">
     <h4 id="flight-connection-title">联程时间轴</h4>
-    ${hasAxis ? `<div class="flight-timing-axis flight-connection-axis" style="--transfers:${transfers.length}">
+    ${hasAxis ? `<div class="journey-timing-axis flight-connection-axis" style="--transfers:${transfers.length}">
       ${legs.map(({ actualDeparture, actualArrival }) =>
-        `<span class="flight-timing-range" style="--from:${position(actualDeparture)};--to:${position(actualArrival)}" aria-hidden="true"></span>`).join('')}
-      ${sameZone ? connectionDayBreaks(first, last, position) : ''}
+        `<span class="journey-timing-range" style="--from:${position(actualDeparture)};--to:${position(actualArrival)}" aria-hidden="true"></span>`).join('')}
+      ${sameZone ? axisDayBreaks({ departure, arrival, zone,
+        departureDate: journeyCalendarDate(first.leg, 'actualDepartureDayOffset'),
+        arrivalDate: journeyCalendarDate(last.leg, 'actualArrivalDayOffset') }, position) : ''}
       ${transfers.map((gap, index) =>
         `<span class="flight-connection-transfer" style="--at:${position((gap.start + gap.end) / 2)};--row:${index}">${transferDuration(gap)}</span>`).join('')}
     </div>` : ''}

@@ -6,10 +6,36 @@ import { savedRailwayNetwork, uniqueRailEdges, railwayGeometry, railwayTicketPic
 import { railMapPoint } from '../src/rail-projection.js';
 import { mountJourneyMap } from '../src/journey-map.js';
 import { railRoutingGraph, routeTimetable } from '../src/rail-routing-graph.js';
+import { ticketDetailsMarkup } from '../src/ticket-details.js';
+import { demoRecords } from '../src/demo.js';
 
 const record = extra => createRecord({ type: 'rail', service: 'D3759', origin: '柳州', destination: '来宾北', departureDate: '2024-01-01', ...extra });
 const route = (segments = [[[109, 24], [109.5, 24], [110, 24]]]) => ({ service: 'D3759', origin: '柳州', destination: '来宾北', segments, stops: [{ name: '柳州', coordinates: segments[0][0] }, { name: '来宾北', coordinates: segments.at(-1).at(-1) }] });
 const saved = (extra, track) => record({ railRoute: { ...route(), queriedAt: '2026-11-25T00:00:00Z', ...track }, ...extra });
+
+test('rail detail timelines place local midnight and daylight changes within the scheduled journey', () => {
+  const example = demoRecords('2026-12-01').find(ticket => ticket.service === 'Z83');
+  const details = ticket => JSDOM.fragment(ticketDetailsMarkup(ticket, {}, false));
+  const plot = details(example).querySelector('[data-ticket-detail="journey"]');
+  assert.deepEqual([...plot.querySelectorAll('time')].map(clock => clock.dateTime), ['2014-07-12T18:19', '2014-07-13T08:27']);
+  const midnight = plot.querySelector('.journey-day-break');
+  assert.equal(midnight.title, '2014-07-13 00:00');
+  assert.equal(midnight.style.getPropertyValue('--at'), '40.212%');
+  const markers = [...plot.querySelectorAll('.journey-solar-marker')];
+  assert.deepEqual(markers.map(marker => marker.getAttribute('aria-label')), ['日落', '日出']);
+  const [sunset, sunrise] = markers.map(marker => parseFloat(marker.style.getPropertyValue('--at')));
+  assert.ok(sunset > 0 && sunset < 40 && sunrise > 40 && sunrise < 100);
+  assert.equal(plot.querySelector('[data-detail-field="departureTime"], [data-detail-field="arrivalTime"]'), null);
+  assert.equal(plot.querySelectorAll('.rail-timing-endpoint [data-source-kind="railgo"]').length, 2);
+
+  const manual = record({ departureDate: '2024-12-31', departureTime: '22:00', arrivalDayOffset: 2, arrivalTime: '02:00' });
+  const withoutRoute = details(manual);
+  assert.deepEqual([...withoutRoute.querySelectorAll('.journey-day-break')].map(marker => marker.title), ['2025-01-01 00:00', '2025-01-02 00:00']);
+  assert.equal(withoutRoute.querySelector('.journey-solar-marker'), null);
+  const incomplete = details({ ...manual, arrivalDayOffset: '', arrivalTime: '', fieldSources: { departureTime: 'railgo' } });
+  assert.equal(incomplete.querySelector('[data-rail-time-axis]'), null);
+  assert.equal(incomplete.querySelector('[data-detail-field="departureTime"] dd').textContent, '22:00');
+});
 
 test('timetable routing prefers the right line class and refuses a missing through connection', () => {
   const south = [116, 39], north = [116, 39.2];

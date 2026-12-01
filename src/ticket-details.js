@@ -16,9 +16,13 @@ import { SUPPLEMENT_FIELDS } from './rail-template.js';
 import { isRefundReceipt } from './record-kind.js';
 import { fareLabel } from './ticket-fare.js';
 import { ticketFieldLabel } from './ticket-form.js';
-import { fieldSourceBadge, isRailLookupSource } from './field-sources.js';
+import { fieldSourceBadge, fieldSourceLabel, isRailLookupSource } from './field-sources.js';
 import { flightConnectionTimeline, flightTimeComparison } from './flight-time-comparison.js';
-import { flightTiming } from './journey-duration.js';
+import { flightTiming, scheduledJourneyTiming } from './journey-duration.js';
+import { axisClock, axisDayBreaks, axisPosition, axisSolarMarkers } from './journey-time-axis.js';
+import { routeSolarEvents } from './route-solar-events.js';
+import { railRouteMatches } from './rail-route-snapshot.js';
+import { railWgs84Point } from './rail-projection.js';
 import { airlineNameForLabel } from './airline-codes.js';
 import { flightCarrier } from './flight-number.js';
 import { aircraftClassification } from './aircraft.js';
@@ -74,6 +78,33 @@ function railSections(record, hasRenderedCode) {
   ];
 }
 
+function railTimeAxis(record) {
+  if (isRefundReceipt(record)) return '';
+  const { departure, arrival } = scheduledJourneyTiming(record);
+  if (!(arrival > departure)) return '';
+  const departureDate = journeyCalendarDate(record, 'departureDate');
+  const arrivalDate = journeyCalendarDate(record, 'arrivalDayOffset');
+  const position = axisPosition(departure, arrival);
+  const zone = record.departureZone;
+  const dayBreaks = zone === record.arrivalZone
+    ? axisDayBreaks({ departure, arrival, departureDate, arrivalDate, zone }, position) : '';
+  const segments = railRouteMatches(record) ? record.railRoute.segments.map(line => line.map(railWgs84Point)) : [];
+  const events = routeSolarEvents(segments, departure, arrival);
+  const endpoint = (label, date, dateField, timeField) => {
+    const timeSource = detailSourceBadge(timeField, record);
+    const dateSource = timeSource && fieldSourceLabel(record, dateField) === fieldSourceLabel(record, timeField)
+      ? '' : detailSourceBadge(dateField, record);
+    return `<div class="rail-timing-endpoint"><span>${label}</span>${axisClock(record[timeField], date)}${timeSource}${dateSource}</div>`;
+  };
+  return `<div class="rail-time-axis" data-rail-time-axis>
+    ${endpoint('出发', departureDate, 'departureDate', 'departureTime')}
+    <div class="journey-timing-axis" style="--from:0%;--to:100%">
+      <span class="journey-timing-range" aria-hidden="true"></span>${dayBreaks}${axisSolarMarkers(events, position)}
+    </div>
+    ${endpoint('到达', arrivalDate, 'arrivalDayOffset', 'arrivalTime')}
+  </div>`;
+}
+
 function detailLabel(record, key, labels) {
   if (key === 'price' && isRefundReceipt(record)) return '退票费（元）';
   if (record.type === 'flight' && key === 'airline') return '实际承运航司';
@@ -89,6 +120,8 @@ export function ticketDetailsMarkup(record, labels, hasRenderedCode, records = [
   const timing = flight && flightTiming(record);
   const comparison = flight && flightTimeComparison(record, timing);
   const plannedOnTimeline = comparison && timing.plannedMinutes;
+  const railTimeline = flight ? '' : railTimeAxis(record);
+  const showScheduleFields = !plannedOnTimeline && !railTimeline;
   const stop = flight && record.flightStop?.airport;
   const boarding = flight && (readBoardingCode(record.boardingCode, record.boardingLegIndex) || {});
   const passenger = flight ? flightPassengerName(record, boarding) : record.passenger;
@@ -107,17 +140,17 @@ export function ticketDetailsMarkup(record, labels, hasRenderedCode, records = [
         ['originCity', cityLabel(record, 'origin') || '待补充'],
         ['destinationCity', cityLabel(record, 'destination') || '待补充']
       ]),
-      ['departureDate', !plannedOnTimeline && formatDate(record.departureDate)],
-      ['departureTime', !plannedOnTimeline && (flight || isRailLookupSource(record.fieldSources?.departureTime)) && record.departureTime],
-      ['arrivalDayOffset', !plannedOnTimeline && arrivalDate && formatDate(arrivalDate)],
-      ['arrivalTime', !plannedOnTimeline && record.arrivalTime],
+      ['departureDate', showScheduleFields && formatDate(record.departureDate)],
+      ['departureTime', showScheduleFields && (flight || isRailLookupSource(record.fieldSources?.departureTime)) && record.departureTime],
+      ['arrivalDayOffset', showScheduleFields && arrivalDate && formatDate(arrivalDate)],
+      ['arrivalTime', showScheduleFields && record.arrivalTime],
       ...(flight ? [
         ['gate', record.gate],
         ['seat', seat]
       ] : []),
       ...values(record, flight ? 'flightDistance' : 'railMileage'),
       ['flightStop', stop && flightAirport({ type: 'flight', originCode: stop }, 'origin')]
-    ]],
+    ], railTimeline],
     ...(flight ? [['actual-times', plannedOnTimeline ? '计划与实际起降' : '实际起降',
       comparison ? [] : ACTUAL_FLIGHT_FIELDS.map(key => {
         if (!DAY_OFFSET_FIELDS.includes(key)) return [key, record[key]];

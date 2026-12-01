@@ -98,13 +98,14 @@ test('an aggregated airline route overlays its saved tracks and lets a ticket se
   };
   assert.notEqual(definition('outbound-track'), definition('return-track'));
   assert.equal(dialog.querySelectorAll('[data-comparison-path]').length, 2);
-  assert.equal(trackButton('').getAttribute('aria-pressed'), 'true');
+  assert.equal(trackButton(''), null);
+  assert.equal(trackButton('return-track').getAttribute('aria-pressed'), 'false');
   trackButton('return-track').click();
-  assert.equal(trackButton('').getAttribute('aria-pressed'), 'false');
   assert.equal(trackButton('return-track').getAttribute('aria-pressed'), 'true');
   assert.equal(dialog.querySelector('[data-comparison-path].selected').dataset.comparisonPath, 'return-track');
   assert.equal(dialog.querySelector('[data-comparison-path].dimmed').dataset.comparisonPath, 'outbound-track');
-  trackButton('').click();
+  trackButton('return-track').click();
+  assert.equal(trackButton('return-track').getAttribute('aria-pressed'), 'false');
   assert.equal(dialog.querySelectorAll('[data-comparison-path]:is(.selected,.dimmed)').length, 0);
   assert.deepEqual([...dialog.querySelectorAll('[data-action=view]')].map(button => button.dataset.id),
     ['without-track', 'return-track', 'outbound-track']);

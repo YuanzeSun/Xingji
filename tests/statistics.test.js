@@ -241,8 +241,8 @@ test('a flight time comparison shares one axis across an overnight trip and two 
   const dom = new JSDOM(flightTimeComparison(record));
   try {
     const document = dom.window.document;
-    const plan = document.querySelector('.planned .flight-timing-axis');
-    const actual = document.querySelector('.actual .flight-timing-axis');
+    const plan = document.querySelector('.planned .journey-timing-axis');
+    const actual = document.querySelector('.actual .journey-timing-axis');
     assert.equal(plan.style.getPropertyValue('--from'), '0.000%');
     assert.equal(actual.style.getPropertyValue('--to'), '100.000%');
     assert.ok(parseFloat(actual.style.getPropertyValue('--from')) > 16);
@@ -253,8 +253,8 @@ test('a flight time comparison shares one axis across an overnight trip and two 
     document.body.innerHTML = flightTimeComparison(overnight);
     assert.equal(document.querySelector('.planned .flight-timing-boarding'), null);
     assert.equal(document.querySelector('.actual .flight-timing-boarding').dateTime, '2026-11-26T23:35');
-    assert.equal(document.querySelector('.actual .flight-timing-axis').style.getPropertyValue('--boarding'), '0.000%');
-    assert.ok(parseFloat(document.querySelector('.planned .flight-timing-axis').style.getPropertyValue('--from')) > 0);
+    assert.equal(document.querySelector('.actual .journey-timing-axis').style.getPropertyValue('--boarding'), '0.000%');
+    assert.ok(parseFloat(document.querySelector('.planned .journey-timing-axis').style.getPropertyValue('--from')) > 0);
     document.body.innerHTML = flightTimeComparison({ ...overnight, boardingDayOffset: 0 });
     assert.equal(document.querySelector('.actual .flight-timing-boarding').dateTime, '2026-11-27T23:35');
     assert.equal(flightTimeComparison({ ...record, actualArrivalDayOffset: '' }), '');

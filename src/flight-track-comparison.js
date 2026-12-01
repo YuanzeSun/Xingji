@@ -28,7 +28,6 @@ export function mountFlightTrackComparison(dialog, records) {
       <label><input type="checkbox" data-show-tracks ${tracks.length ? 'checked' : 'disabled'} />航迹</label>
       <label><input type="checkbox" data-show-airways ${tracks.length ? '' : 'checked disabled'} />参考航路</label>
     </div>
-    ${tracks.length ? '<button type="button" class="text-button" data-compare-track="" aria-pressed="true">全部航迹</button>' : ''}
   </header>
   <div class="rail-route-frame flight-comparison-frame"><canvas aria-hidden="true"></canvas>
     <svg tabindex="0" role="group" aria-label="参考航路和实际航迹，可拖动或缩放"></svg>${detailMapControls('航迹')}</div>
@@ -57,7 +56,8 @@ export function mountFlightTrackComparison(dialog, records) {
   const paths = [...lineLayer.children], buttons = [...dialog.querySelectorAll('[data-compare-track]')];
   for (const button of buttons) {
     const track = trackByTicket.get(button.dataset.compareTrack);
-    if (track) button.style.setProperty('--track-color', track.color);
+    if (!track) continue;
+    button.style.setProperty('--track-color', track.color);
     button.disabled = false;
   }
   let reference, selected = '', disposed = false;
@@ -93,8 +93,8 @@ export function mountFlightTrackComparison(dialog, records) {
   const select = event => {
     const button = event.target.closest('[data-compare-track]');
     if (!button || button.disabled) return;
-    const id = selected = button.dataset.compareTrack;
-    for (const option of buttons) option.setAttribute('aria-pressed', String(option === button));
+    const id = selected = selected === button.dataset.compareTrack ? '' : button.dataset.compareTrack;
+    for (const option of buttons) option.setAttribute('aria-pressed', String(option.dataset.compareTrack === id));
     for (const path of paths) {
       const active = id === path.dataset.comparisonPath;
       path.classList.toggle('selected', active);

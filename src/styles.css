@@ -197,29 +197,29 @@ p:empty{display:none}
 .flight-timing-head{color:var(--muted);font-size:13px;padding:0 0 2px}
 .flight-timing-head span:nth-child(3){text-align:center}
 .flight-timing-label{color:var(--green);font-weight:650}
-.flight-timing-clock{display:grid;font-variant-numeric:tabular-nums;line-height:1.18}
-.flight-timing-clock strong{font-size:18px;font-weight:650}
-.flight-timing-clock small{color:var(--muted);font-size:11px;margin-top:4px}
-.flight-timing-axis{--axis-color:#5e7581;position:relative;display:block;height:18px;margin:0 5px}
-.flight-timing-axis::before{content:"";position:absolute;inset:8px 0 auto;border-top:1px solid var(--line)}
-.flight-timing-range{position:absolute;inset:7px calc(100% - var(--to)) auto var(--from);border-top:3px dashed var(--axis-color)}
-.flight-timing-range::before,.flight-timing-range::after{content:"";position:absolute;top:-5px;width:8px;height:8px;border:2px solid var(--axis-color);border-radius:50%;background:var(--surface)}
-.flight-timing-range::before{left:-4px}.flight-timing-range::after{right:-4px}
-:is(.flight-timing-row.actual,.flight-connection-timing) .flight-timing-axis{--axis-color:var(--green)}
-:is(.flight-timing-row.actual,.flight-connection-timing) .flight-timing-range{border-top-style:solid}
-:is(.flight-timing-row.actual,.flight-connection-timing) .flight-timing-range::before,:is(.flight-timing-row.actual,.flight-connection-timing) .flight-timing-range::after{background:var(--axis-color)}
-.flight-timing-axis:has(.flight-timing-boarding)::after{content:"";position:absolute;top:5px;left:var(--boarding);width:8px;height:8px;border:1.5px solid var(--axis-color);background:var(--surface);transform:translateX(-50%) rotate(45deg)}
+.journey-timing-clock{display:grid;font-variant-numeric:tabular-nums;line-height:1.18}
+.journey-timing-clock strong{font-size:18px;font-weight:650}
+.journey-timing-clock small{color:var(--muted);font-size:11px;margin-top:4px}
+.journey-timing-axis{--axis-color:#5e7581;position:relative;display:block;height:18px;margin:0 5px}
+.journey-timing-axis::before{content:"";position:absolute;inset:8px 0 auto;border-top:1px solid var(--line)}
+.journey-timing-range{position:absolute;inset:7px calc(100% - var(--to)) auto var(--from);border-top:3px dashed var(--axis-color)}
+.journey-timing-range::before,.journey-timing-range::after{content:"";position:absolute;top:-5px;width:8px;height:8px;border:2px solid var(--axis-color);border-radius:50%;background:var(--surface)}
+.journey-timing-range::before{left:-4px}.journey-timing-range::after{right:-4px}
+:is(.flight-timing-row.actual,.flight-connection-timing,.rail-time-axis) .journey-timing-axis{--axis-color:var(--green)}
+:is(.flight-timing-row.actual,.flight-connection-timing,.rail-time-axis) .journey-timing-range{border-top-style:solid}
+:is(.flight-timing-row.actual,.flight-connection-timing,.rail-time-axis) .journey-timing-range::before,:is(.flight-timing-row.actual,.flight-connection-timing,.rail-time-axis) .journey-timing-range::after{background:var(--axis-color)}
+.journey-timing-axis:has(.flight-timing-boarding)::after{content:"";position:absolute;top:5px;left:var(--boarding);width:8px;height:8px;border:1.5px solid var(--axis-color);background:var(--surface);transform:translateX(-50%) rotate(45deg)}
 .flight-timing-boarding{position:absolute;top:18px;left:clamp(0px,calc(var(--boarding) - 2.5rem),calc(100% - min(100%,5rem)));width:min(100%,5rem);text-align:center;white-space:nowrap;color:var(--green);font-size:11px;font-variant-numeric:tabular-nums;line-height:1.2}
-.flight-solar-marker{position:absolute;top:8px;left:var(--at);transform:translate(-50%,-50%);display:grid;place-items:center;width:20px;height:20px;border:1px solid currentColor;border-radius:50%;background:var(--surface);z-index:1}
-.flight-solar-marker svg{width:15px;height:15px}
-.flight-solar-marker.sunrise{color:#875316}
-.flight-solar-marker.sunset{color:#655080}
+.journey-solar-marker{position:absolute;top:8px;left:var(--at);transform:translate(-50%,-50%);display:grid;place-items:center;width:20px;height:20px;border:1px solid currentColor;border-radius:50%;background:var(--surface);z-index:1}
+.journey-solar-marker svg{width:15px;height:15px}
+.journey-solar-marker.sunrise{color:#875316}
+.journey-solar-marker.sunset{color:#655080}
 .flight-timing-differences{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 12px;margin:14px 0 0;padding:10px 0 0;border-top:1px solid var(--line)}
 .flight-timing-differences dd{margin:2px 0 0;font-size:14px;font-weight:600;color:var(--green)}
 .flight-connection-timing{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
 .flight-connection-timing h4{margin:0 0 6px;font-size:15px;font-weight:650}
 .flight-connection-axis{--transfer-row-height:20px;height:calc(18px + var(--transfers) * var(--transfer-row-height))}
-.flight-connection-day-break{position:absolute;inset:0 auto auto var(--at);height:19px;border-inline-start:2px dashed var(--muted);transform:translateX(-50%);z-index:1}
+.journey-day-break{position:absolute;inset:0 auto auto var(--at);height:19px;border-inline-start:2px dashed var(--muted);transform:translateX(-50%);z-index:1}
 .flight-connection-transfer{position:absolute;top:calc(18px + var(--row) * var(--transfer-row-height));left:clamp(2rem,var(--at),calc(100% - 2rem));transform:translateX(-50%);white-space:nowrap}
 .flight-connection-transfer,.flight-connection-transfer-fallback{color:var(--green);font-size:13px;font-weight:650;font-variant-numeric:tabular-nums}
 .flight-connection-legs{display:grid;gap:9px;margin:9px 0 0;padding:0;list-style:none}
@@ -227,16 +227,26 @@ p:empty{display:none}
 .flight-connection-legs li>strong{overflow-wrap:anywhere;color:var(--green)}
 .flight-connection-endpoint{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 8px;overflow-wrap:anywhere}
 .flight-connection-endpoint>span,.flight-connection-legs li>span{color:var(--muted)}
+.rail-time-axis{display:grid;grid-template-columns:7.5rem minmax(0,1fr) 7.5rem;align-items:center;gap:6px 12px}
+.detail-grid+.rail-time-axis{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+.rail-timing-endpoint{min-width:0;display:grid;justify-items:start;gap:4px;font-size:13px;color:var(--muted)}
+.rail-timing-endpoint:last-child{text-align:end;justify-items:end}
+.rail-timing-endpoint strong{color:var(--ink)}
+.rail-timing-endpoint .field-source{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.rail-time-axis .journey-day-break{top:-4px;height:25px}
 @media(max-width:600px){.ticket-detail-group{padding:13px}.ticket-detail-group .detail-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px 14px}}
 @media(max-width:460px){
   .flight-timing-row{grid-template-columns:2.35rem minmax(0,1fr) auto minmax(0,1fr);gap:4px 7px}
   .flight-timing-row>:last-child{text-align:right;grid-column:4;grid-row:1}
-  .flight-timing-axis{grid-area:2/2/3/-1}
+  .flight-timing-row>.journey-timing-axis{grid-area:2/2/3/-1}
   .flight-timing-row.actual:has(.flight-timing-boarding){padding-bottom:18px}
-  .flight-timing-clock strong{font-size:16px}.flight-timing-clock small{font-size:10px}
+  .journey-timing-clock strong{font-size:16px}.journey-timing-clock small{font-size:10px}
   .flight-timing-differences{column-gap:7px}.flight-timing-differences :is(dt,dd){font-size:12px}
   .flight-connection-legs li{column-gap:7px}
   .flight-connection-endpoint{display:grid}
+  .rail-time-axis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+  .rail-time-axis>.journey-timing-axis{grid-area:2/1/3/-1}
+  .rail-timing-endpoint:last-child{grid-area:1/2}
 }
 dialog:is(.ticket-editor-modal,.ticket-detail-modal)::backdrop{backdrop-filter:none}
 .duplicate-review{display:grid;gap:16px;overflow-wrap:anywhere}
@@ -632,8 +642,6 @@ dialog.related-tickets-dialog.with-flight-comparison{width:min(700px,calc(100% -
 .flight-comparison-layers{display:flex;flex-wrap:wrap;gap:0 12px;font-size:13px;color:var(--ink)}
 .flight-comparison-layers label{display:inline-flex;align-items:center;gap:5px;min-height:44px;white-space:nowrap}
 .flight-comparison-layers input{margin:0;accent-color:var(--green)}
-.flight-comparison-heading .text-button{min-height:44px;font-size:13px;color:var(--green);text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
-.flight-comparison-heading .text-button[aria-pressed=true]{font-weight:600;text-decoration:none}
 .flight-comparison-frame{height:clamp(150px,27dvh,275px);background:#162d42}
 .flight-comparison-lines{fill:none}
 .flight-comparison-lines g{stroke:var(--track-color);stroke-width:2.4}

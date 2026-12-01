@@ -31,7 +31,7 @@
 
 ### 票据详情
 
-![火车票详情、时刻表、车厢示意图和沿线地表海拔](docs/images/rail-ticket-details.jpg)
+![火车票详情、含跨日虚线和日出日落标识的时间轴、时刻表和沿线地表海拔](docs/images/rail-ticket-details.jpg)
 
 ![登机牌详情、含日落图标的实际起降时间轴、联程与示例航迹](docs/images/boarding-pass-details.jpg)
 

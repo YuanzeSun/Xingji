@@ -115,16 +115,16 @@ test('flight details mark a track crossing with an icon on the actual timeline',
   const record = demoRecords('2026-11-30').find(ticket => ticket.service === 'CA181');
   const details = ticket => JSDOM.fragment(ticketDetailsMarkup(ticket, {}, false));
   const page = details(record);
-  const marker = page.querySelector('.flight-timing-row.actual .flight-solar-marker.sunset');
+  const marker = page.querySelector('.flight-timing-row.actual .journey-solar-marker.sunset');
   const position = Number.parseFloat(marker.style.getPropertyValue('--at'));
   assert.ok(position > 30 && position < 50);
   assert.equal(marker.getAttribute('aria-label'), '日落');
   assert.equal(marker.textContent.trim(), '');
   assert.ok(marker.querySelector('svg'));
-  assert.equal(page.querySelector('.flight-timing-row.planned .flight-solar-marker'), null);
-  assert.equal(details({ ...record, flightTrack: undefined }).querySelector('.flight-solar-marker'), null);
-  assert.equal(details({ ...record, actualArrivalTime: '' }).querySelector('.flight-solar-marker'), null);
-  assert.ok(details({ ...record, departureTime: '', arrivalTime: '' }).querySelector('.flight-timing-row.actual .flight-solar-marker'));
+  assert.equal(page.querySelector('.flight-timing-row.planned .journey-solar-marker'), null);
+  assert.equal(details({ ...record, flightTrack: undefined }).querySelector('.journey-solar-marker'), null);
+  assert.equal(details({ ...record, actualArrivalTime: '' }).querySelector('.journey-solar-marker'), null);
+  assert.ok(details({ ...record, departureTime: '', arrivalTime: '' }).querySelector('.flight-timing-row.actual .journey-solar-marker'));
 });
 
 test('the connection timeline places each actual layover between flights and skips day markers across time zones', () => {
@@ -138,7 +138,7 @@ test('the connection timeline places each actual layover between flights and ski
   const second = leg('BA178', 'JFK', 'LHR', '2026-03-08', '04:30', '2026-03-08', '15:40');
   const last = leg('BA304', 'LHR', 'CDG', '2026-03-08', '18:05', '2026-03-08', '20:20');
   const plot = JSDOM.fragment(flightConnectionTimeline(last, [last, first, second]));
-  const ranges = [...plot.querySelectorAll('.flight-timing-range')];
+  const ranges = [...plot.querySelectorAll('.journey-timing-range')];
   const transfers = [...plot.querySelectorAll('.flight-connection-axis .flight-connection-transfer')];
   assert.equal(ranges.length, 3);
   assert.equal(ranges[0].style.getPropertyValue('--from'), '0.000%');
@@ -149,9 +149,9 @@ test('the connection timeline places each actual layover between flights and ski
     assert.ok(position > parseFloat(ranges[index].style.getPropertyValue('--to')));
     assert.ok(position < parseFloat(ranges[index + 1].style.getPropertyValue('--from')));
   }
-  assert.equal(plot.querySelector('.flight-connection-day-break, dl'), null);
+  assert.equal(plot.querySelector('.journey-day-break, dl'), null);
   const incomplete = JSDOM.fragment(flightConnectionTimeline(last, [last, first, { ...second, actualDepartureDayOffset: '' }]));
-  assert.equal(incomplete.querySelector('.flight-timing-axis'), null);
+  assert.equal(incomplete.querySelector('.journey-timing-axis'), null);
   assert.equal(incomplete.querySelectorAll('time').length, 5);
   assert.equal(incomplete.querySelector('.flight-connection-transfer-fallback').textContent, '2h25m');
   assert.equal(flightConnectionTimeline(first, [first, { ...second, ticketNumber: '9990000000011' }]), '');
@@ -165,13 +165,13 @@ test('the connection timeline marks the exact midnight positions when all airpor
     departureDate: '2026-11-29', actualDepartureDayOffset: 0, actualDepartureTime: '00:30',
     actualArrivalDayOffset: 0, actualArrivalTime: '02:00' });
   const plot = JSDOM.fragment(flightConnectionTimeline(next, [next, first]));
-  const [marker] = plot.querySelectorAll('.flight-connection-day-break');
-  assert.equal(plot.querySelectorAll('.flight-connection-day-break').length, 1);
+  const [marker] = plot.querySelectorAll('.journey-day-break');
+  assert.equal(plot.querySelectorAll('.journey-day-break').length, 1);
   assert.equal(marker.title, '2026-11-29 00:00');
   assert.equal(marker.style.getPropertyValue('--at'), '50.000%');
   assert.equal(plot.querySelector('.flight-connection-transfer').textContent, '1h0m');
   const sameDay = { ...first, actualDepartureTime: '19:00', actualArrivalTime: '20:30' };
   const earlier = { ...next, departureDate: sameDay.departureDate, actualDepartureTime: '21:30',
     actualArrivalDate: sameDay.actualArrivalDate, actualArrivalTime: '23:00' };
-  assert.equal(JSDOM.fragment(flightConnectionTimeline(earlier, [earlier, sameDay])).querySelector('.flight-connection-day-break'), null);
+  assert.equal(JSDOM.fragment(flightConnectionTimeline(earlier, [earlier, sameDay])).querySelector('.journey-day-break'), null);
 });
