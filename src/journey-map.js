@@ -12,6 +12,7 @@ import { RAIL_NETWORK_SOURCE } from './rail-route-snapshot.js';
 import {railLineAnnotations} from './rail-line-names.js';
 import { showRelatedTickets } from './related-tickets.js';
 import { FLIGHT_WAYPOINT_ZOOM, flightWaypointMarkup, loadFlightWaypointIndex } from './flight-waypoints.js';
+import { bindFlightAirspace, flightAirspaceControls } from './flight-airspace.js';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const MAX_MAP_ZOOM = 100_000;
@@ -38,6 +39,7 @@ export function mountJourneyMap(container, records, { icon, onViewTicket, option
     });
     const railway = options.layers.includes('railway');
     const flightTracks = options.layers.includes('flight-track');
+    const flightVisible = flightTracks || options.layers.includes('flight') || options.layers.includes('airway');
     if (railway && railState?.year !== year) {
       const data = savedRailwayNetwork(visibleRecords);
       railState = { year, data, geometry: railwayGeometry(data) };
@@ -46,7 +48,7 @@ export function mountJourneyMap(container, records, { icon, onViewTicket, option
     const networks = [];
     if (options.layers.includes('rail')) networks.push(journeyNetwork(visibleRecords, { type: 'rail', deduplicate: false }));
     if (flightTracks) networks.push(journeyNetwork(visibleRecords, { type: 'flight', flightTracks: true }));
-    else if (options.layers.includes('flight') || options.layers.includes('airway')) networks.push(journeyNetwork(visibleRecords, { type: 'flight', deduplicate: options.layers.includes('airway') }));
+    else if (flightVisible) networks.push(journeyNetwork(visibleRecords, { type: 'flight', deduplicate: options.layers.includes('airway') }));
     const network = { nodes: networks.flatMap(part => part.nodes), routes: networks.flatMap(part => part.routes) };
     const savedRoutes = railway ? railState.data.routes : [];
     const railMapped = savedRoutes.reduce((count, row) => count + row.records.length, 0);
@@ -98,6 +100,11 @@ export function mountJourneyMap(container, records, { icon, onViewTicket, option
         ? `<a href="${RAIL_NETWORK_SOURCE}" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>` : ''}</span>`);
     }
     const svg = container.querySelector('.journey-map-canvas'), frame = container.querySelector('.map-frame');
+    let airspace;
+    if (flightVisible) {
+      container.querySelector('.map-year-actions').insertAdjacentHTML('afterbegin', flightAirspaceControls);
+      airspace = bindFlightAirspace(container.querySelector('[data-flight-airspace-control]'), svg.querySelector('.map-real-tracks'), options.airspace ??= {});
+    }
     let waypointLayer, waypointLegend, waypointKey, waypointIndex, requestedWaypoints;
     if (flightTracks && geometry.routes.some(route => route.type === 'flight')) {
       svg.insertAdjacentHTML('beforeend', '<g class="map-waypoints" aria-hidden="true"></g>');
@@ -231,6 +238,7 @@ export function mountJourneyMap(container, records, { icon, onViewTicket, option
         if (markup && !waypointKey.isConnected) waypointLegend.append(waypointKey);
         if (!markup) waypointKey.remove();
       }
+      airspace?.draw(viewport, width, height, occupied);
     }
     function zoom(factor, anchor = [width / 2, height / 2], base = viewport, currentAnchor = anchor, interactive = false) {
       options.userMoved = true;
@@ -343,7 +351,7 @@ export function mountJourneyMap(container, records, { icon, onViewTicket, option
     const observer = window.ResizeObserver ? new window.ResizeObserver(resize) : null;
     if (observer) observer.observe(frame);
     else window.addEventListener('resize', resize);
-    cleanupRender = () => { alive=false;disposeRelatedTickets?.();playback?.dispose();cancelFrame(animation);window.clearTimeout(wheelTimer);observer?.disconnect(); container.removeEventListener('click', click); window.removeEventListener('resize', resize); };
+    cleanupRender = () => { alive=false;disposeRelatedTickets?.();playback?.dispose();airspace?.dispose();cancelFrame(animation);window.clearTimeout(wheelTimer);observer?.disconnect(); container.removeEventListener('click', click); window.removeEventListener('resize', resize); };
   }
   function resetView() { options.viewport = null; options.userMoved = false; options.selected = ''; options.node = ''; render(); }
   const change = event => { if (event.target.matches('[data-map-year]')) { options.year = event.target.value; resetView(); } };

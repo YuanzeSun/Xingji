@@ -6,3 +6,10 @@ The reference layer extracts 1,532 waypoint identifiers and coordinates from
 ENR 4.4 and 2,643 airway segments from ENR 3.2.1–3.2.6 and ENR 3.3.1.
 Coordinates are converted to decimal degrees. Rebuild with:
 python scripts/update-flight-waypoints.py EAIP.zip
+
+Airspace outlines are extracted from ENR 2.1.1 (FIR) and ENR 2.1.3
+(CTA and sectors). Text references to borders are left open where those
+sections supply no coordinates. Rebuild with:
+python scripts/update-flight-airspace.py FIR.js CTA.js
+Source FIR SHA-256: 3c199457cbc5929fade76372a2e097428d51eb0217af3cf562d3550502041542
+Source CTA SHA-256: 70fd4c922df21480d478385693f09c24620938fcbfcca4cacd8045ccc9b7c631

@@ -5,6 +5,7 @@ import { createMapBasemap } from './map-basemap.js';
 import { WORLD_COPIES } from './geo.js';
 import { AIRWAY_SOURCE, airwayPathsMarkup, loadAirwayReference, matchingAirwayPaths } from './flight-airway-reference.js';
 import { LAND_PATH, COUNTRY_PATH, PROVINCE_PATH } from './data/map-reference.js';
+import { bindFlightAirspace, flightAirspaceControls } from './flight-airspace.js';
 
 const colors = ['#5bdfed', '#ffbb64', '#d1a6ff', '#78e8ad', '#ffa5a8', '#b9db6c', '#8dbdff', '#f7e07b'];
 let sequence = 0;
@@ -27,7 +28,7 @@ export function mountFlightTrackComparison(dialog, records) {
     <div class="flight-comparison-layers" role="group" aria-label="显示图层">
       <label><input type="checkbox" data-show-tracks ${tracks.length ? 'checked' : 'disabled'} />航迹</label>
       <label><input type="checkbox" data-show-airways ${tracks.length ? '' : 'checked disabled'} />参考航路</label>
-    </div>
+    </div>${flightAirspaceControls}
   </header>
   <div class="rail-route-frame flight-comparison-frame"><canvas aria-hidden="true"></canvas>
     <svg tabindex="0" role="group" aria-label="参考航路和实际航迹，可拖动或缩放"></svg>${detailMapControls('航迹')}</div>
@@ -45,6 +46,7 @@ export function mountFlightTrackComparison(dialog, records) {
     `<g data-comparison-path="${e(id)}" style="--track-color:${color}">${wrapped(prefix + '-' + index)}</g>`).join('')}</g>
     <g class="flight-reference-airways"></g><g class="flight-comparison-airports" aria-hidden="true"></g>`;
   const lineLayer = svg.querySelector('.flight-comparison-lines');
+  const airspace = bindFlightAirspace(panel.querySelector('[data-flight-airspace-control]'), lineLayer);
   const airwayLayer = svg.querySelector('.flight-reference-airways');
   const layerControls = panel.querySelector('.flight-comparison-layers');
   const showTracks = layerControls.querySelector('[data-show-tracks]');
@@ -115,6 +117,7 @@ export function mountFlightTrackComparison(dialog, records) {
       const { x, y } = viewport;
       svg.setAttribute('viewBox', `${x - width * unit / 2} ${y - height * unit / 2} ${width * unit} ${height * unit}`);
       basemap?.draw(viewport, width, height, interactive);
+      airspace.draw(viewport, width, height, [[width - 64, 8, width - 8, 144]]);
       airports.innerHTML = nodes.flatMap(({ point: [px, py], code }) => WORLD_COPIES.map(offset => {
         const cx = px + offset, anchor = cx <= x ? 'start' : 'end';
         return `<g><circle cx="${cx}" cy="${py}" r="${3 * unit}"/><text x="${cx}" y="${py - 8 * unit}"
@@ -126,6 +129,7 @@ export function mountFlightTrackComparison(dialog, records) {
     disposed = true;
     layerControls.removeEventListener('change', changeLayers);
     dialog.removeEventListener('click', select);
+    airspace.dispose();
     unbind();
   };
 }
