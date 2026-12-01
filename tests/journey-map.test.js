@@ -42,6 +42,25 @@ test('published airways match sustained partial overlap at an offset from the tr
   assert.deepEqual(matchingAirwayPaths(airways, track, 120).map(path => path.names), [['ALIGNED']]);
 });
 
+test('matching a short portion of a long airway only draws the supported portion in the allowed direction', () => {
+  const start = [114, 31], end = [117.5, 31];
+  const airways = [
+    ['ALIGNED', start, end, 1], ['OPPOSITE', start, end, 2],
+    ['CROSSING', [115.65, 30], [115.65, 32], 3],
+    ['DISTANT', [114, 31.85], [117.5, 31.85], 3]
+  ];
+  const track = [[115.48, 31.09], [115.66, 31.09], [115.92, 31.09], [116.05, 31.29]];
+  const center = 116;
+  const paths = matchingAirwayPaths(airways, [track], center);
+  assert.deepEqual(paths.map(path => path.names), [['ALIGNED']]);
+  const [[from], [to]] = paths[0].points;
+  assert.ok(from >= projectPoint([115.4, 31], center)[0]);
+  assert.ok(to <= projectPoint([116, 31], center)[0]);
+  assert.deepEqual(matchingAirwayPaths(airways, [track.toReversed()], center).map(path => path.names), [['OPPOSITE']]);
+  const anotherTrack = [[115.72, 31.03], [116.15, 31.03]];
+  assert.equal(matchingAirwayPaths(airways, [track, anotherTrack], center).length, 1);
+});
+
 test('reference waypoints appear at close zoom near the visible pieces of a wrapped flight track', () => {
   const index = indexFlightWaypoints([
     ['WEST', 179, 40], ['EAST', -179, 40], ['GAP', 179.99, 40], ['FAR', -179, 46],

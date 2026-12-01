@@ -16,6 +16,7 @@ export function loadAirwayReference() {
 }
 
 const corridor = .40;
+const minimumPartialSpan = .14;
 
 function trackProjection(line, center) {
   const stride = Math.max(1, Math.ceil(line.length / 320));
@@ -46,7 +47,9 @@ function trackProjection(line, center) {
       const alignment = (unitX * edge.dx + unitY * edge.dy) / edge.length;
       if (alignment < .73) continue;
       const px = x - edge.x, py = y - edge.y;
-      const t = Math.max(0, Math.min(1, (px * edge.dx + py * edge.dy) / edge.length ** 2));
+      const along = (px * edge.dx + py * edge.dy) / edge.length;
+      if (along < -.02 || along > edge.length + .02) continue;
+      const t = Math.max(0, Math.min(1, along / edge.length));
       const distance = (px - t * edge.dx) ** 2 + (py - t * edge.dy) ** 2;
       if (distance >= nearest) continue;
       nearest = distance;
@@ -60,7 +63,7 @@ function trackProjection(line, center) {
 function matchOverlap(locate, [x, y], [endX, endY]) {
   const dx = endX - x, dy = endY - y, length = Math.hypot(dx, dy);
   if (!length) return;
-  const count = Math.max(5, Math.min(22, Math.ceil(length / .10)));
+  const count = Math.max(5, Math.min(48, Math.ceil(length / .065)));
   const unitX = dx / length, unitY = dy / length;
   let run, best;
   for (let i = 0; i <= count; i++) {
@@ -76,13 +79,24 @@ function matchOverlap(locate, [x, y], [endX, endY]) {
     run.alignment += alignment;
     run.distance += distance;
     const overlap = (i - run.first) / count, span = run.end - run.start;
-    if (overlap < .55 || span < .45 * length || span > overlap * length * 1.65) continue;
+    if (!overlap || span > overlap * length * 1.65) continue;
     const average = run.alignment / run.count, deviation = run.distance / run.count;
-    if (average < .82) continue;
-    const score = span * (.27 + .43 * average + .30 * (1 - deviation / corridor));
-    if (!best || score > best.score) best = { start: run.start, end: run.end, score, deviation, alignment: average };
+    const full = overlap >= .55 && span >= .45 * length && average >= .82;
+    // A long published leg may only be flown in part. Require a sustained, closer fit in that case.
+    if (!full && (span < Math.max(minimumPartialSpan, overlap * length * .60) || average < .89 || deviation > .29)) continue;
+    const score = span * (.27 + .43 * average + .30 * (1 - deviation / corridor)) * (full ? 1 : .92);
+    if (!best || score > best.score) {
+      best = { start: run.start, end: run.end, score, deviation, alignment: average,
+        firstFraction: full ? 0 : run.first / count, lastFraction: full ? 1 : t };
+    }
   }
   return best;
+}
+
+function airwayPoint(from, to, fraction) {
+  if (fraction === 0) return from;
+  if (fraction === 1) return to;
+  return [from[0] + fraction * (unwrapLongitude(to[0], from[0]) - from[0]), from[1] + fraction * (to[1] - from[1])];
 }
 
 function alignedSegments(airways, line, center) {
@@ -90,18 +104,22 @@ function alignedSegments(airways, line, center) {
   const fixes = new Map(), candidates = [];
   const fix = point => {
     const key = point.join(',');
-    if (!fixes.has(key)) {
-      fixes.set(key, { key, position: project(point) });
-    }
+    if (!fixes.has(key)) fixes.set(key, project(point));
     return fixes.get(key);
   };
   for (const [name, a, b, directions] of airways) {
     const first = fix(a), last = fix(b);
-    const forward = directions & 1 ? matchOverlap(locate, first.position, last.position) : undefined;
-    const backward = directions & 2 ? matchOverlap(locate, last.position, first.position) : undefined;
+    const forward = directions & 1 ? matchOverlap(locate, first, last) : undefined;
+    const backward = directions & 2 ? matchOverlap(locate, last, first) : undefined;
     const reverse = (backward?.score || 0) > (forward?.score || 0);
     const match = reverse ? backward : forward;
-    if (match) candidates.push({ name, a, b, ...match, from: reverse ? last.key : first.key, to: reverse ? first.key : last.key });
+    if (!match) continue;
+    const { firstFraction, lastFraction } = match;
+    const fromFraction = reverse ? 1 - lastFraction : firstFraction;
+    const toFraction = reverse ? 1 - firstFraction : lastFraction;
+    const start = airwayPoint(a, b, fromFraction), end = airwayPoint(a, b, toFraction);
+    candidates.push({ name, a, b, ...match, fromFraction, toFraction,
+      from: (reverse ? end : start).join(','), to: (reverse ? start : end).join(',') });
   }
   return candidates.sort((a, b) => a.start - b.start);
 }
@@ -157,6 +175,24 @@ function connectedPaths(segments, center) {
   return paths;
 }
 
+function mergeAirwayRanges(selected) {
+  const ranges = [];
+  for (const matches of selected.values()) {
+    let range;
+    for (const { a, b, name, fromFraction, toFraction } of matches.sort((left, right) => left.fromFraction - right.fromFraction)) {
+      if (!range || fromFraction > range.toFraction) {
+        range = { a, b, fromFraction, toFraction, names: new Set() };
+        ranges.push(range);
+      }
+      range.toFraction = Math.max(range.toFraction, toFraction);
+      range.names.add(name);
+    }
+  }
+  return ranges.map(({ a, b, fromFraction, toFraction, names }) => ({
+    a: airwayPoint(a, b, fromFraction), b: airwayPoint(a, b, toFraction), names
+  }));
+}
+
 export function matchingAirwayPaths(airways, lines, center) {
   const selected = new Map();
   for (const line of lines) {
@@ -170,15 +206,16 @@ export function matchingAirwayPaths(airways, lines, center) {
         candidates = candidates.filter(segment => segment !== first);
         continue;
       }
-      for (const { a, b, name } of chain) {
+      for (const segment of chain) {
+        const { a, b } = segment;
         const key = a.join(',') + ':' + b.join(',');
-        if (!selected.has(key)) selected.set(key, { a, b, names: new Set() });
-        selected.get(key).names.add(name);
+        if (!selected.has(key)) selected.set(key, []);
+        selected.get(key).push(segment);
       }
       candidates = candidates.filter(segment => segment.end <= first.start || segment.start >= last.end);
     }
   }
-  return connectedPaths([...selected.values()], center);
+  return connectedPaths(mergeAirwayRanges(selected), center);
 }
 
 export function renderReferenceAirways(layer, status, reference, tracks, center, offsets = [0]) {
