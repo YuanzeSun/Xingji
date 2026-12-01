@@ -71,8 +71,8 @@ export function journeyStatistics(records, input = {}, today = todayDate()) {
   const trainsets = new Map(), registrations = new Map(), unknownAircraftTrips = new Map();
   let unknownAirlines = 0;
   let rail = 0, flight = 0, railMileage = 0, flightMileage = 0;
-  let railLineTrips = 0, arrivalDelayTrips = 0;
-  const missing = { railMileage: [], flightMileage: [], railTravelTime: [], flightTravelTime: [], railFare: [], flightFare: [] };
+  let arrivalDelayTrips = 0;
+  const missing = { railMileage: [], flightMileage: [], railTravelTime: [], flightTravelTime: [], railFare: [], flightFare: [], railLines: [] };
   const travelTime = { rail: { minutes: 0, trips: 0 }, flight: { minutes: 0, trips: 0 } };
   const fares = { rail: { cents: 0, trips: 0 }, flight: { cents: 0, trips: 0 } };
   const pricedFlightTickets = new Map();
@@ -105,7 +105,6 @@ export function journeyStatistics(records, input = {}, today = todayDate()) {
       else missing.railMileage.push(record);
       const route = record.railRoute;
       if (route?.lineLabels?.length && railRouteMatches(record)) {
-        railLineTrips++;
         const mileageByLine = new Map();
         for (const { name, distanceKm } of route.lineLabels) {
           mileageByLine.set(name, (mileageByLine.get(name) ?? 0) + (distanceKm ?? 0));
@@ -115,7 +114,7 @@ export function journeyStatistics(records, input = {}, today = todayDate()) {
           const eligible = mileage ? mileage >= MIN_RAIL_FOOTPRINT_KM : !route.source || !/联络线|联络铁路/.test(name);
           if (eligible) incrementCount(railLines, name);
         }
-      }
+      } else missing.railLines.push(record);
       for (const model of railModelsForRecord(record, options)) incrementCount(railModels, model);
       for (const id of railTrainsetIds(record)) if (railText(id)) addTrip(trainsets, id, record);
       let bureau = normalizeRailBureau(record.railBureau);
@@ -179,7 +178,7 @@ export function journeyStatistics(records, input = {}, today = todayDate()) {
     flightMileageTrips: flight - missing.flightMileage.length,
     travelTime, fares, missing,
     railModels: ranked(railModels), railBureaus: ranked(railBureaus),
-    railLines: ranked(railLines), railLineTrips, arrivalDelayTrips,
+    railLines: ranked(railLines), railLineTrips: rail - missing.railLines.length, arrivalDelayTrips,
     arrivalDelays: [...arrivalDelays].sort(([a], [b]) => a - b).map(([minutes, count]) => ({ minutes, count })),
     repeatedTrainsets: rankedTripGroups(trainsets, 2), repeatedAircraft: rankedTripGroups(registrations, 2),
     routes: [...routes.values()].sort((a, b) => b.count - a.count || a.id.localeCompare(b.id)),

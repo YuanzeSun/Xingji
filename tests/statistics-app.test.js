@@ -46,6 +46,15 @@ test('statistics preserves its range and resumes the missing-data list after edi
     await wait(() => document.querySelector('.related-tickets-dialog[open]'));
     assert.equal(document.activeElement.dataset.id, rows[0].id);
     document.querySelector('.related-tickets-dialog [data-close-related]').click();
+    document.querySelector('[data-stat-missing="railLines"]').click();
+    missingDialog = document.querySelector('.related-tickets-dialog[open]');
+    assert.deepEqual([...missingDialog.querySelectorAll('[data-action="edit"]')].map(ticket => ticket.dataset.id), [rows[1].id, rows[0].id]);
+    missingDialog.querySelector('[data-action="edit"]').click();
+    assert.ok(document.activeElement.hasAttribute('data-rail-lookup'));
+    document.querySelector('.ticket-editor-modal [data-action="close-modal"]').click();
+    await wait(() => document.querySelector('.related-tickets-dialog[open]'));
+    assert.equal(document.activeElement.dataset.id, rows[1].id);
+    document.querySelector('.related-tickets-dialog [data-close-related]').click();
     const repeats = document.querySelector('[data-stat-repeated="rail"]');
     repeats.querySelector('summary').click();
     repeats.querySelector('[data-action="view"]').click();

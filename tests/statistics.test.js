@@ -206,12 +206,14 @@ test('railway footprints count each named line once per ridden section within th
   };
   const first = rail({ id: 'section', service: 'G1', destination: '天津南', railRoute: route });
   const next = rail({ id: 'later', service: 'G1', destination: '天津南', departureDate: '2024-03-03', railRoute: route });
-  const rows = [first, next, rail({}), { ...first, id: 'stale', service: 'G2' },
+  const outsideOnly = rail({ ...first, id: 'outside-only', railRoute: { ...route, lineLabels: [] } });
+  const rows = [first, next, outsideOnly, rail({ id: 'no-route' }), { ...first, id: 'stale', service: 'G2' },
     rail({ deleted: true }), rail({ template: 'rail-refund-receipt' })];
   const all = journeyStatistics(rows, range);
   assert.deepEqual(all.railLines, [{ name: '京沪高速线', count: 2 }]);
   assert.equal(all.railLineTrips, 2);
-  assert.equal(all.rail, 4);
+  assert.equal(all.rail, 5);
+  assert.deepEqual(all.missing.railLines.map(record => record.id), ['outside-only', 'no-route', 'stale']);
   const filtered = journeyStatistics(rows, { ...range, dateTo: '2024-03-01' });
   assert.deepEqual(filtered.railLines, [{ name: '京沪高速线', count: 1 }]);
   const longConnector = rail({ id: 'long-connector', service: 'G1', destination: '天津南', railRoute: { ...route,
@@ -220,6 +222,7 @@ test('railway footprints count each named line once per ridden section within th
   assert.deepEqual(journeyStatistics([longConnector], range).railLines, [{ name: '既有联络线', count: 1 }]);
 
   const dom = new JSDOM('<div id="root"></div>');
+  bindTestDialogs(dom.window);
   const root = dom.window.document.querySelector('#root');
   const unmount = mountStatistics(root, rows, { options: { ...range } });
   try {
@@ -236,6 +239,17 @@ test('railway footprints count each named line once per ridden section within th
     panel.querySelector('[data-stat-view="donut"]').click();
     assert.ok(panel.querySelector('.statistics-ring'));
     assert.equal(rankings[2].querySelector('[aria-pressed="true"]').dataset.statView, 'donut');
+    const coverage = panel.querySelector('[data-stat-missing="railLines"]');
+    assert.equal(coverage.textContent, '2 / 5 程已识别线路');
+    coverage.click();
+    const dialog = root.querySelector('.related-tickets-dialog[open]');
+    assert.equal(dialog.querySelector('h2').textContent, '未识别铁路线');
+    assert.deepEqual([...dialog.querySelectorAll('[data-action="view"]')].map(ticket => ticket.dataset.id).sort(),
+      ['no-route', 'outside-only', 'stale']);
+    dialog.querySelector('[data-close-related]').click();
+    applyStatisticsDate(root, '[data-stat-from]', '2024-03-02');
+    assert.equal(root.querySelector('[data-stat-missing="railLines"]'), null);
+    assert.equal(root.querySelector('[data-stat-complete="railLines"]').textContent, '1 / 1 程已识别线路');
   } finally {
     unmount();
     dom.window.close();

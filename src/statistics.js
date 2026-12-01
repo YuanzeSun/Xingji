@@ -18,11 +18,12 @@ const missingTitles = {
   railTravelTime: '无法计算火车在途时间',
   flightTravelTime: '无法计算飞机在途时间',
   railFare: '缺少火车票价',
-  flightFare: '缺少航班票价'
+  flightFare: '缺少航班票价',
+  railLines: '未识别铁路线'
 };
-function metricCoverage(count, total, metric, missing) {
+function metricCoverage(count, total, metric, missing, suffix = '') {
   if (!metric) return '';
-  const text = `${count} / ${total}`;
+  const text = `${count} / ${total}${suffix}`;
   if (!missing[metric]?.length) return `<span data-stat-complete="${metric}" tabindex="-1">${text}</span>`;
   return `<button type="button" class="text-button statistics-missing-link" data-stat-missing="${metric}"
     aria-label="${text}，查看${missingTitles[metric]}的票据" aria-haspopup="dialog">${text}</button>`;
@@ -99,7 +100,7 @@ export function mountStatistics(container, records, { options = {}, canEdit = ()
       : option ? `<label><input type="checkbox" data-stat-option="${option}" ${options[option] ? 'checked' : ''}/>${label}</label>` : '';
     const unidentified = unknownRankingMarkup(unknownLabel, statistics[unknown], statistics[unknownDetails], canEdit());
     const coverage = kind === 'rail-lines'
-      ? `<p class="statistics-coverage">${statistics.railLineTrips} / ${statistics.rail} 程已识别线路</p>` : '';
+      ? `<p class="statistics-coverage">${metricCoverage(statistics.railLineTrips, statistics.rail, 'railLines', statistics.missing, ' 程已识别线路')}</p>` : '';
     return `<section class="statistics-panel statistics-ranking" data-stat-ranking="${kind}"><header><h2>${title}</h2><span>${rows.length} ${unit}</span></header><div class="statistics-ranking-controls"><div class="statistics-view-picker" role="group" aria-label="${title}图表样式">${chooser}</div>${grouping}</div><div data-stat-plot>${rankingPlot(kind, view)}</div>${unidentified}${coverage}</section>`;
   }
   function render() {

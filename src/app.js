@@ -1278,6 +1278,12 @@ function railEditorSections(record) {
 }
 
 function focusMissingTicketField(form, record, metric) {
+  if (metric === 'railLines') {
+    const query = form.querySelector('[data-rail-lookup]');
+    query?.focus({ preventScroll: true });
+    query?.closest('.rail-lookup')?.scrollIntoView?.({ block: 'center' });
+    return;
+  }
   const key = { railMileage: 'railMileage', flightMileage: 'flightDistance', railFare: 'price', flightFare: 'price' }[metric];
   const useActual = metric === 'flightTravelTime' && !record.departureTime && !record.arrivalTime &&
     (record.actualDepartureTime || record.actualArrivalTime);
