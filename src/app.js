@@ -516,13 +516,14 @@ function bindRailReceipt(form, activeEditor) {
       }
       if (changes.railStanding) changes.seat = '';
       else if (changes.seat) changes.railStanding = false;
-      if (!Object.keys(changes).length) throw new Error('没有可填入的行程字段');
+      const fields = Object.keys(changes);
+      if (!fields.length) throw new Error('没有可填入的行程字段');
       const next = { ...draft, template: record.template, lookupValues: { ...draft.lookupValues } };
       if (lookupContext(draft) !== lookupContext({ ...next, ...changes })) clearLookupValues(next);
       Object.assign(next, changes);
-      for (const key of Object.keys(changes)) delete next.lookupValues[key];
-      next.lockedFields = [...new Set([...next.lockedFields, ...Object.keys(changes)])].sort();
-      markFieldSources(next, Object.keys(changes), 'pdf');
+      for (const key of fields) delete next.lookupValues[key];
+      next.lockedFields = [...new Set([...next.lockedFields, ...fields])].sort();
+      markFieldSources(next, fields, 'pdf');
       markFieldSources(next, JOURNEY_DATE_FIELDS.filter(key => changes[key]).map(key => key + 'Year'), 'pdf');
       applyTicketIdentity(next, identityHint, state.settings.profile, 'pdf');
       if (!draft.sources.some(item => item.kind === 'pdf' && item.label === '电子报销凭证')) next.sources = [...draft.sources, ...record.sources];

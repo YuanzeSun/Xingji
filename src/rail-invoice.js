@@ -2,7 +2,7 @@ import { journeyDate } from './journey-date.js';
 import { readRailSeatClasses } from './seat-classes.js';
 import { ELECTRONIC_RAIL_RECEIPT } from './rail-template.js';
 
-const compact = value => value.normalize('NFKC').replace(/\s+/g, '');
+const compact = value => value.replace(/\s+/g, '');
 
 export function normalizeRailInvoice(value) {
   if (!value) return undefined;
@@ -40,13 +40,15 @@ export function parseRailInvoicePage({ view: [left, bottom, right, top], items }
   const date = /^(\d{4})年(\d{1,2})月(\d{1,2})日$/.exec(compact(text(.61, .675, 0, .19)));
   const time = /^([01]?\d|2[0-3]):([0-5]\d)开$/.exec(compact(text(.61, .675, .19, .34)));
   const seatText = compact(text(.61, .675, .34, .6));
+  const seatClassText = text(.61, .675, .6);
   const carriage = /^(\d{1,3})车/.exec(seatText)?.[1] || '';
-  const railStanding = seatText.includes('无座') || compact(text(.61, .675, .6)).includes('无座');
+  const railStanding = seatText.includes('无座') || compact(seatClassText).includes('无座');
   const seat = railStanding ? '' : /^(\d{1,3}[A-Z]?)(?:号)?([上中下]铺?)?$/i
     .exec(seatText.replace(/^\d{1,3}车/, ''))?.slice(1).filter(Boolean).join('号') || '';
-  const [seatClass = ''] = readRailSeatClasses(text(.61, .675, .6));
-  const fare = /^(票价|退票(?:手续)?费):?[¥￥]?([\d,]+(?:\.\d{1,2})?)$/.exec(compact(text(.52, .59, 0, .34)));
-  const price = fare?.[2]?.replaceAll(',', '') || '';
+  const [seatClass = ''] = readRailSeatClasses(seatClassText);
+  const [, fareLabel, amount = ''] = /^(票价|退票(?:手续)?费):?¥?([\d,]+(?:\.\d{1,2})?)$/
+    .exec(compact(text(.52, .59, 0, .34))) || [];
+  const price = amount.replaceAll(',', '');
   const ticketMarks = compact(text(.52, .59, .34, .6)) === '学' ? [{ text: '学', shape: 'plain' }] : [];
   const passenger = text(.39, .45, .28, .66);
   const identityHint = compact(text(.39, .45, 0, .28));
@@ -61,7 +63,7 @@ export function parseRailInvoicePage({ view: [left, bottom, right, top], items }
   const [, year, month, day] = date;
   const departureDate = journeyDate(year + '-' + month.padStart(2, '0') + '-' + day.padStart(2, '0'));
   return {
-    type: 'rail', template: fare[1] === '票价' ? ELECTRONIC_RAIL_RECEIPT : 'rail-refund-receipt',
+    type: 'rail', template: fareLabel === '票价' ? ELECTRONIC_RAIL_RECEIPT : 'rail-refund-receipt',
     origin, destination, originCode, destinationCode, service, departureDate,
     departureTime: time[1].padStart(2, '0') + ':' + time[2], carriage, seat, seatClass, railStanding,
     price, ticketMarks, passenger: passenger.includes('*') ? '' : passenger, identityHint, railInvoice: { electronicTicketNumber }
