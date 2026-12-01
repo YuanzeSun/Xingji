@@ -114,6 +114,36 @@ test('new prefixes pass the lookup and snapshot checks, including combined numbe
   }
 });
 
+test('a RailGo timetable without run dates can still supply independently matched track geometry', async () => {
+  const ticket = record({ service: 'G749', departureDate: '2026-07-13', destination: '南京南' });
+  const query = railQuery(ticket);
+  const main = payload({ numberFull: ['G749'], rundays: [] });
+  const north = [116.38, 39.87], south = [118.80, 31.97], calls = [];
+  const track = { success: true, data: {
+    stations: [{ 北京南: north }, { 南京南: south }],
+    train: { '北京南-南京南': { index: 1, line: [north, [117, 35], south] } }
+  } };
+  const lookup = (mainData, mapData) => lookupRailDetails(query, { fetcher: async url => {
+    const { pathname } = new URL(url);
+    calls.push(pathname);
+    if (pathname.endsWith('/getTrainMain')) return Response.json(mainData);
+    if (pathname.endsWith('/mapLine')) return Response.json(mapData);
+    return new Response(null, { status: 404 });
+  } });
+  const result = await lookup(main, track);
+  assert.deepEqual(result.railRoute.stops.map(stop => stop.name), ['北京南', '南京南']);
+  assert.match(result.timetableError, /未提供开行日期/);
+  assert.equal(result.railJourney, undefined);
+  assert.equal(result.railModel, undefined);
+  assert.equal(calls.some(path => path.endsWith('/query') || path.endsWith('/getCoachPic')), false);
+
+  const mismatchedTrack = { ...track, data: { ...track.data, stations: [...track.data.stations].reverse() } };
+  await assert.rejects(lookup(main, mismatchedTrack), /未提供开行日期/);
+  calls.length = 0;
+  await assert.rejects(lookup(payload({ numberFull: ['G2'], rundays: [] }), track), /未确认所查车次/);
+  assert.deepEqual(calls, ['/api/v2/getTrainMain']);
+});
+
 test('a renumbered old train can save its reference geometry without a matching historical timetable', async () => {
   const ticket = record({ service: 'T47', departureDate: '2026-09-24', origin: '北京', destination: '齐齐哈尔' });
   const stations = [{ 北京: [116.42, 39.90] }, { 齐齐哈尔: [124.00, 47.34] }];

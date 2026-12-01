@@ -62,7 +62,11 @@ export function railDetails(payload, query, queriedAt = new Date().toISOString()
   const stop = row.timetable[from];
   if (!Number.isInteger(stop.day) || stop.day < 0 || stop.day > 7 || !railTime(stop.depart)) throw new Error('无法确认该站的发车日期，未填入');
   const rundays = row.rundays;
-  if (!Array.isArray(rundays) || !rundays.length) throw new Error('RailGo 返回了时刻表，但未提供开行日期，未填入');
+  if (!Array.isArray(rundays) || !rundays.length) {
+    throw Object.assign(new Error('RailGo 返回了时刻表，但未提供开行日期，未填入时刻表'), {
+      hasUndatedTimetable: Array.isArray(rundays) && from < to
+    });
+  }
   const offset = railDepartureDay(stop.day, railTime(stop.arrive), railTime(stop.depart));
   if (!rundays.includes(query.date)) throw railRunDayError('RailGo 未确认查询日期开行，未填入', rundays, query, offset);
   const startDate = runDateLabel(query.date);

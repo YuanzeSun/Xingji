@@ -196,7 +196,7 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
       const { result } = dataset;
       const fieldDates = Object.fromEntries(RAIL_UNIT_FIELDS.map(key => [key, result.railJourney && railLookupDataDate(result.railJourney, key)]));
       const unitsDate = RAIL_UNIT_FIELDS.some(key => changes[key]) && result.railJourney?.timetableReference?.unitsDate;
-      const label = `${name}（资料日期 ${dataDate}${unitsDate ? '，担当单位 ' + calendarDate(unitsDate) : ''}）`;
+      const label = dataDate ? `${name}（资料日期 ${dataDate}${unitsDate ? '，担当单位 ' + calendarDate(unitsDate) : ''}）` : name;
       applyResult(changes, { kind, label, dataDate, fieldDates });
       const updated = Object.keys(changes)
         .filter(key => key !== 'railJourney' || timetableChanged)

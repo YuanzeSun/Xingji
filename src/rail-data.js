@@ -146,7 +146,7 @@ export async function lookupRailDetails(query, { fetcher = globalThis.fetch, sig
     });
     result = railDetails(payload, query, undefined, { allowReference });
   } catch (error) {
-    if (signal?.aborted || !renumbering || previousRoute) throw error;
+    if (signal?.aborted || !enrich || previousRoute || !(renumbering || error?.hasUndatedTimetable)) throw error;
     timetableError = error;
     result = { query };
   }

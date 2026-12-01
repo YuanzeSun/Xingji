@@ -68,9 +68,9 @@ export function mergeRailLookups(record, datasets) {
 }
 
 export function railLookupSource(dataset) {
-  const { result, startDate } = dataset;
+  const { result } = dataset;
   const journey = result.railJourney;
   const kind = journey ? railTimetableSource(journey) : 'rail-lookup';
-  const date = journey ? railLookupDataDate(journey) : startDate || result.query.boardingDate;
+  const date = journey ? railLookupDataDate(journey) : '';
   return { kind, date, name: railSourceName(kind) };
 }
