@@ -1,5 +1,6 @@
 import { STATIONS, AIRPORTS } from './data/location-reference.js';
 import { AIRPORT_LABELS } from './data/airport-labels.js';
+import { AIRPORT_NAME_SUPPLEMENTS } from './data/airport-name-supplements.js';
 import { AIRPORT_TIMEZONES } from './data/airport-timezones.js';
 import {AIRPORT_SERVICE_CITIES} from './data/airport-cities.js';
 import {AIRPORT_CITY_ASSOCIATIONS,AIRPORT_CITY_ALIASES} from './data/airport-city-associations.js';
@@ -35,8 +36,9 @@ for (const [code, municipality, country, english, aliases] of AIRPORTS) {
   const city = AIRPORT_SERVICE_CITIES[code] || chineseCities.get(key(municipality)) || INTERNATIONAL_CITIES[municipality] || '';
   const cities = AIRPORT_CITY_ASSOCIATIONS[code] || (city ? [city] : []);
   const local = localized.get(code);
-  const names = [...(labels[code] || []), ...(local?.aliases || []), english, ...aliases.split('|')].filter(Boolean);
-  const fullName = labels[code]?.[1] || local?.fullName || names.find(name => /机场$/.test(name)) || english;
+  const supplements = AIRPORT_NAME_SUPPLEMENTS[code] || [];
+  const names = [...(labels[code] || []), ...(local?.aliases || []), ...supplements, english, ...aliases.split('|')].filter(Boolean);
+  const fullName = labels[code]?.[1] || local?.fullName || supplements[0] || names.find(name => /机场$/.test(name)) || english;
   const name = labels[code]?.[0] || (['CN', 'HK', 'MO', 'TW'].includes(country) ? fullName.replace(/(?:国际)?机场$/, '') : english);
   const chineseFullName = /\p{Script=Han}/u.test(fullName) ? fullName : '';
   airports.set(code, { id: code, code, name, fullName: fullName || english, city, cities, municipality, country, englishName: english, chineseFullName, chineseName: chineseFullName.replace(/(?:国际)?机场$/, '') });

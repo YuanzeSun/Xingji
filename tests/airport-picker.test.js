@@ -22,6 +22,19 @@ test('suggestions retain Chinese, English, aliases and city lookup without guess
   assert.notEqual(resolvePlace({ type:'flight', origin:'北京' }, 'origin').status, 'matched');
 });
 
+test('airport-specific Chinese aliases resolve without treating the city as an airport', () => {
+  for (const [name, code] of [
+    ['纽约肯尼迪国际', 'JFK'], ['纽约纽瓦克国际', 'EWR'], ['洛杉矶伯班克', 'BUR'],
+    ['伦敦盖特维克', 'LGW'], ['大阪伊丹', 'ITM'], ['札幌丘珠', 'OKD']
+  ]) {
+    assert.equal(searchAirports(name)[0]?.code, code, name);
+    assert.equal(resolvePlace({ type:'flight', origin:name }, 'origin').code, code, name);
+  }
+  assert.equal(searchAirports('EWR')[0].chineseFullName, '纽瓦克自由国际机场');
+  assert.notEqual(resolvePlace({ type:'flight', origin:'纽约' }, 'origin').status, 'matched');
+  assert.notEqual(resolvePlace({ type:'flight', origin:'大阪' }, 'origin').status, 'matched');
+});
+
 function picker() {
   const dom = new JSDOM('<label class="field"><span>出发机场</span><span class="airport-picker"><input name="origin"><span role="listbox" hidden></span></span></label>');
   const { window } = dom, input = window.document.querySelector('input'), list = window.document.querySelector('[role="listbox"]'), chosen = [];
