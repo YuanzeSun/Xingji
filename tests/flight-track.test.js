@@ -87,21 +87,21 @@ test('sunrise and sunset follow track bends and the date line without connecting
   assert.deepEqual(routeSolarEvents(coordinates, NaN, time('14:00')), []);
 });
 
-test('ticket details toggle other tracks and reference airways on the same map', async t => {
+test('ticket details toggle reference airways over the current flight track', async t => {
   const dom = new JSDOM('<section class="flight-track"></section>', { pretendToBeVisual: true });
   const container = dom.window.document.querySelector('section');
-  const track = (id, service, lat) => ({ id, type: 'flight', service, departureDate: '2026-11-28', flightTrack: {
-    flightStr: `${service}_PEK_SHA_2026-11-28_0`, queriedAt: '2026-11-28T00:00:00Z',
-    segments: [[[118, lat], [118.5, lat], [119, lat]]]
-  } });
+  const record = { id: 'current', type: 'flight', service: 'CA123', departureDate: '2026-11-28', flightTrack: {
+    flightStr: 'CA123_PEK_SHA_2026-11-28_0', queriedAt: '2026-11-28T00:00:00Z',
+    segments: [[[118, 30], [118.5, 30], [119, 30]]]
+  } };
   t.mock.method(globalThis, 'fetch', async () => Response.json([
     ['V12', [118.2, 30], [118.5, 30], 1], ['V12', [118.5, 30], [118.8, 30], 1]
   ]));
-  const unmount = mountFlightTrack(container, track('current', 'CA123', 30), { matchingTracks: [track('other', 'CA456', 30.1)] });
+  const unmount = mountFlightTrack(container, record, { referenceAirways: true });
   t.after(() => { unmount(); dom.window.close(); });
-  const toggle = container.querySelector('[data-flight-track-compare]');
+  const toggle = container.querySelector('[data-flight-track-airways]');
   const layer = container.querySelector('.flight-reference-airways');
-  const other = container.querySelector('.flight-inline-other-tracks');
+  assert.ok(container.querySelector('[data-flight-airspace-control]'));
   assert.equal(toggle.checked, false);
   assert.equal(layer.style.display, 'none');
   const svg = container.querySelector('svg[tabindex]'), viewport = svg.getAttribute('viewBox');
@@ -109,12 +109,11 @@ test('ticket details toggle other tracks and reference airways on the same map',
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(layer.children.length, 1);
   assert.equal(layer.querySelector('path').getAttribute('d').split('L').length, 3);
-  assert.match(other.textContent, /CA456/);
+  assert.equal(container.querySelector('.flight-track-line').children.length, 1);
   assert.equal(svg.getAttribute('viewBox'), viewport);
   assert.equal(container.querySelector('dialog'), null);
   toggle.click();
   assert.equal(layer.style.display, 'none');
-  assert.equal(other.style.display, 'none');
 });
 
 test('flight track queries run in the editor and saved tracks replay in details', async () => {

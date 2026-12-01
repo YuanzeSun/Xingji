@@ -100,7 +100,8 @@ export function mountRailPlayground(root, records) {
   let network, drawing, mode = 'footprint', endpoints = [], routePoints, search, iterator, options = [];
   const footprintStatus = rides.length ? `${saved.length} / ${rides.length} 程已收录铁路线` : '';
   function updateStatus() {
-    status.textContent = !network ? '正在加载铁路底图…' : mode === 'footprint' ? footprintStatus : '按铁路走向推算，合并相近线路';
+    status.textContent = !network ? '正在加载铁路底图…' : mode === 'footprint' ? footprintStatus : '';
+    status.hidden = !status.textContent;
   }
   function viewportFor(width, height) {
     let [[left, top], [right, bottom]] = countryBounds;

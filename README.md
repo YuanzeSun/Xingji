@@ -34,13 +34,13 @@
 
 ![火车票详情、含跨日虚线和日出日落标识的时间轴、时刻表和沿线地表海拔](docs/images/rail-ticket-details.jpg)
 
-![登机牌详情、联程时间轴和叠加参考航路与航点的示例航迹](docs/images/boarding-pass-details.jpg)
+![登机牌详情、联程时间轴和本次航迹与参考航路对照](docs/images/boarding-pass-details.jpg)
 
 ### 行程地图与路线播放
 
 ![行程地图显示真实航迹与铁路线，并按行程顺序播放](docs/images/journey-map-playback.gif)
 
-![同一航线的参考航路、实际航迹、飞行情报区和区域管制区](docs/images/flight-route-tracks.jpg)
+![同一航线的参考航路、实际航迹与相关机票](docs/images/flight-route-tracks.jpg)
 
 ![G21 铁路线路、晨昏线与沿线海拔剖面联动播放](docs/images/rail-route-playback.gif)
 

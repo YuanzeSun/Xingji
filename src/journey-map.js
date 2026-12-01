@@ -39,7 +39,6 @@ export function mountJourneyMap(container, records, { icon, onViewTicket, option
     });
     const railway = options.layers.includes('railway');
     const flightTracks = options.layers.includes('flight-track');
-    const flightVisible = flightTracks || options.layers.includes('flight') || options.layers.includes('airway');
     if (railway && railState?.year !== year) {
       const data = savedRailwayNetwork(visibleRecords);
       railState = { year, data, geometry: railwayGeometry(data) };
@@ -48,7 +47,7 @@ export function mountJourneyMap(container, records, { icon, onViewTicket, option
     const networks = [];
     if (options.layers.includes('rail')) networks.push(journeyNetwork(visibleRecords, { type: 'rail', deduplicate: false }));
     if (flightTracks) networks.push(journeyNetwork(visibleRecords, { type: 'flight', flightTracks: true }));
-    else if (flightVisible) networks.push(journeyNetwork(visibleRecords, { type: 'flight', deduplicate: options.layers.includes('airway') }));
+    else if (options.layers.includes('flight') || options.layers.includes('airway')) networks.push(journeyNetwork(visibleRecords, { type: 'flight', deduplicate: options.layers.includes('airway') }));
     const network = { nodes: networks.flatMap(part => part.nodes), routes: networks.flatMap(part => part.routes) };
     const savedRoutes = railway ? railState.data.routes : [];
     const railMapped = savedRoutes.reduce((count, row) => count + row.records.length, 0);
@@ -91,7 +90,9 @@ export function mountJourneyMap(container, records, { icon, onViewTicket, option
     container.innerHTML = `<div class="journey-map-layout"><section class="map-card" aria-label="行程地图"><div class="journey-map-toolbar">${layerControls}<div class="map-year-actions"><label class="map-year"><span class="visually-hidden">地图年份</span><select data-map-year aria-label="地图年份"><option value="all">全部年份</option>${years.map(year => `<option ${options.year === year ? 'selected' : ''}>${year}</option>`).join('')}${departureYears.has('') ? `<option value="unknown" ${options.year === 'unknown' ? 'selected' : ''}>日期未知</option>` : ''}</select></label>${playbackScope ? `<button type="button" class="map-playback-button" data-map-playback-button ${trips.length ? '' : 'disabled'}>播放${playbackScope}</button>` : ''}</div></div><div class="map-frame">${bitmap ? '<canvas class="map-base-canvas" aria-hidden="true"></canvas>' : ''}<svg class="journey-map-canvas" tabindex="0" role="group" aria-label="行程地图，可拖动或使用方向键移动，用加减键缩放">${bitmap ? '' : background()}<g class="map-graticule">${grid}</g><g class="map-real-tracks" aria-hidden="true"></g><g class="map-routes"></g><g class="map-playback" aria-hidden="true"></g><g class="map-nodes"></g><g class="map-labels" aria-hidden="true"></g><g class="map-rail-line-names" aria-hidden="true"></g></svg>${playbackScope ? '<p class="map-playback-status" data-map-playback-status role="status" hidden></p>' : ''}<div class="map-controls"><button data-map-zoom="in" aria-label="放大地图" title="放大">＋</button><button data-map-zoom="out" aria-label="缩小地图" title="缩小">−</button><button data-map-fit aria-label="显示全部路线" title="显示全部路线">${icon('map')}</button></div>${!hasGeometry ? '<div class="map-empty"><strong>' + emptyMessage + '</strong></div>' : ''}<div class="map-legend">${layers.filter(([value]) => options.layers.includes(value)).map(([value, label]) => `<span class="${value === 'airway' ? 'flight airway' : value === 'flight-track' ? 'map-flight-track' : value}">${label}</span>`).join('')}</div></div><div class="map-totals"><span><strong>${mapped}</strong>行程</span><span><strong>${routeCount}</strong>路线</span><span><strong>${geometry.nodes.length}</strong>地点</span></div></section></div>`;
     if (railway) {
       const { records, unmatched, failed } = railState.data;
-      container.querySelector('.map-totals').insertAdjacentHTML('afterend', `<div class="map-railway-status"><span>铁路 <strong>${railMapped} / ${records.length}</strong> 已匹配</span><span><strong>${unmatched.length}</strong>未匹配</span><span><strong>${failed.length}</strong>加载失败</span></div>`);
+      if (unmatched.length || failed.length) {
+        container.querySelector('.map-totals').insertAdjacentHTML('afterend', `<div class="map-railway-status"><span>铁路 <strong>${railMapped} / ${records.length}</strong> 已匹配</span><span><strong>${unmatched.length}</strong>未匹配</span><span><strong>${failed.length}</strong>加载失败</span></div>`);
+      }
       container.querySelector('.map-card').classList.add('is-railway');
       const showInference = savedRoutes.some(({ route }) => route.source);
       const showRailGo = !showInference || savedRoutes.some(({ route }) => !route.source);
@@ -101,7 +102,7 @@ export function mountJourneyMap(container, records, { icon, onViewTicket, option
     }
     const svg = container.querySelector('.journey-map-canvas'), frame = container.querySelector('.map-frame');
     let airspace;
-    if (flightVisible) {
+    if (flightTracks) {
       container.querySelector('.map-year-actions').insertAdjacentHTML('afterbegin', flightAirspaceControls);
       airspace = bindFlightAirspace(container.querySelector('[data-flight-airspace-control]'), svg.querySelector('.map-real-tracks'), options.airspace ??= {});
     }

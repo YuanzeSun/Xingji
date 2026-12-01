@@ -116,7 +116,7 @@ test('the railway layer renders saved tracks and labels for the selected year', 
     year.value = '2025';
     year.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
     assert.ok(root.querySelector('.map-track'));
-    assert.match(root.querySelector('.map-railway-status').textContent, /1 \/ 1/);
+    assert.equal(root.querySelector('.map-railway-status'), null);
     assert.ok(root.querySelector('[data-rail-line-name="示例铁路"]'));
     assert.equal(root.querySelectorAll('.map-route').length, 0);
   } finally {
@@ -135,17 +135,19 @@ test('map layers overlay railways with bidirectional air routes by default and e
   const count=()=>new Set([...root.querySelectorAll('.map-route')].map(path=>path.dataset.mapRoute)).size;
   const selected=()=>[...root.querySelectorAll('[data-map-layer][aria-pressed="true"]')].map(button=>button.dataset.mapLayer).sort();
   const click=layer=>root.querySelector(`[data-map-layer="${layer}"]`).click();
+  const airspace=()=>root.querySelector('[data-flight-airspace-control]');
   try{
     assert.ok(root.querySelector('.map-track'));
-    assert.deepEqual(selected(),['airway','railway']);assert.equal(count(),1);
+    assert.deepEqual(selected(),['airway','railway']);assert.equal(count(),1);assert.equal(airspace(),null);
     assert.equal(root.querySelector('.map-totals strong').textContent,'6');assert.equal(root.querySelectorAll('.map-legend span').length,2);
-    click('flight');assert.deepEqual(selected(),['flight','railway']);assert.equal(count(),4);assert.ok(root.querySelector('.map-track'));
+    click('flight-track');assert.ok(airspace());
+    click('flight');assert.deepEqual(selected(),['flight','railway']);assert.equal(count(),4);assert.ok(root.querySelector('.map-track'));assert.equal(airspace(),null);
     assert.equal(new Set([...root.querySelectorAll('.map-route')].map(path=>path.getAttribute('d'))).size,4);
     click('rail');assert.deepEqual(selected(),['flight','rail']);assert.equal(count(),6);assert.equal(root.querySelector('.map-track'),null);
     click('airway');assert.deepEqual(selected(),['airway','rail']);assert.equal(count(),3);
     click('railway');assert.deepEqual(selected(),['airway','railway']);assert.ok(root.querySelector('.map-track'));
     const year=root.querySelector('[data-map-year]');year.value='2025';year.dispatchEvent(new dom.window.Event('change',{bubbles:true}));
-    assert.match(root.querySelector('.map-railway-status').textContent, /0 \/ 0/);
+    assert.equal(root.querySelector('.map-railway-status'), null);
     assert.equal(count(),1);assert.equal(root.querySelector('.map-totals strong').textContent,'1');assert.equal(root.querySelector('.map-track'),null);
     click('airway');click('railway');assert.deepEqual(selected(),[]);assert.equal(count(),0);assert.match(root.querySelector('.map-empty').textContent,/请选择/);
     assert.equal(root.querySelectorAll('.map-legend span').length,0);assert.equal(JSON.stringify(rows),before);
