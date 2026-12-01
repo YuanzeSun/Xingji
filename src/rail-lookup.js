@@ -56,7 +56,6 @@ export function railLookupMarkup(record) {
         <button class="text-button rail-query-link" type="button" data-rail-show-timetable aria-controls="rail-lookup-result" hidden>查看时刻表</button>
         <button class="text-button rail-query-link" type="button" data-rail-retry-date hidden></button>
       </div>
-      <details class="rail-lookup-warnings" data-rail-lookup-warnings hidden><summary>查看未补全原因</summary><p></p></details>
       <div data-rail-review hidden></div>
       <div class="code-consistency" data-rail-reference role="status" aria-live="polite" ${reference ? '' : 'hidden'}>${reference}</div>
       <details class="rail-query-date">
@@ -87,7 +86,6 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
   const infer = section.querySelector('[data-rail-infer]');
   const resultBox = form.querySelector('[data-rail-result]'), preview = resultBox.querySelector('[data-rail-journey-preview]');
   const showTimetable = section.querySelector('[data-rail-show-timetable]'), resultHeading = resultBox.querySelector('h3');
-  const warnings = section.querySelector('[data-rail-lookup-warnings]'), warningText = warnings.querySelector('p');
   const removeRoute = form.querySelector('[data-remove-rail-route]');
   const referenceBox = section.querySelector('[data-rail-reference]');
   const diagnostics = section.querySelector('[data-rail-diagnostics]'), responses = section.querySelector('[data-rail-responses]');
@@ -113,12 +111,7 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
     retry.hidden = true;
     responses.replaceChildren();
   };
-  const showFeedback = (messages, failures = [], collapseFailures = false) => {
-    warnings.hidden = !collapseFailures || !failures.length;
-    warnings.open = false;
-    warningText.textContent = warnings.hidden ? '' : failures.join('\n');
-    status.textContent = [...messages, ...(warnings.hidden ? failures : [])].filter(Boolean).join('\n');
-  };
+  const showFeedback = messages => { status.textContent = messages.filter(Boolean).join('\n'); };
   const renderResult = () => {
     const record = getRecord();
     const markup = railJourneyMarkup(record);
@@ -216,9 +209,8 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
       dataset.result.railElevationUnavailable && '沿线海拔未查询到',
       dataset.result.partial && '部分附加资料暂不可用']);
     const names = [...new Set((route?.lineLabels || []).map(item => item.name))];
-    const timetableFound = !resultBox.hidden && datasets.some(({ result }) => result.railJourney);
     showFeedback([...summaries,
-      railRouteReferenceLabel(route), names.length && '线路：' + names.join('、'), ...notices], failed, timetableFound);
+      railRouteReferenceLabel(route), names.length && '线路：' + names.join('、'), ...notices, ...failed]);
   }
 
   function reviewResults(datasets, trigger, failed = []) {
@@ -237,7 +229,7 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
     }).join('')}<div class="button-row"><button class="button secondary small" type="button" data-rail-review-cancel>取消查询结果</button><button class="button primary small" type="button" data-rail-review-apply>应用所选</button></div>`;
     reviewBox.hidden = false;
     reviewBox.querySelector('h3').focus();
-    showFeedback(['请核对差异。', ...datasets.map(bureauNotice)], failed, true);
+    showFeedback(['请核对差异。', ...datasets.map(bureauNotice), ...failed]);
   }
 
   function clearReview() {
@@ -270,7 +262,19 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
     for (const field of Object.keys(changes)) if (!['railJourney','railRoute'].includes(field)) filled.set(field, getRecord()[field]);
     appliedTrip = tripStamp();
   };
-  async function query(automatic, trigger) {
+  function startRequest(timeout, load) {
+    if (!canStart()) return;
+    request = new AbortController();
+    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(timeout)]);
+    refresh();
+    const pending = load(signal).finally(() => {
+      request = undefined;
+      if (isMounted()) refresh();
+    });
+    onPending?.(pending);
+  }
+
+  async function query(automatic, trigger, signal) {
     const provider = trigger.dataset.railProvider;
     const includeRailGo = !provider;
     const trip = tripStamp(), selectedDate = date.value;
@@ -281,10 +285,7 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
     if (includeRailGo && !automatic && trigger !== retry) kinds.push(...Object.keys(RAIL_TIMETABLE_REFERENCES));
     const isCurrent = () => canApply(trip) && (!includeRailGo || selectedDate === date.value) &&
       getRecord().departureTime === departureTime;
-    request = new AbortController();
     try {
-      const signal = AbortSignal.any([request.signal, AbortSignal.timeout(40000)]);
-      refresh();
       showFeedback([provider ? `正在查询 ${railSourceName(provider)}…` : '正在查询时刻、担当单位与列车资料…']);
       const railGoQuery = includeRailGo ? railQuery(record, startDate) : null;
       let referenceQuery;
@@ -349,28 +350,29 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
         if (diagnosticsTrip === tripStamp()) diagnostics.hidden = false;
         else if (diagnosticsTrip) clearDiagnostics();
       }
-      request = undefined;
-      if (isMounted()) refresh();
     }
   }
-  function startQuery(automatic = false, trigger = button) {
-    if (!canStart()) return;
-    const pending = query(automatic, trigger);
-    onPending?.(pending);
-  }
-  async function calculate() {
+  const startQuery = (automatic = false, trigger = button) =>
+    startRequest(40000, signal => query(automatic, trigger, signal));
+  async function calculate(signal) {
     const record = getRecord(), journey = record.railJourney, trip = tripStamp();
-    request = new AbortController();
-    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(45000)]);
-    refresh();
     infer.textContent = '正在推算…';
     showFeedback(['正在按时刻表匹配铁路线路…']);
     try {
-      const route = await inferRoute(record, { signal });
+      const { route, mileageWarnings } = await inferRoute(record, { signal });
       if (!isMounted()) return;
       if (!canApply(trip) || getRecord().railJourney !== journey || getRecord().railRoute) {
         showFeedback([staleQueryMessage]);
         return;
+      }
+      if (mileageWarnings.length) {
+        const details = mileageWarnings.map(({ from, to, length, mileage }) =>
+          `${from} → ${to}：推算 ${length.toFixed(1)} km，时刻表 ${mileage.toFixed(1)} km`);
+        const message = ['推算里程与时刻表差异较大，仍要采用这条参考线路吗？', ...details].join('\n');
+        if (!form.ownerDocument.defaultView.confirm(message)) {
+          showFeedback(['已取消，未填入推算线路。']);
+          return;
+        }
       }
       applyResult({ railRoute: route }, { kind: RAIL_TIMETABLE_ROUTE, label: '按时刻表推算' });
       showFeedback(['已推算参考线路，保存后生效。']);
@@ -378,14 +380,11 @@ export function bindRailLookup(form, { getRecord, canQuery, apply, lookup = look
       if (isMounted()) showFeedback([trip === tripStamp() ? '未能推算铁路线 · ' +
         (error.name === 'TimeoutError' ? '查询超时' : error.message) : staleQueryMessage]);
     } finally {
-      request = undefined;
-      if (isMounted()) { infer.textContent = '推算铁路线'; refresh(); }
+      if (isMounted()) infer.textContent = '推算铁路线';
     }
   }
   const inferOnClick = () => {
-    if (infer.disabled || !canStart()) return;
-    const pending = calculate();
-    onPending?.(pending);
+    if (!infer.disabled) startRequest(45000, calculate);
   };
   const queryOnClick = () => startQuery();
   const querySuggestedDate = () => {

@@ -1,9 +1,8 @@
-import { distanceKm } from './geo.js';
 import { candidateRailLines, loadRailGeometries, railLineCatalog, railStationCatalog } from './rail-line-names.js';
 import { railJourneyMatches, railJourneyRange } from './rail-journey.js';
 import { railGcj02Point } from './rail-projection.js';
 import { isRailCoordinate, normalizeRailRoute, railStationKey, RAIL_TIMETABLE_ROUTE } from './rail-route-snapshot.js';
-import { railRoutingGraph, routeTimetable } from './rail-routing-graph.js';
+import { isHighSpeedRailName, railRoutingGraph, routeTimetable } from './rail-routing-graph.js';
 import { queryRailElevation } from './rail-elevation.js';
 
 const regularModel = /^CR200J/i;
@@ -38,7 +37,7 @@ async function fetchJunctions(point, { fetcher, signal }) {
     const path = [...way.children].filter(child => child.tagName === 'nd').map(node => nodeById.get(node.getAttribute('ref')));
     if (path.length < 2 || path.some(index => index === undefined)) continue;
     const name = tags['name:zh'] || tags.name || '';
-    const high = tags.highspeed === 'yes' || /高速|客专|客运专线|城际/.test(name) || Number(tags.maxspeed) >= 200;
+    const high = tags.highspeed === 'yes' || isHighSpeedRailName(name) || Number(tags.maxspeed) >= 200;
     routes.push([name, Number(high), ...path]);
   }
   return [stations, points, routes];
@@ -72,7 +71,8 @@ function inferredGeometry(legs, stops) {
       if (name && length >= 3) lineLabels.push({ name, coordinates: railGcj02Point(points[Math.floor((from + end) / 2)]) });
       from = end;
     }
-    return points.map(railGcj02Point).filter((point, i, all) => !i || point.join(',') !== all[i - 1].join(','));
+    return points.map(railGcj02Point).filter(([lon, lat], i, all) =>
+      !i || lon !== all[i - 1][0] || lat !== all[i - 1][1]);
   });
   return {
     segments, lineLabels, stops: stops.map(({ station }, i) => ({
@@ -99,7 +99,7 @@ export async function inferRailRoute(record, { fetcher = globalThis.fetch, signa
   const high = /^[GDC]/i.test(record.service) && !regularModel.test(record.railModel || '');
   const junctions = [local];
   let result = calculateRoute(stops, stations, lines, junctions, high);
-  if (!result.legs && result.reason !== '线路里程与时刻表差异较大' && typeof DOMParser === 'function') {
+  if (!result.legs && typeof DOMParser === 'function') {
     // Fetch small areas around the missing transfer instead of downloading a national rail graph.
     const positions = result.failed.flatMap(name => (result.points.get(name) || []).slice(-1));
     const tiles = await Promise.all(positions.map(point => fetchJunctions(point, options).catch(() => null)));
@@ -117,5 +117,5 @@ export async function inferRailRoute(record, { fetcher = globalThis.fetch, signa
   });
   const elevation = await queryRailElevation(route.segments, options).catch(() => undefined);
   signal?.throwIfAborted();
-  return elevation ? { ...route, elevation } : route;
+  return { route: elevation ? { ...route, elevation } : route, mileageWarnings: result.mileageWarnings };
 }

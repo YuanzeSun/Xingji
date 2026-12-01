@@ -5,7 +5,7 @@ import { railStationKey } from './rail-route-snapshot.js';
 const CELL = .008;
 const cell = value => Math.floor(value / CELL);
 const interpolate = (a, b, t) => [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
-const highSpeed = name => /高速|客专|客运专线|城际/.test(name);
+export const isHighSpeedRailName = name => /高速|客专|客运专线|城际/.test(name);
 
 function indexPoint(index, point, item) {
   const key = cell(point[0]) + ',' + cell(point[1]);
@@ -34,12 +34,13 @@ export function railRoutingGraph(lines, junctions, vicinity) {
     if (a === b) return;
     const edge = { name, high, length: distanceKm(a.point, b.point), transfer };
     a.links.set(b, edge); b.links.set(a, edge);
+    return edge;
   }
   for (const { name, segments } of lines) for (const line of segments) {
-    const high = highSpeed(name);
+    const high = isHighSpeedRailName(name);
     let previous;
     for (let i = 1; i < line.length; i++) {
-      const [from, to] = [line[i - 1], line[i]];
+      const from = line[i - 1], to = line[i];
       if (!vicinity(from) && !vicinity(to)) { previous = undefined; continue; }
       if (!previous) previous = add(from);
       if (i === 1) endpoints.push(previous);
@@ -74,21 +75,21 @@ export function railRoutingGraph(lines, junctions, vicinity) {
   // Connect two data sources only where consecutive OSM vertices follow the same track.
   for (const [, points, ways] of junctions) {
     const nodes = points.map(point => vicinity(point) ? add(point) : null);
-    const matches = new Map();
+    const matches = [new Map(), new Map()];
+    const match = (vertex, high) => {
+      const cache = matches[Number(high)];
+      if (!cache.has(vertex)) cache.set(vertex, nearest(vertex.point, high));
+      return cache.get(vertex);
+    };
     for (const [name, highFlag, ...path] of ways) {
       const high = Boolean(highFlag);
-      const match = vertex => {
-        if (!matches.has(vertex)) matches.set(vertex, new Map());
-        const options = matches.get(vertex);
-        if (!options.has(high)) options.set(high, nearest(vertex.point, high));
-        return options.get(high);
-      };
       for (let i = 1; i < path.length; i++) {
         const a = nodes[path[i - 1]], b = nodes[path[i]];
         if (!a || !b) continue;
-        link(a, b, name, high);
-        const start = match(a), end = match(b), length = a.links.get(b)?.length;
-        if (!length || length < .009 || !start || !end || start.edge.name !== end.edge.name ||
+        const length = link(a, b, name, high)?.length;
+        if (!length || length < .009) continue;
+        const start = match(a, high), end = match(b, high);
+        if (!start || !end || start.edge.name !== end.edge.name ||
             distanceKm(start.position, end.position) < .75 * length ||
             distanceKm(interpolate(a.point, b.point, .5), interpolate(start.position, end.position, .5)) > .034) continue;
         for (const [vertex, target] of [[a, start], [b, end]]) {
@@ -171,12 +172,12 @@ function stationAnchors(graph, coordinates, high) {
     const distance = distanceKm(point, vertex.point);
     if (distance <= .65 && distance < (nearby.get(vertex) ?? Infinity)) nearby.set(vertex, distance);
   }
-  const score = new Map([...nearby].map(([vertex, distance]) => [
-    vertex, distance + ([...vertex.links.values()].some(edge => edge.high === high) ? 0 : .22)
-  ]));
+  const ranked = [...nearby].map(([vertex, distance]) => ({
+    vertex, distance, score: distance + ([...vertex.links.values()].some(edge => edge.high === high) ? 0 : .22)
+  })).sort((a, b) => a.score - b.score);
   const buckets = new Map();
   const selected = new Map();
-  for (const [vertex, distance] of [...nearby].sort(([a], [b]) => score.get(a) - score.get(b))) {
+  for (const { vertex, distance } of ranked) {
     const key = vertex.point.map(value => Math.round(value / .0035)).join(',');
     if ((buckets.get(key) || 0) >= 2) continue;
     selected.set(vertex, distance);
@@ -188,32 +189,47 @@ function stationAnchors(graph, coordinates, high) {
 
 const stopTime = (stop, time, date) => stop[time] && Date.parse(calendarDate(stop[date]) + 'T' + stop[time] + ':00Z');
 
-export function routeTimetable(graph, stops, stationPoints, high) {
-  const key = stop => railStationKey(stop.station);
-  const anchors = stops.map(stop => stationAnchors(graph, stationPoints.get(key(stop)) || [], high));
-  for (let i = 0; i < anchors.length; i++) if (!anchors[i].size) return { failed: [key(stops[i])], reason: '未定位车站' };
+function findTimetableRoute(stops, anchors, high, allowMileageMismatch) {
   let states = new Map([...anchors[0]].map(([node, offset]) => [node, { score: offset * 4 }]));
   for (let i = 1; i < stops.length; i++) {
     const before = stops[i - 1], after = stops[i], next = new Map();
     const mileage = (after.distanceKm ?? NaN) - (before.distanceKm ?? NaN);
-    const straight = Math.min(...[...states.keys()].flatMap(from => [...anchors[i].keys()].map(to => distanceKm(from.point, to.point))));
+    const straight = mileage > 0 ? 0 : Math.min(...[...states.keys()].flatMap(from =>
+      [...anchors[i].keys()].map(to => distanceKm(from.point, to.point))));
     const minutes = (stopTime(after, 'arrivalTime', 'arrivalDate') - stopTime(before, 'departureTime', 'departureDate')) / 60000;
     const limit = (mileage > 0 ? mileage : straight * 1.8) * 2.5 + 35;
-    let mileageMismatch = false;
+    let rejectedByMileage = false;
     for (const [start, previous] of states) for (const [node, cost, path] of pathsFrom(start, anchors[i], high, limit)) {
       if (path.length < 2) continue;
       const edges = path.slice(1).map((vertex, j) => path[j].links.get(vertex));
       const length = edges.reduce((total, edge) => total + edge.length, 0);
-      if (mileage > 0 && Math.abs(length - mileage) > Math.max(7, mileage * .15)) { mileageMismatch = true; continue; }
+      const mileageError = mileage > 0 ? Math.abs(length - mileage) : 0;
+      const mismatch = mileageError > Math.max(7, mileage * .15);
       if (minutes > 0 && length / minutes * 60 > (high ? 400 : 210) + 2) continue;
-      const score = previous.score + cost + 4 * anchors[i].get(node) + (mileage > 0 ? .4 * Math.abs(length - mileage) : 0);
-      if (score < (next.get(node)?.score ?? Infinity)) next.set(node, { score, previous, path, edges });
+      if (mismatch && !allowMileageMismatch) { rejectedByMileage = true; continue; }
+      const score = previous.score + cost + 4 * anchors[i].get(node) + .4 * mileageError;
+      if (score < (next.get(node)?.score ?? Infinity)) {
+        const mileageWarning = mismatch ? { from: before.station, to: after.station, length, mileage } : null;
+        next.set(node, { score, previous, path, edges, mileageWarning });
+      }
     }
-    if (!next.size) return { failed: [key(before), key(after)], reason: mileageMismatch ? '线路里程与时刻表差异较大' : '铁路网无法连通区间' };
+    if (!next.size) return { failed: [before.station, after.station].map(railStationKey), reason: '铁路网无法连通区间', rejectedByMileage };
     states = next;
   }
   let best = [...states.values()].sort((a, b) => a.score - b.score)[0];
-  const legs = [];
-  for (; best?.path; best = best.previous) legs.unshift({ points: best.path.map(vertex => vertex.point), edges: best.edges });
-  return { legs };
+  const legs = [], mileageWarnings = [];
+  for (; best?.path; best = best.previous) {
+    legs.unshift({ points: best.path.map(vertex => vertex.point), edges: best.edges });
+    if (best.mileageWarning) mileageWarnings.unshift(best.mileageWarning);
+  }
+  return { legs, mileageWarnings };
+}
+
+export function routeTimetable(graph, stops, stationPoints, high) {
+  const names = stops.map(stop => railStationKey(stop.station));
+  const anchors = names.map(name => stationAnchors(graph, stationPoints.get(name) || [], high));
+  const missing = anchors.findIndex(candidates => !candidates.size);
+  if (missing !== -1) return { failed: [names[missing]], reason: '未定位车站' };
+  const result = findTimetableRoute(stops, anchors, high, false);
+  return result.rejectedByMileage ? findTimetableRoute(stops, anchors, high, true) : result;
 }

@@ -30,10 +30,10 @@ test('rail inference only runs with a matching timetable and an empty route, and
   const route = { service: ticket.service, origin: ticket.origin, destination: ticket.destination,
     source: RAIL_TIMETABLE_ROUTE, queriedAt: '2026-12-01T00:00:00Z', segments: [[origin, destination]],
     stops: [{ name: ticket.origin, coordinates: origin }, { name: ticket.destination, coordinates: destination }] };
-  let pending, requested = 0;
+  let pending, requested = 0, mileageWarnings = [];
   const dispose = bindRailLookup(form, { getRecord: () => ticket, canQuery: () => true,
     apply: (changes, source) => applyLookupValues(ticket, changes, true, source),
-    inferRoute: async () => { requested++; return route; }, onPending: promise => { pending = promise; }
+    inferRoute: async () => { requested++; return { route, mileageWarnings }; }, onPending: promise => { pending = promise; }
   });
   const infer = form.querySelector('[data-rail-infer]');
   assert.equal(infer.disabled, true);
@@ -54,6 +54,18 @@ test('rail inference only runs with a matching timetable and an empty route, and
   ticket.railRoute = '';
   form.dispatchEvent(new dom.window.Event('rail-route-removed'));
   assert.equal(infer.disabled, false);
+  mileageWarnings = [{ from: '北京南', to: '上海虹桥', length: 1100, mileage: 1300 }];
+  const prompts = [];
+  dom.window.confirm = message => prompts.push(message) === 2;
+  infer.click();
+  await pending;
+  assert.equal(ticket.railRoute, '');
+  assert.match(prompts[0], /北京南 → 上海虹桥：推算 1100\.0 km，时刻表 1300\.0 km/);
+  assert.match(form.querySelector('[data-rail-status]').textContent, /已取消/);
+  infer.click();
+  await pending;
+  assert.equal(ticket.railRoute, route);
+  assert.equal('mileageWarnings' in readArchive(archive([ticket]))[0].railRoute, false);
   dispose();
   dom.window.close();
 });
@@ -573,11 +585,7 @@ test('an automatic RailGo miss leaves fields blank until the user selects an ava
     assert.deepEqual(calls, ['20261117', '20261116']);
     assert.equal(results.hidden, false);
     assert.ok(results.querySelector('.rail-stops'));
-    const warnings = form.querySelector('[data-rail-lookup-warnings]');
-    assert.equal(warnings.hidden, false);
-    assert.equal(warnings.open, false);
-    assert.match(warnings.textContent, /RailLog.*测试未返回参考资料/);
-    assert.doesNotMatch(form.querySelector('[data-rail-status]').textContent, /测试未返回参考资料/);
+    assert.match(form.querySelector('[data-rail-status]').textContent, /RailLog.*测试未返回参考资料/);
     assert.match(diagnostics.textContent, /G1 · 查询日期 2026-11-16 · HTTP 200/);
     assert.ok(diagnostics.querySelector('pre').textContent.includes('rundays: ["20261116"]'));
     assert.equal(diagnostics.querySelectorAll('pre').length, 1);
@@ -666,7 +674,7 @@ test('rail lookup labels only a newly filled timetable or a reviewed change', as
 
   await query();
   assert.equal(review.hidden, true);
-  assert.equal(status.textContent, '');
+  assert.doesNotMatch(status.textContent, /已补全或更新/);
   assert.equal(ticket.railJourney.queriedAt, '2026-11-17T00:00:02.000Z');
 
   await query();

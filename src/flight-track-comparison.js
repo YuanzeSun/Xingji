@@ -14,10 +14,14 @@ export function mountFlightTrackComparison(dialog, records) {
   const network = journeyNetwork(records, { type: 'flight', flightTracks: true });
   const endpoints = ['origin', 'destination'].map(side => mapPoint(records[0], side)).filter(Boolean);
   const { routes, nodes, bounds, center } = networkGeometry(network.routes.length ? network : { routes: [], nodes: endpoints });
-  const byTicket = new Map(routes.map(route => [route.records[0].id, route]));
-  const tracks = records.filter(record => byTicket.has(record.id)).map((record, index) => ({
-    record, path: byTicket.get(record.id).path, segments: byTicket.get(record.id).track, color: colors[index % colors.length]
-  }));
+  const routesByTicket = new Map(routes.map(route => [route.records[0].id, route]));
+  const trackByTicket = new Map();
+  for (const { id } of records) {
+    const route = routesByTicket.get(id);
+    if (route) trackByTicket.set(id, { id, path: route.path, segments: route.track, color: colors[trackByTicket.size % colors.length] });
+  }
+  const tracks = [...trackByTicket.values()];
+  const allTracks = tracks.length ? tracks.flatMap(track => track.segments) : [endpoints.map(point => point.coordinates)];
   const prefix = `route-comparison-${++sequence}`;
   panel.innerHTML = `<header class="flight-comparison-heading"><h3>航路与航迹</h3>
     ${tracks.length ? '<button type="button" class="button secondary small" data-compare-track="" aria-pressed="true">全部航迹</button>' : ''}
@@ -34,25 +38,23 @@ export function mountFlightTrackComparison(dialog, records) {
   svg.innerHTML = `<defs>${background}${tracks.map(({ path }, index) =>
     `<path id="${prefix}-${index}" d="${path}" vector-effect="non-scaling-stroke"/>`).join('')}</defs>
     ${basemap ? '' : wrapped(prefix + '-land')}
-    <g class="flight-comparison-lines" aria-hidden="true">${tracks.map(({ record, color }, index) =>
-    `<g data-comparison-path="${e(record.id)}" style="--track-color:${color}">${wrapped(prefix + '-' + index)}</g>`).join('')}</g>
+    <g class="flight-comparison-lines" aria-hidden="true">${tracks.map(({ id, color }, index) =>
+    `<g data-comparison-path="${e(id)}" style="--track-color:${color}">${wrapped(prefix + '-' + index)}</g>`).join('')}</g>
     <g class="flight-reference-airways"></g><g class="flight-comparison-airports" aria-hidden="true"></g>`;
   const lineLayer = svg.querySelector('.flight-comparison-lines');
   const airwayLayer = svg.querySelector('.flight-reference-airways');
   const airwayStatus = panel.querySelector('[data-airway-status]');
   const airports = svg.querySelector('.flight-comparison-airports');
   const paths = [...lineLayer.children], buttons = [...dialog.querySelectorAll('[data-compare-track]')];
-  const colorByTicket = new Map(tracks.map(({ record, color }) => [record.id, color]));
   for (const button of buttons) {
-    const color = colorByTicket.get(button.dataset.compareTrack);
-    if (color) button.style.setProperty('--track-color', color);
+    const track = trackByTicket.get(button.dataset.compareTrack);
+    if (track) button.style.setProperty('--track-color', track.color);
     button.disabled = false;
   }
   let reference, selected = '', disposed = false;
   const drawReference = () => {
     if (!reference) return;
-    const active = selected ? tracks.filter(({ record }) => record.id === selected) : tracks;
-    const lines = active.length ? active.flatMap(({ segments }) => segments) : [endpoints.map(point => point.coordinates)];
+    const lines = trackByTicket.get(selected)?.segments ?? allTracks;
     const segments = nearbyAirwaySegments(reference, lines, center);
     airwayLayer.innerHTML = segments.flatMap(({ name, from, to }) => WORLD_COPIES.map(offset =>
       `<path transform="translate(${offset},0)" d="M${from}L${to}" vector-effect="non-scaling-stroke"><title>${e(name)}</title></path>`)).join('');

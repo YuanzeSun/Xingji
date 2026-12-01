@@ -2,14 +2,13 @@ import { ticketService } from './record-kind.js';
 import { escape as e } from './html.js';
 import { compareRecentDepartures, dateLabel } from './journey-date.js';
 
-export function showRelatedTickets(container, title, records, trigger, { onClose, edit = false, onEdit, position, emptyText, compareFlightTracks = false } = {}) {
+export function showRelatedTickets(container, title, records, trigger, { onClose, edit = false, onEdit, position, emptyText, compareFlightTracks: comparison = false } = {}) {
   const tickets = [...new Map(records.map(record => [record.id, record])).values()];
   if ((!tickets.length && !emptyText) || container.querySelector('.related-tickets-dialog[open]')) return;
   const dialog = container.ownerDocument.createElement('dialog');
   dialog.className = 'modal related-tickets-dialog';
   dialog.setAttribute('aria-labelledby', 'related-tickets-title');
   tickets.sort(compareRecentDepartures);
-  const comparison = compareFlightTracks;
   dialog.classList.toggle('with-flight-comparison', comparison);
   dialog.innerHTML = `<div class="modal-heading">
     <div><h2 id="related-tickets-title">${e(title)}</h2><p>${tickets.length} 张相关票据</p></div>

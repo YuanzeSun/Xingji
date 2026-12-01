@@ -14,40 +14,45 @@ export function loadAirwayReference() {
   return loading;
 }
 
-function distanceToSegment([x, y], [ax, ay], [bx, by]) {
-  const dx = bx - ax, dy = by - ay;
-  const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
-  return Math.hypot(x - ax - t * dx, y - ay - t * dy);
+function sampleTrackSegments(lines, center) {
+  const segments = [];
+  for (const line of lines) {
+    const stride = Math.max(1, Math.ceil(line.length / 100));
+    let longitude = center, previous;
+    for (const [index, [lon, lat]] of line.entries()) {
+      longitude = unwrapLongitude(lon, longitude);
+      if (index % stride && index !== line.length - 1) continue;
+      if (previous) {
+        const [x, y] = previous;
+        segments.push({ x, y, lon: longitude, lat,
+          west: Math.min(x, longitude) - 1, east: Math.max(x, longitude) + 1,
+          south: Math.min(y, lat) - 1, north: Math.max(y, lat) + 1 });
+      }
+      previous = [longitude, lat];
+    }
+  }
+  return segments;
 }
 
 // Pick published segments near and aligned with the displayed trajectories.
 // A segment remains a reference even if the trajectory follows it closely.
 export function nearbyAirwaySegments(airways, lines, center) {
-  const tracks = lines.flatMap(line => {
-    const stride = Math.max(1, Math.ceil(line.length / 100));
-    const unwrapped = line.reduce((points, [lon, lat]) => {
-      points.push([unwrapLongitude(lon, points.at(-1)?.[0] ?? center), lat]);
-      return points;
-    }, []);
-    return unwrapped.filter((_, index) => index % stride === 0 || index === line.length - 1)
-      .map((point, index, sampled) => index === 0 ? null : [sampled[index - 1], point]).filter(Boolean);
-  });
+  const tracks = sampleTrackSegments(lines, center);
   const candidates = [];
   for (const [name, a, b] of airways) {
     const start = [unwrapLongitude(a[0], center), a[1]], end = [unwrapLongitude(b[0], start[0]), b[1]];
-    const centerPoint = start.map((value, index) => (value + end[index]) / 2);
-    const cos = Math.cos(centerPoint[1] * Math.PI / 180);
-    const scale = ([lon, lat]) => [lon * cos, lat];
-    const [from, to, mid] = [start, end, centerPoint].map(scale);
-    const dx = to[0] - from[0], dy = to[1] - from[1], length = Math.hypot(dx, dy);
+    const midLon = (start[0] + end[0]) / 2, midLat = (start[1] + end[1]) / 2;
+    const cos = Math.cos(midLat * Math.PI / 180);
+    const dx = end[0] * cos - start[0] * cos, dy = end[1] - start[1];
+    const length = Math.hypot(dx, dy);
     let nearest = Infinity;
-    for (const [left, right] of tracks) {
-      if (centerPoint[1] < Math.min(left[1], right[1]) - 1 || centerPoint[1] > Math.max(left[1], right[1]) + 1 ||
-          centerPoint[0] < Math.min(left[0], right[0]) - 1 || centerPoint[0] > Math.max(left[0], right[0]) + 1) continue;
-      const [s, t] = [left, right].map(scale);
-      const tx = t[0] - s[0], ty = t[1] - s[1];
+    for (const { x, y, lon, lat, west, east, south, north } of tracks) {
+      if (midLat < south || midLat > north || midLon < west || midLon > east) continue;
+      const tx = lon * cos - x * cos, ty = lat - y;
       if (Math.abs(dx * tx + dy * ty) < .55 * length * Math.hypot(tx, ty)) continue;
-      nearest = Math.min(nearest, distanceToSegment(mid, s, t));
+      const offsetX = midLon * cos - x * cos, offsetY = midLat - y;
+      const t = Math.max(0, Math.min(1, (offsetX * tx + offsetY * ty) / (tx * tx + ty * ty || 1)));
+      nearest = Math.min(nearest, Math.hypot(offsetX - t * tx, offsetY - t * ty));
     }
     if (nearest <= .32) candidates.push({ name, from: projectPoint(start, center), to: projectPoint(end, start[0]), nearest });
   }

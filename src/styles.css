@@ -680,9 +680,6 @@ dialog.related-tickets-dialog.with-flight-comparison{width:min(700px,calc(100% -
 .rail-query-links{display:flex;flex-wrap:wrap;column-gap:16px}
 .rail-query-link.text-button{min-height:44px;font-size:13px;color:var(--green);text-decoration:underline;text-underline-offset:3px}
 .rail-query-link[hidden]{display:none}
-.rail-lookup-warnings{font-size:13px;color:var(--muted)}
-.rail-lookup-warnings summary{line-height:44px}
-.rail-lookup-warnings p{line-height:1.65;overflow-wrap:anywhere;white-space:pre-line}
 [data-rail-providers]{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 [data-rail-lookup],[data-rail-providers] .button,[data-rail-review] .button{min-height:44px}
 [data-rail-review]{margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:7px;background:var(--surface)}
