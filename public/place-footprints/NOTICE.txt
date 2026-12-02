@@ -1,0 +1,15 @@
+Playground administrative boundaries, simplified for display.
+
+CTAmap v2.0, 2026 snapshot, WGS 84. Cheng, R., Xiao, C., Wang, Y. & Hu, Y.
+https://doi.org/10.5281/zenodo.22179207
+Source files: https://www.shengshixian.com/pages/d35ae5/ (2026 province and prefecture GeoPackages)
+License: https://creativecommons.org/licenses/by/4.0/
+The province and city layers were simplified, rounded and converted from GeoPackage to JSON.
+
+The separate taiwan layer is derived from geoBoundaries gbOpen TWN ADM1, OpenStreetMap and Wambacher.
+https://www.geoboundaries.org/api/current/gbOpen/TWN/ADM1/
+© OpenStreetMap contributors, https://www.openstreetmap.org/copyright
+The layer is available under the Open Database License 1.0, https://opendatacommons.org/licenses/odbl/1-0/.
+Names were translated and the simplified geometry was rounded and repacked in the downloadable regions.json.gz.
+
+The generator is scripts/prepare-place-footprints.py.

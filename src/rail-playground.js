@@ -9,6 +9,7 @@ import { railMapPoint } from './rail-projection.js';
 import { railRouteMatches, railStationKey, RAIL_NETWORK_SOURCE } from './rail-route-snapshot.js';
 import { buildRailGraph, railRoutes } from './rail-playground-routing.js';
 import { loadRailNetwork } from './rail-network-data.js';
+import { bindPlaceFootprints, placeFootprintOptions } from './place-footprints.js';
 
 const countryBounds = [projectPoint([73, 54]), projectPoint([135, 18])];
 const km = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 1 });
@@ -69,17 +70,19 @@ function stationField(label, name) {
 }
 
 export function mountRailPlayground(root, records) {
-  root.innerHTML = `<section class="rail-playground-panel" aria-label="铁路游乐场">
-    <div class="rail-playground-toolbar"><div class="rail-playground-modes" role="group" aria-label="铁路地图模式">
-    <button type="button" data-mode="footprint" aria-pressed="true">铁路足迹</button><button type="button" data-mode="explore" aria-pressed="false">线路探索</button></div>
-    <div class="rail-playground-legend"><span>铁路</span><span data-footprint-key>已乘坐</span><span data-explore-key hidden>候选线路</span></div></div>
+  root.innerHTML = `<section class="rail-playground-panel" aria-label="游乐场地图">
+    <div class="rail-playground-toolbar"><div class="rail-playground-modes" role="group" aria-label="地图模式">
+    <button type="button" data-mode="footprint" aria-pressed="true">铁路足迹</button><button type="button" data-mode="explore" aria-pressed="false">线路探索</button><button type="button" data-mode="places" aria-pressed="false">点亮足迹</button></div>
+    <div class="rail-playground-legend" data-rail-legend><span>铁路</span><span data-footprint-key>已乘坐</span><span data-explore-key hidden>候选线路</span></div></div>
+    ${placeFootprintOptions}
     <form class="rail-playground-form" hidden>${stationField('出发站', 'origin')}${stationField('到达站', 'destination')}<button type="submit" class="button primary" disabled>查找线路</button></form>
     <div class="rail-route-frame rail-playground-map"><canvas aria-hidden="true"></canvas><canvas data-network-canvas aria-hidden="true"></canvas>
-    <svg tabindex="0" role="img" aria-label="铁路路网地图"><path class="rail-playground-network"/><path class="rail-playground-footprint"/><path class="rail-playground-choice"/><g data-stations></g></svg>${detailMapControls('铁路地图')}</div>
-    <footer class="rail-playground-credit"><span data-network-status role="status">正在加载铁路底图…</span><a href="${RAIL_NETWORK_SOURCE}" target="_blank" rel="noopener">© OpenStreetMap contributors</a></footer>
+    <svg tabindex="0" role="img" aria-label="铁路路网地图"><g data-place-regions></g><g data-rail-layers><path class="rail-playground-network"/><path class="rail-playground-footprint"/><path class="rail-playground-choice"/><g data-stations></g></g></svg>${detailMapControls('地图')}</div>
+    <footer class="rail-playground-credit"><span data-network-status role="status">正在加载铁路底图…</span><span data-place-status role="status" hidden></span><span data-place-credit hidden><a href="./place-footprints/NOTICE.txt" target="_blank" rel="noopener">行政区数据来源</a></span><a href="${RAIL_NETWORK_SOURCE}" target="_blank" rel="noopener">© OpenStreetMap contributors</a></footer>
   </section><section class="panel rail-playground-results" aria-label="候选线路" hidden><h2>候选线路</h2><p data-results-status role="status"></p><div data-results-list></div><button type="button" class="button secondary" data-more-results hidden>查看更多线路</button></section>`;
   const frame = root.querySelector('.rail-playground-map'), svg = frame.querySelector('svg');
-  const view = root.ownerDocument.defaultView, events = new AbortController(), listen = { signal: events.signal };
+  const view = root.ownerDocument.defaultView, events = new view.AbortController(), listen = { signal: events.signal };
+  const places = bindPlaceFootprints(root, records, events.signal);
   const basemap = createMapBasemap(frame.querySelector('canvas'), view);
   const railCanvas = frame.querySelector('[data-network-canvas]');
   const canvasContext = typeof view.Path2D === 'function' ? railCanvas.getContext('2d') : null;
@@ -98,7 +101,7 @@ export function mountRailPlayground(root, records) {
   const footprintStatus = rides.length ? `${saved.length} / ${rides.length} 程已收录铁路线` : '';
   function updateStatus() {
     status.textContent = !network ? '正在加载铁路底图…' : mode === 'footprint' ? footprintStatus : '';
-    status.hidden = !status.textContent;
+    status.hidden = mode === 'places' || !status.textContent;
   }
   function viewportFor(width, height) {
     let [[left, top], [right, bottom]] = countryBounds;
@@ -112,12 +115,12 @@ export function mountRailPlayground(root, records) {
     return { x: (left + right) / 2, y: (top + bottom) / 2,
       zoom: Math.min(1000 / Math.max(.1, right - left) * .91, 1000 * height / width / Math.max(.1, bottom - top) * .84) };
   }
-  const unbind = bindDetailMapControls(frame, { fitViewport: viewportFor, draw(viewport, width, height, interactive) {
+  const unbind = bindDetailMapControls(frame, { fitViewport: viewportFor, onTap: places.select, draw(viewport, width, height, interactive) {
     const viewWidth = 1000 / viewport.zoom, viewHeight = viewWidth * height / width, unit = viewWidth / width;
     const x = viewport.x - viewWidth / 2, y = viewport.y - viewHeight / 2;
     svg.setAttribute('viewBox', `${x} ${y} ${viewWidth} ${viewHeight}`);
     basemap?.draw(viewport, width, height, interactive);
-    if (drawing) {
+    if (drawing && mode !== 'places') {
       const ratio = Math.min(2, view.devicePixelRatio || 1), scale = ratio / unit;
       const pixelWidth = Math.round(width * ratio), pixelHeight = Math.round(height * ratio);
       if (railCanvas.width !== pixelWidth) railCanvas.width = pixelWidth;
@@ -137,14 +140,19 @@ export function mountRailPlayground(root, records) {
   for (const button of root.querySelectorAll('[data-mode]')) button.addEventListener('click', () => {
     if (button.dataset.mode === mode) return;
     mode = button.dataset.mode;
-    const explore = mode === 'explore';
+    const explore = mode === 'explore', showPlaces = mode === 'places';
     for (const control of root.querySelectorAll('[data-mode]')) control.setAttribute('aria-pressed', String(control === button));
     form.hidden = !explore;
     results.hidden = !explore || !search;
     root.querySelector('[data-footprint-key]').hidden = explore;
     root.querySelector('[data-explore-key]').hidden = !explore;
+    root.querySelector('[data-rail-legend]').hidden = showPlaces;
     frame.classList.toggle('exploring', explore);
+    frame.classList.toggle('showing-places', showPlaces);
+    svg.setAttribute('aria-label', showPlaces ? '中国足迹地图' : '铁路路网地图');
+    places.show(showPlaces);
     if (network) updateStatus();
+    else status.hidden = showPlaces;
     fit.click();
   }, listen);
 

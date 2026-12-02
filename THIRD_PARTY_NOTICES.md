@@ -74,3 +74,4 @@ The demo code records in `src/demo-code.js` and `src/demo-boarding-code.js` cont
 时刻表推算采用同一线路来源及 [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) 的联络线和车站坐标。随附的 OpenStreetMap 数据摘录采用 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)，见 [来源说明](public/rail-routing/NOTICE.txt)。
 
 航空地图参考航点与航段来自 [中国民航 eAIP](https://www.eaipchina.cn/e-AIP)，版本和章节见 [航路数据来源](public/flight-waypoints/NOTICE.txt)。
+- **游乐场行政区边界** — [CTAmap v2.0](https://doi.org/10.5281/zenodo.22179207)（CC BY 4.0）和 [geoBoundaries 台湾县市层](https://www.geoboundaries.org/api/current/gbOpen/TWN/ADM1/)（ODbL 1.0）。[数据来源与处理说明](public/place-footprints/NOTICE.txt)。

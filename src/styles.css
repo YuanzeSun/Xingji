@@ -530,6 +530,20 @@ input::-webkit-datetime-edit-fields-wrapper{padding:0}
 .rail-playground-map .rail-playground-choice{display:none;stroke:#66e1ec;stroke-width:3.3}
 .rail-playground-map.exploring .rail-playground-footprint{display:none}
 .rail-playground-map.exploring .rail-playground-choice{display:initial}
+.rail-playground-map [data-place-regions],.rail-playground-map.showing-places [data-rail-layers],.rail-playground-map.showing-places [data-network-canvas]{display:none}
+.rail-playground-map.showing-places [data-place-regions]{display:initial}
+.rail-playground-legend[hidden]{display:none}
+.place-footprint-options:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:4px 16px;padding:6px 15px;border-top:1px solid #284257}
+.place-footprint-options .rail-playground-modes button{min-height:36px}
+.place-footprint-transit{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:13px;cursor:pointer}
+.place-footprint-transit input{accent-color:#dbedf6}
+.place-footprint-legend{margin-inline-start:auto;flex-wrap:wrap}
+.place-footprint-legend span::before{width:10px;height:10px;border:0;border-radius:2px;background:#f2be77}
+.place-footprint-legend [data-passed-key]::before{background:#65bdba}
+.rail-playground-map [data-place-id]{fill:#29465b;stroke:#647f92;stroke-width:.65}
+.rail-playground-map [data-visit="visited"]{fill:#f2be77;stroke:#7e542d}
+.rail-playground-map [data-visit="passed"]{fill:#65bdba;stroke:#326b73}
+.rail-playground-map [data-place-id]:hover{stroke:#fff0cf;stroke-width:1.2}
 .rail-playground-map [data-stations] circle{fill:#66e1ec;stroke:#142d42;stroke-width:1.6}
 .rail-playground-map [data-stations] text{font-size:13px;stroke-width:3}
 .rail-playground-credit{font-size:11px;color:#b9ceda}
@@ -551,6 +565,7 @@ input::-webkit-datetime-edit-fields-wrapper{padding:0}
 }
 @media(max-width:600px){
   .rail-playground-map{height:clamp(315px,50vh,600px)}
+  .rail-playground-map.showing-places{height:clamp(270px,74vw,450px)}
   .rail-playground-panel{overflow:visible}
   .rail-playground-form:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr));padding-inline:10px}
   .rail-playground-form .airport-suggestions{top:auto;bottom:calc(100% + 6px);max-height:145px}
