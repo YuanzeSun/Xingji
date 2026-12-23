@@ -140,10 +140,14 @@ function download(data, name, type = 'application/json;charset=utf-8') {
 }
 function fileName(r) { return `${calendarDate(r.departureDate) || '未定日期'}_${ticketService(r) || '票据'}_${r.origin}-${r.destination}`.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_'); }
 const channel = window.BroadcastChannel ? new window.BroadcastChannel('xingji-cloud-state') : null;
-const canWrite = () => !!(!state.showDemo && !state.resetting && !state.archiveResetProgress && hasCloud() &&
-  state.syncMeta.verified && cloudToken() && navigator.onLine && !state.connecting &&
-  (state.syncMeta.pending ? state.syncMeta.rejection && state.connectionStatus === 'rejected' && !state.syncing
-    : state.connectionStatus === 'online'));
+const canVerifyArchiveWrite = () => !!(!state.showDemo && !state.resetting && !state.archiveResetProgress &&
+  hasCloud() && state.syncMeta.verified && cloudToken() && !state.connecting);
+const canWrite = () => canVerifyArchiveWrite() && navigator.onLine &&
+  (state.syncMeta.pending ? !!state.syncMeta.rejection && state.connectionStatus === 'rejected' && !state.syncing
+    : state.connectionStatus === 'online');
+const canRetryEditorSave = () => !!editor && canVerifyArchiveWrite() && !state.syncMeta.pending && !state.resetRequest &&
+  isArchiveContext(editor.context) &&
+  (state.connectionStatus === 'offline' || (state.connectionStatus === 'online' && !navigator.onLine));
 
 const canMigrateFields = () => hasCloud() && cloudToken() && navigator.onLine && !state.showDemo && !state.saving &&
   !state.syncing && !state.connecting && !state.resetting && !state.archiveResetProgress && !state.githubBackingUp && !state.syncMeta.pending;
@@ -172,10 +176,7 @@ function freezeForm(form, pendingLabel) {
   const controls = [...form.querySelectorAll('input,select,textarea,button')].map(input => [input, input.disabled]);
   controls.forEach(([input]) => { input.disabled = true; });
   return () => {
-    controls.forEach(([input, disabled]) => {
-      input.disabled = disabled;
-      if (input.hasAttribute('data-readonly-disabled')) input.dataset.readonlyDisabled = String(disabled);
-    });
+    controls.forEach(([input, disabled]) => { input.disabled = disabled; });
     if (pendingLabel) {
       delete form.dataset.pending; form.removeAttribute('aria-busy');
       if (button) button.innerHTML = originalLabel;
@@ -188,12 +189,14 @@ async function verifyBeforeWrite(message) {
   if (!await doSync() || !canWrite()) throw new Error(message);
 }
 async function persist(records, { backupSettings, ticket, original, decision, sharedEdits } = {}) {
-  if (!canWrite() || state.saving) throw new Error('当前不能修改票据，请先完成云端核对');
+  if (state.saving || !(canWrite() || (ticket && canRetryEditorSave()))) {
+    throw new Error('当前不能修改票据，请先完成云端核对');
+  }
   const expected = { records: clone(state.records), settings: clone(state.settings) };
   const context = archiveContext();
   state.saving = true;
   try {
-    await verifyBeforeWrite('云端尚未核对成功，修改未提交，请保留当前输入');
+    await verifyBeforeWrite('云端尚未核对成功，修改未提交。请保留当前输入，连接恢复后重试。');
     if (!isArchiveContext(context)) throw new Error('票库已变化，请重新打开后核对。');
     const staged = await withCloudLock(() => {
       if (original) return stageTicketEdit(original, ticket, context, sharedEdits);
@@ -321,11 +324,15 @@ function applyAccessPolicy() {
   }
   if (!canWrite()) stopRailCamera();
   const form = document.querySelector('#editor-form');
-  if (form) for (const input of form.querySelectorAll('input,select,textarea,button:not([data-action="close-modal"])')) {
-    if (!canWrite()) { if (!input.hasAttribute('data-readonly-disabled')) input.dataset.readonlyDisabled = String(input.disabled); input.disabled = true; }
+  if (!form || form.dataset.pending) return;
+  const writable = canWrite();
+  const submit = form.querySelector('[type="submit"]');
+  const canSave = writable || canRetryEditorSave();
+  for (const input of form.querySelectorAll('input,select,textarea,button:not([data-action="close-modal"])')) {
+    if (!(input === submit ? canSave : writable)) { if (!input.hasAttribute('data-readonly-disabled')) input.dataset.readonlyDisabled = String(input.disabled); input.disabled = true; }
     else if (input.hasAttribute('data-readonly-disabled')) { input.disabled = input.dataset.readonlyDisabled === 'true'; delete input.dataset.readonlyDisabled; }
   }
-  if (form && editor) refreshRailReceipt(form, editor);
+  if (editor) refreshRailReceipt(form, editor);
 }
 function nav() {
   const items = [['archive', 'ticket', '我的票据', '票夹'], ['map', 'map', '行程地图', '地图'], ['statistics', 'chart', '数据统计', '统计'], ['playground', 'compass', '游乐场', '游乐场'], ['data', 'database', '数据与同步', '同步']].filter(([id])=>!state.showDemo || id !== 'data');

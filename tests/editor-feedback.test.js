@@ -39,7 +39,6 @@ test('manual entry highlights missing fields, focuses visible controls and block
     assert.equal(retryForm.getAttribute('aria-busy'),null);assert.match(retryForm.querySelector('[type="submit"]').textContent,/保存票据/);
     assert.equal(retryForm.elements.service.value,'G23');assert.equal(retryForm.querySelector('#editor-error').hidden,false);
     server.available=true;window.dispatchEvent(new window.Event('online'));
-    await wait(()=>!retryForm.querySelector('[type="submit"]').disabled);
-    assert.equal(retryForm.elements.service.disabled,false,'network recovery restores controls after a failed save');
+    await wait(()=>!retryForm.elements.service.disabled);
   }finally{window.dispatchEvent(new window.Event('offline'));dom.window.close();}
 });
