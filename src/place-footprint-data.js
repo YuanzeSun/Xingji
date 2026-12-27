@@ -1,7 +1,9 @@
 import { gunzipSync, strFromU8 } from 'fflate';
 import { AIRPORT_POINTS } from './data/airport-points.js';
 import { CITY_POINTS } from './data/map-reference.js';
+import { groupFlightTickets } from './flight-ticket-shared.js';
 import { calendarDate, todayDate } from './journey-date.js';
+import { flightsInDepartureOrder } from './journey-duration.js';
 import { resolveCity } from './locations.js';
 import { resolvePlace } from './places.js';
 import { isJourneyRecord } from './record-kind.js';
@@ -93,8 +95,46 @@ export function placeFootprintJourneys(records, today = todayDate()) {
   return records.filter(record => isJourneyRecord(record) && calendarDate(record.departureDate) <= today);
 }
 
-export function collectPlaceFootprints(records, regions, includeTransit, today = todayDate()) {
+function sameFlightPlace(a, b) {
+  return a.code && b.code && (a.code === b.code || (a.city && a.city === b.city && a.country === b.country));
+}
+
+function connectsFlights(inbound, outbound) {
+  return sameFlightPlace(inbound.destination, outbound.origin) && !sameFlightPlace(inbound.origin, outbound.destination);
+}
+
+function flightTransferEndpoints(records) {
+  const transfers = { origin: new Set(), destination: new Set() };
+  const { numbered } = groupFlightTickets(records);
+  const mark = (inbound, outbound) => {
+    transfers.destination.add(inbound.record);
+    transfers.origin.add(outbound.record);
+  };
+  for (const group of numbered.values()) {
+    if (group.length < 2) continue;
+    const legs = flightsInDepartureOrder(group).map(record => ({
+      record, date: calendarDate(record.departureDate), origin: resolvePlace(record, 'origin'),
+      destination: resolvePlace(record, 'destination')
+    }));
+    for (let i = 1; i < legs.length; i++) {
+      if (connectsFlights(legs[i - 1], legs[i])) mark(legs[i - 1], legs[i]);
+    }
+    // A missing departure time can leave same-day flights in either order.
+    for (const inbound of legs) {
+      if (inbound.date.length !== 10 || transfers.destination.has(inbound.record)) continue;
+      const onward = legs.filter(outbound => outbound !== inbound && outbound.date === inbound.date &&
+        (!inbound.record.departureTime || !outbound.record.departureTime) &&
+        !transfers.origin.has(outbound.record) && connectsFlights(inbound, outbound));
+      if (onward.length === 1) mark(inbound, onward[0]);
+    }
+  }
+  return transfers;
+}
+
+export function collectPlaceFootprints(records, regions, includeTransit, today = todayDate(), year = 'all') {
   const visited = new Set(), passed = new Set(), ticketsByRegion = new Map();
+  const journeys = placeFootprintJourneys(records, today);
+  const transfers = flightTransferEndpoints(journeys);
   const add = (set, point, city) => {
     const id = regions.named(city) || regions.at(point);
     if (id) set.add(id);
@@ -105,10 +145,14 @@ export function collectPlaceFootprints(records, regions, includeTransit, today =
       add(set, AIRPORT_POINTS[place.code], place.city || territory[place.country]);
     }
   };
-  for (const record of placeFootprintJourneys(records, today)) {
+  for (const record of journeys) {
+    if (year !== 'all' && !calendarDate(record.departureDate).startsWith(year)) continue;
     const endpoints = new Set(), transit = new Set();
     if (record.type === 'flight') {
-      for (const side of ['origin', 'destination']) addAirport(endpoints, resolvePlace(record, side));
+      for (const side of ['origin', 'destination']) {
+        const transfer = transfers[side].has(record);
+        if (!transfer || includeTransit) addAirport(transfer ? transit : endpoints, resolvePlace(record, side));
+      }
       if (includeTransit) {
         if (record.flightStop) addAirport(transit, resolvePlace({ type: 'flight', origin: record.flightStop.airport }, 'origin'));
         for (const line of record.flightTrack?.segments || []) regions.addLine(line, endpoints, transit);

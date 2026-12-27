@@ -41,6 +41,41 @@ test('a transit segment can cross a region without a stored point inside it', ()
   assert.deepEqual([...passed], ['region']);
 });
 
+test('connecting flight stops count only as transit, including across year filters', async () => {
+  const { province, city } = JSON.parse(gunzipSync(await readFile(boundaries)));
+  const inbound = {
+    id: 'z-inbound', type: 'flight', originCode: 'KMG', destinationCode: 'CAN',
+    departureDate: '2025-12-31', ticketNumber: '784-0000000020/1'
+  };
+  const onward = {
+    id: 'a-onward', type: 'flight', originCode: 'CAN', destinationCode: 'PEK',
+    departureDate: '2026-01-01', ticketNumber: '7840000000020/2'
+  };
+  const today = '2026-06-01';
+  const provinces = indexPlaceRegions(province, city), cities = indexPlaceRegions(city);
+  for (const [regions, stop] of [[provinces, '440000'], [cities, '440100']]) {
+    const endpoints = collectPlaceFootprints([onward, inbound], regions, false, today);
+    assert.equal(endpoints.visited.has(stop), false);
+    assert.equal(endpoints.ticketsByRegion.has(stop), false);
+
+    const all = collectPlaceFootprints([onward, inbound], regions, true, today);
+    assert.equal(all.passed.has(stop), true);
+    assert.deepEqual(all.ticketsByRegion.get(stop), [onward, inbound]);
+    for (const [year, leg] of [['2025', inbound], ['2026', onward]]) {
+      const allInYear = collectPlaceFootprints([onward, inbound], regions, true, today, year);
+      assert.equal(allInYear.visited.has(stop), false);
+      assert.deepEqual(allInYear.ticketsByRegion.get(stop), [leg]);
+    }
+  }
+  const sameDay = { ...onward, departureDate: inbound.departureDate };
+  assert.equal(collectPlaceFootprints([sameDay, inbound], provinces, true, today).passed.has('440000'), true);
+  const separate = { ...onward, ticketNumber: '9990000000021' };
+  const returnLeg = { ...onward, destinationCode: inbound.originCode };
+  for (const other of [separate, returnLeg]) {
+    assert.equal(collectPlaceFootprints([inbound, other], provinces, false, today).visited.has('440000'), true);
+  }
+});
+
 test('playground region highlights and related tickets follow the year and transit filters', async () => {
   const railwayDate = journeyDate('2025-10-01');
   const rail = {
