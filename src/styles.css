@@ -541,8 +541,8 @@ input::-webkit-datetime-edit-fields-wrapper{padding:0}
 .place-footprint-legend span::before{width:10px;height:10px;border:0;border-radius:2px;background:#f2be77}
 .place-footprint-legend [data-passed-key]::before{background:#65bdba}
 .rail-playground-map [data-place-id]{fill:#29465b;stroke:#647f92;stroke-width:.65}
-.rail-playground-map [data-visit="visited"]{fill:#f2be77;stroke:#7e542d}
-.rail-playground-map [data-visit="passed"]{fill:#65bdba;stroke:#326b73}
+.rail-playground-map [data-visit="visited"]{fill:#f2be77;stroke:#7e542d;cursor:pointer}
+.rail-playground-map [data-visit="passed"]{fill:#65bdba;stroke:#326b73;cursor:pointer}
 .rail-playground-map [data-place-id]:hover{stroke:#fff0cf;stroke-width:1.2}
 .rail-playground-map [data-stations] circle{fill:#66e1ec;stroke:#142d42;stroke-width:1.6}
 .rail-playground-map [data-stations] text{font-size:13px;stroke-width:3}

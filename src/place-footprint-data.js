@@ -89,8 +89,12 @@ export function indexPlaceRegions(regions, cityRegions = regions) {
   return { at, named: name => names.get(name) || aliases.get(cityKey(name)), addLine };
 }
 
+export function placeFootprintJourneys(records, today = todayDate()) {
+  return records.filter(record => isJourneyRecord(record) && calendarDate(record.departureDate) <= today);
+}
+
 export function collectPlaceFootprints(records, regions, includeTransit, today = todayDate()) {
-  const visited = new Set(), passed = new Set();
+  const visited = new Set(), passed = new Set(), ticketsByRegion = new Map();
   const add = (set, point, city) => {
     const id = regions.named(city) || regions.at(point);
     if (id) set.add(id);
@@ -101,31 +105,38 @@ export function collectPlaceFootprints(records, regions, includeTransit, today =
       add(set, AIRPORT_POINTS[place.code], place.city || territory[place.country]);
     }
   };
-  for (const record of records) {
-    if (!isJourneyRecord(record) || calendarDate(record.departureDate) > today) continue;
+  for (const record of placeFootprintJourneys(records, today)) {
+    const endpoints = new Set(), transit = new Set();
     if (record.type === 'flight') {
-      for (const side of ['origin', 'destination']) addAirport(visited, resolvePlace(record, side));
+      for (const side of ['origin', 'destination']) addAirport(endpoints, resolvePlace(record, side));
       if (includeTransit) {
-        if (record.flightStop) addAirport(passed, resolvePlace({ type: 'flight', origin: record.flightStop.airport }, 'origin'));
-        for (const line of record.flightTrack?.segments || []) regions.addLine(line, visited, passed);
+        if (record.flightStop) addAirport(transit, resolvePlace({ type: 'flight', origin: record.flightStop.airport }, 'origin'));
+        for (const line of record.flightTrack?.segments || []) regions.addLine(line, endpoints, transit);
       }
-      continue;
-    }
-    const route = railRouteMatches(record) ? record.railRoute : null;
-    for (const side of ['origin', 'destination']) {
-      const { city } = resolveCity(record, side);
-      const coordinates = (side === 'origin' ? route?.stops[0] : route?.stops.at(-1))?.coordinates;
-      add(visited, coordinates ? railWgs84Point(coordinates) : CITY_POINTS[city], city);
-    }
-    if (!includeTransit) continue;
-    for (const line of route?.segments || []) regions.addLine(line.map(railWgs84Point), visited, passed);
-    if (railJourneyMatches(record)) {
-      for (const { station } of railJourneyRange(record.railJourney).stops.slice(1, -1)) {
-        const { city } = resolveCity({ type: 'rail', origin: station }, 'origin');
-        add(passed, CITY_POINTS[city], city);
+    } else {
+      const route = railRouteMatches(record) ? record.railRoute : null;
+      for (const side of ['origin', 'destination']) {
+        const { city } = resolveCity(record, side);
+        const coordinates = (side === 'origin' ? route?.stops[0] : route?.stops.at(-1))?.coordinates;
+        add(endpoints, coordinates ? railWgs84Point(coordinates) : CITY_POINTS[city], city);
       }
+      if (includeTransit) {
+        for (const line of route?.segments || []) regions.addLine(line.map(railWgs84Point), endpoints, transit);
+        if (railJourneyMatches(record)) {
+          for (const { station } of railJourneyRange(record.railJourney).stops.slice(1, -1)) {
+            const { city } = resolveCity({ type: 'rail', origin: station }, 'origin');
+            add(transit, CITY_POINTS[city], city);
+          }
+        }
+      }
+    }
+    for (const id of endpoints) visited.add(id);
+    for (const id of transit) passed.add(id);
+    for (const id of new Set([...endpoints, ...transit])) {
+      if (!ticketsByRegion.has(id)) ticketsByRegion.set(id, []);
+      ticketsByRegion.get(id).push(record);
     }
   }
   for (const id of visited) passed.delete(id);
-  return { visited, passed };
+  return { visited, passed, ticketsByRegion };
 }
