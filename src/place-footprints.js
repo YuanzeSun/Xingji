@@ -24,7 +24,6 @@ export function bindPlaceFootprints(root, records, signal) {
   const year = options.querySelector('[data-place-year]');
   const passedKey = options.querySelector('[data-passed-key]');
   const layer = root.querySelector('[data-place-regions]'), status = root.querySelector('[data-place-status]');
-  const credit = root.querySelector('[data-place-credit]');
   const levels = new Map(), listen = { signal };
   const today = todayDate(), journeys = placeFootprintJourneys(records, today), years = new Map();
   for (const record of journeys) {
@@ -104,7 +103,7 @@ export function bindPlaceFootprints(root, records, signal) {
   return {
     show(visible) {
       active = visible;
-      options.hidden = status.hidden = credit.hidden = !visible;
+      options.hidden = status.hidden = !visible;
       if (visible) data ? render() : void load();
       else closeRelated();
     },
