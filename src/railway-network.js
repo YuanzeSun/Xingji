@@ -1,5 +1,7 @@
 import { normalizeRailRoute, railRouteMatches } from './rail-route-snapshot.js';
-import { railMapPoint, railWgs84Point } from './rail-projection.js';
+import { railMapPoint, railRouteProjector, railRouteWgs84 } from './rail-projection.js';
+import { projectPoint } from './geo.js';
+import { KTX_ROUTE_SOURCE } from './ktx-rail.js';
 import { isJourneyRecord } from './record-kind.js';
 
 export function savedRailwayNetwork(records) {
@@ -30,7 +32,7 @@ export function savedRailwayNetwork(records) {
 
 export function railwayTicketPicker(routes) {
   const paths = routes.map(({ route, records }) => {
-    const segments = route.segments.map(line => line.map(railMapPoint));
+    const segments = route.segments.map(line => line.map(railRouteProjector(route)));
     const bounds = segments.flat().reduce(([left, top, right, bottom], [x, y]) =>
       [Math.min(left, x), Math.min(top, y), Math.max(right, x), Math.max(bottom, y)],
     [Infinity, Infinity, -Infinity, -Infinity]);
@@ -91,15 +93,18 @@ export function uniqueRailEdges(routes) {
 }
 
 export function railwayGeometry(data) {
-  const edges = uniqueRailEdges(data.routes), nodes = new Map();
+  const nodes = new Map();
   const lineLabels=new Map();
-  for(const {route}of data.routes)for(const label of route.lineLabels||[]){const key=label.name+':'+label.coordinates.map(value=>value.toFixed(2)).join(',');if(lineLabels.size<10000)lineLabels.set(key,label);}
+  for(const {route}of data.routes)for(const label of route.lineLabels||[]){const key=label.name+':'+label.coordinates.map(value=>value.toFixed(2)).join(',');if(lineLabels.size<10000)lineLabels.set(key,route.source === KTX_ROUTE_SOURCE ? {...label,wgs84:true} : label);}
   for (const { route, records } of data.routes) for (const stop of [route.stops[0], route.stops.at(-1)]) {
     const id = 'station:' + stop.name;
-    if (!nodes.has(id)) nodes.set(id, { id, name: stop.name, code: '', coordinates: railWgs84Point(stop.coordinates), trips: new Set(), routes: new Set() });
+    if (!nodes.has(id)) nodes.set(id, { id, name: stop.name, code: '', coordinates: railRouteWgs84(route)(stop.coordinates), trips: new Set(), routes: new Set() });
     for (const record of records) nodes.get(id).trips.add(record.id);
   }
-  const projected = edges.map(edge => edge.map(railMapPoint));
+  const projected = [
+    ...uniqueRailEdges(data.routes.filter(({ route }) => route.source !== KTX_ROUTE_SOURCE)).map(edge => edge.map(railMapPoint)),
+    ...uniqueRailEdges(data.routes.filter(({ route }) => route.source === KTX_ROUTE_SOURCE)).map(edge => edge.map(point => projectPoint(point)))
+  ];
   const bounds = projected.length ? projected.flat().reduce((box, [x, y]) => [Math.min(box[0], x), Math.min(box[1], y), Math.max(box[2], x), Math.max(box[3], y)], [Infinity, Infinity, -Infinity, -Infinity]) : [700, 98, 885, 215];
   const path = projected.map(([a, b]) => `M${a.map(value => value.toFixed(6)).join(',')}L${b.map(value => value.toFixed(6)).join(',')}`).join('');
   return { bounds, nodes: [...nodes.values()], trackPath: path, lineLabels: [...lineLabels.values()] };

@@ -2,6 +2,7 @@ import { RAIL_SEAT_CLASSES, normalizeSeatClass } from './seat-classes.js';
 import { escape as e } from './html.js';
 import { requiredRecordFields, ticketRequiredMark } from './ticket-form.js';
 import {fieldSourceBadge} from './field-sources.js';
+import { isKtxTicket } from './rail-template.js';
 
 export function seatClassField(record) {
   const value = normalizeSeatClass(record.seatClass, record.type);
@@ -9,6 +10,9 @@ export function seatClassField(record) {
   const marks = ticketRequiredMark(record, 'seatClass', required) + fieldSourceBadge('seatClass', record);
   if (record.type === 'flight') {
     return `<label class="field"><span>舱位代码${marks}</span><input type="text" name="seatClass" value="${e(value)}" placeholder="如：R" ${required ? 'required' : ''} spellcheck="false" /></label>`;
+  }
+  if (isKtxTicket(record)) {
+    return `<label class="field"><span>席别${marks}</span><input type="text" name="seatClass" value="${e(value)}" placeholder="如：普通室、特室" /></label>`;
   }
   const custom = !!value && !RAIL_SEAT_CLASSES.includes(value);
   const presets = RAIL_SEAT_CLASSES.map(label => `<option value="${e(label)}" ${value === label ? 'selected' : ''}>${e(label)}</option>`).join('');

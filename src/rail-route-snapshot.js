@@ -1,5 +1,7 @@
 import { resolvePlace } from './places.js';
 import { normalizeRailElevation } from './rail-elevation.js';
+import { KTX_ROUTE_SOURCE, ktxService } from './ktx-rail.js';
+import { isKtxTicket } from './rail-template.js';
 
 export const railStationKey = value => String(value || '').trim().replace(/\s/g, '').replace(/站$/, '');
 const service = value => String(value || '').trim().toUpperCase();
@@ -32,10 +34,11 @@ export function normalizeRailRoute(value) {
   if (!value) return '';
   const train = service(value.service), origin = railStationKey(value.origin), destination = railStationKey(value.destination);
   const { queriedAt, elevation, sourceService, source } = value;
-  if (typeof value !== 'object' || Array.isArray(value) || !/^[A-Z]?\d{1,5}(?:\/[A-Z]?\d{1,5})*$/.test(train) ||
+  const validService = source === KTX_ROUTE_SOURCE ? ktxService(train) === train : /^[A-Z]?\d{1,5}(?:\/[A-Z]?\d{1,5})*$/.test(train);
+  if (typeof value !== 'object' || Array.isArray(value) || !validService ||
       !origin || !destination || origin === destination || typeof queriedAt !== 'string' ||
       !/^\d{4}-\d\d-\d\dT/.test(queriedAt) || !Number.isFinite(Date.parse(queriedAt)) ||
-      (source !== undefined && source !== RAIL_TIMETABLE_ROUTE) ||
+      (source !== undefined && source !== RAIL_TIMETABLE_ROUTE && source !== KTX_ROUTE_SOURCE) ||
       (sourceService !== undefined && (source || typeof sourceService !== 'string' || !/^[A-Z]\d{1,5}$/.test(sourceService) || sourceService === train.split('/')[0]))) {
     throw new Error('铁路线路资料格式不正确');
   }
@@ -75,7 +78,11 @@ export function railRouteNeedsSave(record, route) {
 }
 
 export function railRouteMatches(record, route = record.railRoute) {
-  if (record.type !== 'rail' || record.template === 'rail-refund-receipt' || !route || service(record.service).split('/')[0] !== service(route.service).split('/')[0]) return false;
+  if (record.type !== 'rail' || record.template === 'rail-refund-receipt' || !route) return false;
+  const ktx = isKtxTicket(record);
+  if (ktx !== (route.source === KTX_ROUTE_SOURCE)) return false;
+  if (ktx ? !ktxService(record.service) || ktxService(record.service) !== route.service
+    : service(record.service).split('/')[0] !== service(route.service).split('/')[0]) return false;
   return ['origin','destination'].every(side => {
     const place = resolvePlace(record,side);
     return !['ambiguous','conflict'].includes(place.status) && railStationKey(place.status === 'matched' ? place.name : record[side]) === route[side];

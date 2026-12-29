@@ -17,8 +17,9 @@ import { renderBoardingCode, boardingCodeSize } from './boarding-code.js';
 import { airlineLogo } from './airline-logo.js';
 import { AIRLINE_LOGO_DEFAULT_SOURCE } from './data/airline-logos.js';
 import { isRefundReceipt } from './record-kind.js';
-import { POINTS_FARE_LABEL, RAIL_POINTS_FARE } from './ticket-fare.js';
-import { ELECTRONIC_RAIL_RECEIPT, isAnonymousRedTemplate, isElectronicRailReceipt, isOldRedTemplate, isRailReceiptTemplate } from './rail-template.js';
+import { fareLabel, POINTS_FARE_LABEL, RAIL_POINTS_FARE } from './ticket-fare.js';
+import { ELECTRONIC_RAIL_RECEIPT, isAnonymousRedTemplate, isElectronicRailReceipt, isKtxTicket, isOldRedTemplate, isRailReceiptTemplate, KTX_TEMPLATE } from './rail-template.js';
+import { ktxService, ktxStation } from './ktx-rail.js';
 import { PINYIN_ADVANCES, PINYIN_TRACKING } from './data/rail-pinyin-metrics.js';
 const text = (x, y, value, size = 30, family = 'TicketSong', attrs = '') => value ? `<text x="${x}" y="${y}" font-size="${size}" font-family="${family},TicketRailFallback,TicketSong,serif" ${attrs}>${esc(value)}</text>` : '';
 const railBody = r => isRailReceiptTemplate(r.template) ? 'TicketFang' : 'TicketSong';
@@ -34,6 +35,7 @@ const dim = Object.freeze({
   'rail-receipt': bluePaper,
   [ELECTRONIC_RAIL_RECEIPT]: bluePaper,
   'rail-refund-receipt': bluePaper,
+  [KTX_TEMPLATE]: Object.freeze({ width: 900, height: 430 }),
   'air-boarding-pass': Object.freeze({ width: 1230, height: 500 })
 });
 const baggageOverhang = 171;
@@ -422,6 +424,32 @@ function flight(r) {
   </g></g>${baggage ? baggageSticker(r, baggage, presentation) : ''}</g>`;
 }
 
+function ktxTicket(record) {
+  const station = (side, x) => {
+    const place = ktxStation(record[side]);
+    return text(x, 154, place?.english || '', 22, 'TicketLatin', 'fill="#536b62"')
+      + text(x, 211, place?.name || (side === 'origin' ? '出发站' : '到达站'), 48, 'TicketRailHei');
+  };
+  const seats = [record.carriage && `${record.carriage} 车`, record.seat, record.seatClass].filter(Boolean).join(' · ');
+  return `<rect width="900" height="430" rx="12" fill="#fbf9ef"/>
+    <path d="M0 12Q0 0 12 0H888Q900 0 900 12V99H0Z" fill="#16473f"/>
+    <g fill="#fffaf1">
+      ${text(41, 62, 'KTX 青龙号', 35, 'TicketRailHei')}
+      ${text(859, 62, ktxService(record.service), 34, 'TicketLatin', 'text-anchor="end"')}
+    </g>
+    <g fill="#173c35">
+      ${station('origin', 42)}${station('destination', 499)}
+      <path d="M400 188h61m-16-12 16 12-16 12" fill="none" stroke="#297267" stroke-width="3"/>
+      ${text(42, 276, record.departureTime, 44, 'TicketLatin')}
+      ${text(499, 276, record.arrivalTime, 44, 'TicketLatin')}
+      <path d="M42 315h816" stroke="#a4b7a8" stroke-dasharray="4 7"/>
+      ${text(42, 360, calendarDate(record.departureDate), 27, 'TicketLatin')}
+      ${text(42, 401, record.passenger, 24, 'TicketRailHei')}
+      ${text(499, 360, seats, 25, 'TicketRailHei')}
+      ${text(858, 401, fareLabel(record.price, record.template), 24, 'TicketRailHei', 'text-anchor="end"')}
+    </g>`;
+}
+
 export function renderTicket(record) {
   if (!dim[record.template]) throw new Error('Unsupported ticket layout');
   if (record.template === 'air-boarding-pass') {
@@ -429,10 +457,12 @@ export function renderTicket(record) {
   }
   if (record.template.startsWith('rail-red')) return red(record);
   if (record.template === 'rail-supplement') return supplement(record);
+  if (isKtxTicket(record)) return ktxTicket(record);
   return blue(record);
 }
 export function layoutFontFiles(template) {
   if (template === 'air-boarding-pass') return [['TicketHei', 'ticket-hei.woff2', '500'], ['TicketLatin', 'ticket-latin.woff2', '400'], ['TicketMono', 'ticket-mono.woff2', '400'], ['TicketArabic', 'ticket-arabic.woff2', '400']];
+  if (template === KTX_TEMPLATE) return [['TicketRailHei', 'ticket-rail-hei.woff2', '400'], ['TicketLatin', 'ticket-latin.woff2', '400']];
   const fonts = [
     ['TicketRailFallback', 'ticket-rail-fallback.woff2', '400'],
     ['TicketDateNumber', 'ticket-date-numbers.woff2', '400'],

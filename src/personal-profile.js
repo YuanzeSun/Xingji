@@ -6,6 +6,7 @@ import { calendarDate } from './journey-date.js';
 import { resolvePlace } from './places.js';
 import { flightEntryRecord } from './flight-entry.js';
 import { flightCarrier } from './flight-number.js';
+import { isKtxTicket } from './rail-template.js';
 
 export const PROFILE_FIELDS = [
   ['chineseName','中文姓名','text',100], ['firstName','英文名（First name）','text',150], ['lastName','英文姓（Last name）','text',100],
@@ -160,7 +161,7 @@ export function profilePassengerName(record, profile = {}) {
 }
 
 function prefilledDocument(record, profile) {
-  if (!profile.documents.length) return '';
+  if (isKtxTicket(record) || !profile.documents.length) return '';
   let type = 'national-id';
   if (record.type === 'flight') {
     const countries = ['origin', 'destination'].map(side => {

@@ -2,7 +2,7 @@ import {FLIGHT_TIME_LABELS,validateFlightTimes} from './flight-times.js';
 import {JOURNEY_DATE_FIELDS,fullDate,journeyDate} from './journey-date.js';
 import { validateTimePair } from './journey-days.js';
 import { requireCompleteIdentity } from './identity.js';
-import { isAnonymousRedTemplate } from './rail-template.js';
+import { isAnonymousRedTemplate, isKtxTicket, KTX_TEMPLATE } from './rail-template.js';
 import { railQRNeedsField } from './rail-ticket-qr.js';
 import { isRailPointsRecord } from './field-sources.js';
 import { RAIL_POINTS_FARE } from './ticket-fare.js';
@@ -30,6 +30,7 @@ const flightFields = [...journeyFields, ...passengerFields];
 const railFields = [...journeyFields, 'departureTime', ...passengerFields];
 export function requiredTicketFields(type, template, railStanding = false) {
   if (type === 'flight') return flightFields;
+  if (template === KTX_TEMPLATE) return [...journeyFields, 'departureTime'];
   if (template === 'rail-supplement') return journeyFields;
   const fields = template === 'rail-refund-receipt'
     ? [...journeyFields, 'passenger', 'price']
@@ -57,7 +58,7 @@ const datePresent = (value, requireYear) => {
   catch { return false; }
 };
 export const missingTicketFields = record => requiredRecordFields(record).filter(key =>
-  JOURNEY_DATE_FIELDS.includes(key) ? !datePresent(record[key], record.type === 'flight') : !record[key]?.trim());
+  JOURNEY_DATE_FIELDS.includes(key) ? !datePresent(record[key], record.type === 'flight' || isKtxTicket(record)) : !record[key]?.trim());
 
 export function validateTicketForm(record) {
   requireCompleteIdentity(record.identity);

@@ -10,6 +10,7 @@ import { railRouteMatches, railStationKey, RAIL_NETWORK_SOURCE } from './rail-ro
 import { buildRailGraph, railRoutes } from './rail-playground-routing.js';
 import { loadRailNetwork } from './rail-network-data.js';
 import { bindPlaceFootprints, placeFootprintOptions } from './place-footprints.js';
+import { isKtxTicket } from './rail-template.js';
 
 const countryBounds = [projectPoint([73, 54]), projectPoint([135, 18])];
 const km = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 1 });
@@ -94,7 +95,7 @@ export function mountRailPlayground(root, records) {
   const resultStatus = results.querySelector('[data-results-status]'), list = results.querySelector('[data-results-list]'), more = results.querySelector('[data-more-results]');
   const footprint = svg.querySelector('.rail-playground-footprint'), choice = svg.querySelector('.rail-playground-choice');
   const markers = svg.querySelector('[data-stations]'), fit = frame.querySelector('[data-route-zoom="fit"]');
-  const rides = records.filter(record => record.type === 'rail' && record.template !== 'rail-refund-receipt');
+  const rides = records.filter(record => record.type === 'rail' && record.template !== 'rail-refund-receipt' && !isKtxTicket(record));
   const saved = rides.filter(record => railRouteMatches(record));
   footprint.setAttribute('d', saved.flatMap(record => record.railRoute.segments.map(line => mapLine(line.map(railMapPoint)))).join(''));
   let network, drawing, mode = 'footprint', endpoints = [], routePoints, search, iterator, nextRoute, options = [];

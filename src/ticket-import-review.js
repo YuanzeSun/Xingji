@@ -2,6 +2,7 @@ import { FIELDS, clone, now, validateRecord } from './model.js';
 import { calendarDate, fullDate, JOURNEY_DATE_FIELDS, journeyDate } from './journey-date.js';
 import { placeIdentity } from './places.js';
 import { ticketKind, ticketServiceNumber } from './record-kind.js';
+import { isKtxTicket } from './rail-template.js';
 import { flightNumberKey } from './flight-number.js';
 import { BOARDING_FIELDS, refreshGeneratedCode } from './boarding-code-state.js';
 import { takeBoardingCode, takeField } from './record-merge-metadata.js';
@@ -29,6 +30,7 @@ function railNumberMatch(existing, incoming) {
 
 function importMatch(existing, incoming) {
   if (existing.deleted || existing.type !== incoming.type || ticketKind(existing) !== ticketKind(incoming)) return null;
+  if (isKtxTicket(existing) !== isKtxTicket(incoming)) return null;
   const rail = incoming.type === 'rail';
   const aDate = journeyDate(existing.departureDate), bDate = journeyDate(incoming.departureDate);
   const sameDay = fullDate(aDate) && fullDate(bDate) && calendarDate(aDate) === calendarDate(bDate);

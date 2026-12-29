@@ -7,3 +7,9 @@ https://opendatacommons.org/licenses/odbl/1-0/
 Source extract: Geofabrik China, 2026-11-30.
 https://download.geofabrik.de/asia/china.html
 The complete derived database is distributed here. It can be rebuilt from the source extract with scripts/prepare-rail-playground.py.
+
+Xingji's Gyeongbu high-speed railway geometry and station coordinates in src/data/ktx-corridor.js are also © OpenStreetMap contributors and available under ODbL 1.0.
+Source extract: Geofabrik South Korea, including track from OpenStreetMap relations 6094351 and 8840843.
+https://download.geofabrik.de/asia/south-korea.html
+Published Seoul-based station distances: Korea Railroad Corporation.
+https://www.data.go.kr/data/15128657/fileData.do

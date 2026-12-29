@@ -6,11 +6,16 @@ import { AIRPORT_POINTS } from './data/airport-points.js';
 import { longitudeCenter, projectPoint, unwrapLongitude } from './geo.js';
 import { flightTrackInDirection } from './flight-track.js';
 import { isJourneyRecord } from './record-kind.js';
+import { isKtxTicket } from './rail-template.js';
 
 export function mapPoint(record, side) {
   if (record.type === 'flight') {
     const place = resolvePlace(record, side), coordinates = place.status === 'matched' && AIRPORT_POINTS[place.code];
     return coordinates ? { id: 'airport:' + place.code, name: place.name, code: place.code, coordinates } : null;
+  }
+  if (isKtxTicket(record)) {
+    const place = resolvePlace(record, side);
+    return place.status === 'matched' ? { id: 'station:' + place.name, name: place.name, code: '', coordinates: place.coordinates } : null;
   }
   const city = resolveCity(record, side).city, coordinates = CITY_POINTS[city];
   return coordinates ? { id: 'city:' + city, name: city, code: '', coordinates: coordinates.slice(0, 2) } : null;

@@ -1,5 +1,7 @@
 export const DEFAULT_RAIL_TEMPLATE = 'rail-receipt';
 export const ELECTRONIC_RAIL_RECEIPT = 'rail-electronic-receipt';
+export const KTX_TEMPLATE = 'rail-ktx';
+export const isKtxTicket = record => record.template === KTX_TEMPLATE;
 export const PAPER_TICKET_NUMBERS = ['ticketNumber', 'saleCode'];
 export const TEMPLATES = Object.freeze({
   'rail-receipt': '纸质报销凭证',
@@ -10,6 +12,7 @@ export const TEMPLATES = Object.freeze({
   'rail-red-qr': '红色软纸票 · 非实名二维码版',
   'rail-red-barcode': '红色软纸票 · 一维条码版',
   'rail-supplement': '列车移动补票',
+  [KTX_TEMPLATE]: 'KTX 青龙号',
   'rail-refund-receipt': '退票费报销凭证',
   'air-boarding-pass': '登机牌'
 });
@@ -27,10 +30,10 @@ export const isRailReceiptTemplate = template =>
 export const isElectronicRailReceipt = ({ template, railInvoice }) =>
   template === ELECTRONIC_RAIL_RECEIPT || (template === 'rail-refund-receipt' && !!railInvoice?.electronicTicketNumber);
 
-export function ticketTemplateChoices({ archive = false } = {}) {
+export function ticketTemplateChoices({ archive = false, includeKtx = true } = {}) {
   const entries = Object.entries(TEMPLATES);
   const red = entries.filter(([key]) => key.startsWith('rail-red'));
-  const other = ['rail-supplement', ...(archive ? ['rail-refund-receipt', 'air-boarding-pass'] : [])];
+  const other = ['rail-supplement', ...(includeKtx ? [KTX_TEMPLATE] : []), ...(archive ? ['rail-refund-receipt', 'air-boarding-pass'] : [])];
   return [
     [DEFAULT_RAIL_TEMPLATE, TEMPLATES[DEFAULT_RAIL_TEMPLATE]],
     [ELECTRONIC_RAIL_RECEIPT, TEMPLATES[ELECTRONIC_RAIL_RECEIPT]],

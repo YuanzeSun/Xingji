@@ -1,6 +1,7 @@
 import { RAIL_ROUTE_SOURCE, railRouteReferenceLabel } from './rail-route.js';
 import { RAIL_NETWORK_SOURCE, savedRailRoute } from './rail-route-snapshot.js';
-import { railMapPoint } from './rail-projection.js';
+import { railRouteProjector } from './rail-projection.js';
+import { KTX_ROUTE_SOURCE } from './ktx-rail.js';
 import { createMapBasemap } from './map-basemap.js';
 import { createRailMapContext, railMapAnnotations } from './rail-map-context.js';
 import { geographicLabelMarkup, mapLabelText } from './map-labels.js';
@@ -17,7 +18,8 @@ function bindRailPlayback(container, svg, segments, route, followElevation, peri
   const button = container.querySelector('[data-rail-play-route]');
   const status = container.querySelector('[data-rail-play-status]');
   const overlay = svg.querySelector('.rail-playback-track');
-  const stopPoints = route.stops.map(stop => routePathPoint(railMapPoint(stop.coordinates)));
+  const project = railRouteProjector(route);
+  const stopPoints = route.stops.map(stop => routePathPoint(project(stop.coordinates)));
   const distances = new Map(stopPoints.map(point => [point, Infinity]));
   const track = progressiveRoutePath(overlay, segments, (point, distance) => {
     if (distances.get(point) === Infinity) distances.set(point, distance);
@@ -73,9 +75,10 @@ function mountMap(container, route, lineLabels, record) {
   const frame = container.querySelector('.rail-route-frame'), svg = frame.querySelector('svg');
   const basemap = createMapBasemap(frame.querySelector('canvas'), frame.ownerDocument.defaultView, { provinceContrast: true });
   const full=route.fullRoute || route,selectedNames=new Set(route.stops.map(stop=>stop.name));
-  const segments = route.segments.map(line => line.map(railMapPoint));
-  const fullSegments = route.fullRoute ? full.segments.map(line => line.map(railMapPoint)) : segments;
-  const stops = full.stops.map((stop,i) => ({ ...stop, point:railMapPoint(stop.coordinates),mySegment:selectedNames.has(stop.name),endpoint:stop.name===route.origin || stop.name===route.destination || i===0 || i===full.stops.length-1 }));
+  const project = railRouteProjector(route);
+  const segments = route.segments.map(line => line.map(project));
+  const fullSegments = route.fullRoute ? full.segments.map(line => line.map(project)) : segments;
+  const stops = full.stops.map((stop,i) => ({ ...stop, point:project(stop.coordinates),mySegment:selectedNames.has(stop.name),endpoint:stop.name===route.origin || stop.name===route.destination || i===0 || i===full.stops.length-1 }));
   const context = createRailMapContext(fullSegments);
   const background = basemap ? '' : `<g class="rail-base"><path class="rail-land" d="${LAND_PATH}"/><path class="rail-countries" d="${COUNTRY_PATH}"/><path class="rail-provinces" d="${PROVINCE_PATH}"/></g>`;
   const paths=lines=>lines.map(line=>`<path d="M${line.map(point=>point.map(value=>value.toFixed(5)).join(',')).join('L')}"/>`).join('');
@@ -122,15 +125,17 @@ export function mountRailRoute(container, record) {
   const route = savedRailRoute(record);
   if (!container.isConnected || !route) return () => {};
   const full = route.fullRoute;
-  const lineLabels = [...(route.lineLabels || []), ...(full?.lineLabels || [])];
+  const ktx = route.source === KTX_ROUTE_SOURCE;
+  const lineLabels = [...(route.lineLabels || []), ...(full?.lineLabels || [])].map(label => ktx ? { ...label, wgs84: true } : label);
   const fullTrip = full ? `${e(full.stops[0].name)} → ${e(full.stops.at(-1).name)} · 乘坐：` : '';
   const lineNames = [...new Set(lineLabels.map(label => label.name))].join('、');
-  const attribution = route.source ? `<a href="${RAIL_LINE_SOURCE}" target="_blank" rel="noopener noreferrer">迷雾资料库</a> · <a href="${RAIL_NETWORK_SOURCE}" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>`
+  const osm = `<a href="${RAIL_NETWORK_SOURCE}" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>`;
+  const attribution = ktx ? osm : route.source ? `<a href="${RAIL_LINE_SOURCE}" target="_blank" rel="noopener noreferrer">迷雾资料库</a> · ${osm}`
     : `<a href="${RAIL_ROUTE_SOURCE}" target="_blank" rel="noopener noreferrer">线路数据：RailGo</a>`;
   const lineCredit = lineNames ? ` · ${e(lineNames)}${route.source ? '' : ` · <a href="${RAIL_LINE_SOURCE}" target="_blank" rel="noopener noreferrer">线路名称：迷雾资料库</a>`}` : '';
   container.innerHTML = `<div class="rail-route-heading"><h3>铁路线路</h3><div class="rail-route-actions"><span>${e(railRouteReferenceLabel(route) || '按现行线路推定')}</span><button type="button" class="button secondary small" data-rail-play-route>播放行程</button></div><span class="visually-hidden" role="status" data-rail-play-status></span></div>
     <div class="rail-route-frame"><canvas aria-hidden="true"></canvas><svg tabindex="0" role="group" aria-label="${e(`${route.service} ${route.origin}至${route.destination}`)}铁路线路图，可拖动及缩放"></svg>${detailMapControls('铁路线路')}<div class="rail-route-legend"><span>乘坐区间</span>${full ? '<span class="rail-full-line">区间外</span>' : ''}<span class="rail-border">省界</span></div></div>
-    <p class="rail-route-caption">${fullTrip}${e(route.origin)} → ${e(route.destination)} · ${attribution}${lineCredit} · ${route.source ? '推算于' : '查询于'} ${e(route.queriedAt.slice(0, 10))}</p>`;
+    <p class="rail-route-caption">${fullTrip}${e(route.origin)} → ${e(route.destination)}${ktx && record.railMileage ? ` · ${e(record.railMileage)} km` : ''} · ${attribution}${ktx ? '' : lineCredit + ' · ' + (route.source ? '推算于' : '查询于') + ' ' + e(route.queriedAt.slice(0, 10))}</p>`;
   container.hidden = false;
   return mountMap(container, route, lineLabels, record);
 }

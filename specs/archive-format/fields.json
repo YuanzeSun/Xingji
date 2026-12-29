@@ -117,7 +117,8 @@
     "air-boarding-pass": "登机牌"
   },
   "webOnlyTemplates": {
-    "rail-electronic-receipt": "电子报销凭证"
+    "rail-electronic-receipt": "电子报销凭证",
+    "rail-ktx": "KTX 青龙号"
   },
   "dateFields": [
     "departureDate",

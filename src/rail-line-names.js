@@ -1,5 +1,6 @@
 import {railWgs84Point,railMapPoint} from './rail-projection.js';
 import { isHighSpeedRailName, prefersHighSpeedTrack } from './rail-details.js';
+import { projectPoint } from './geo.js';
 
 export const RAIL_LINE_SOURCE='https://fog.vicc.wang/rails';
 const origin='https://fog.vicc.wang',caches=new WeakMap();
@@ -143,7 +144,7 @@ export function railLineAnnotations(labels,viewport,width,height,occupied=[],lim
   const unit=1000/viewport.zoom/width,seen=new Set(),boxes=[];
   const screen=point=>[(point[0]-viewport.x)/unit+width/2,(point[1]-viewport.y)/unit+height/2];
   for(const row of occupied)if(Array.isArray(row))boxes.push(row);else if(row.label){const [x,y]=screen(row.point),{dx,dy,fontSize}=row.label;boxes.push([x+dx-4,y+dy-fontSize-3,x+dx+row.name.length*fontSize+4,y+dy+5]);}
-  const candidates=labels.map(row=>{const point=railMapPoint(row.coordinates);point[0]+=Math.round((viewport.x-point[0])/1000)*1000;return {...row,point};}).sort((a,b)=>Math.hypot(a.point[0]-viewport.x,a.point[1]-viewport.y)-Math.hypot(b.point[0]-viewport.x,b.point[1]-viewport.y));
+  const candidates=labels.map(row=>{const point=(row.wgs84 ? projectPoint : railMapPoint)(row.coordinates);point[0]+=Math.round((viewport.x-point[0])/1000)*1000;return {...row,point};}).sort((a,b)=>Math.hypot(a.point[0]-viewport.x,a.point[1]-viewport.y)-Math.hypot(b.point[0]-viewport.x,b.point[1]-viewport.y));
   const result=[];
   for(const row of candidates){
     if(seen.has(row.name))continue;

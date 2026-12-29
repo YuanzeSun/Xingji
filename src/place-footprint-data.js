@@ -10,6 +10,7 @@ import { isJourneyRecord } from './record-kind.js';
 import { railJourneyMatches, railJourneyRange } from './rail-journey.js';
 import { railWgs84Point } from './rail-projection.js';
 import { railRouteMatches } from './rail-route-snapshot.js';
+import { isKtxTicket } from './rail-template.js';
 
 let loading;
 export function loadPlaceRegions() {
@@ -157,7 +158,7 @@ export function collectPlaceFootprints(records, regions, includeTransit, today =
         if (record.flightStop) addAirport(transit, resolvePlace({ type: 'flight', origin: record.flightStop.airport }, 'origin'));
         for (const line of record.flightTrack?.segments || []) regions.addLine(line, endpoints, transit);
       }
-    } else {
+    } else if (!isKtxTicket(record)) {
       const route = railRouteMatches(record) ? record.railRoute : null;
       for (const side of ['origin', 'destination']) {
         const { city } = resolveCity(record, side);

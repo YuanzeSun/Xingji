@@ -25,7 +25,8 @@ import { flightCarrierCode, flightNumber, flightNumberKey } from './flight-numbe
 import { normalizeRailJourney, railJourneyMatches, normalizeRailTrainsets } from './rail-journey.js';
 import { requireCompleteIdentity } from './identity.js';
 import { normalizeRailInvoice } from './rail-invoice.js';
-import { DEFAULT_RAIL_TEMPLATE, PAPER_TICKET_NUMBERS, SUPPLEMENT_FIELDS, TEMPLATES, isElectronicRailReceipt, isRailReceiptTemplate } from './rail-template.js';
+import { DEFAULT_RAIL_TEMPLATE, PAPER_TICKET_NUMBERS, SUPPLEMENT_FIELDS, TEMPLATES, isElectronicRailReceipt, isKtxTicket, isRailReceiptTemplate } from './rail-template.js';
+import { ktxRange, ktxService, ktxStation, KTX_MODEL } from './ktx-rail.js';
 export { DEFAULT_RAIL_TEMPLATE, TEMPLATES };
 export const SCHEMA_VERSION = 2;
 const OPTIONAL_FIELDS = ['railInvoice', 'flightTrack', 'flightStop', 'railShowIssuer', 'marketingFlightNumber'];
@@ -135,6 +136,19 @@ export function validateRecord(input) {
   if (out.price === RAIL_POINTS_FARE) {
     if (out.type !== 'rail' || isRefundReceipt(out)) throw new Error('此票据的票价须为金额');
   } else if (out.price && !/^\d{1,9}(\.\d{1,2})?$/.test(out.price)) throw new Error('票价请填写正数，最多两位小数');
+  if (isKtxTicket(out)) {
+    const service = ktxService(out.service);
+    if (out.service && !service) throw Object.assign(new Error('请填写有效的 KTX 车次。'), { fields: ['service'] });
+    out.service = service;
+    out.railModel = KTX_MODEL;
+    for (const side of ['origin', 'destination']) {
+      if (out[side] && !ktxStation(out[side])) throw Object.assign(new Error('请选择京釜高速线车站。'), { fields: [side] });
+    }
+    if (out.origin && out.destination && !ktxRange(out)) {
+      throw Object.assign(new Error('请选择往釜山方向的乘坐区间。'), { fields: ['destination'] });
+    }
+    if (out.price && !/^\d{1,9}$/.test(out.price)) throw Object.assign(new Error('韩元票价请填写整数。'), { fields: ['price'] });
+  }
   for (const key of ['railSupplementFee', 'railSupplementSurcharge']) {
     if (out[key] && !/^\d{1,9}(\.\d{1,2})?$/.test(out[key])) throw new Error(SUPPLEMENT_FIELDS[key] + '须为非负金额，最多两位小数');
   }

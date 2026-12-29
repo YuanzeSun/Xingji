@@ -11,7 +11,11 @@ import { airlineIataForName } from './airline-codes.js';
 const empty = text => `<p class="statistics-empty">${text}</p>`;
 const metricMarkup = (value, unit, maximumFractionDigits = 0, minimumFractionDigits = 0) =>
   `${value.toLocaleString('zh-CN', { maximumFractionDigits, minimumFractionDigits })}<small> ${unit}</small>`;
-const fareMetric = ({ cents, trips }, metric) => ['总金额', metricMarkup(cents / 100, '元', 2, 2), trips, metric];
+const fareMetric = ({ cents, trips }, metric, won) => {
+  const yuan = trips || !won ? metricMarkup(cents / 100, '元', 2, 2) : '';
+  const krw = won ? metricMarkup(won.cents / 100, '韩元') : '';
+  return ['总金额', [yuan, krw].filter(Boolean).join('<br/>'), trips + (won?.trips || 0), metric];
+};
 const missingTitles = {
   railMileage: '缺少铁路里程',
   flightMileage: '缺少飞行里程',
@@ -121,7 +125,7 @@ export function mountStatistics(container, records, { options = {}, canEdit = ()
         ['火车站数', metricMarkup(data.stations.length, '个')],
         ['铁路里程', metricMarkup(data.railMileage, 'km', 3), data.railMileageTrips, 'railMileage'],
         ['总在途时间', durationMarkup(rail.minutes), rail.trips, 'railTravelTime'],
-        fareMetric(data.fares.rail, 'railFare')
+        fareMetric(data.fares.rail, 'railFare', data.fares.railKrw)
       ]],
       ['飞机', data.flight, [
         ['航班数', metricMarkup(data.flight, '班')],

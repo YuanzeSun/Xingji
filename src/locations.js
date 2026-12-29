@@ -1,6 +1,7 @@
 import { STATIONS, AIRPORTS, LOCATION_REFERENCE } from './data/location-reference.js';
 import { resolvePlace, placeWords, normalizePlaceKey as key, INTERNATIONAL_CITIES } from './places.js';
 import { isJourneyRecord } from './record-kind.js';
+import { isKtxTicket } from './rail-template.js';
 import {AIRPORT_SERVICE_CITIES} from './data/airport-cities.js';
 import {AIRPORT_CITY_ALIASES} from './data/airport-city-associations.js';
 export { LOCATION_REFERENCE };
@@ -62,7 +63,7 @@ export function resolveCity(record, side) {
   const railway = record.type === 'rail';
   const place = resolvePlace(record, side);
   if (place.status === 'conflict') return { city: '', status: 'conflict', source: railway ? '12306站点库' : 'OurAirports机场库' };
-  if (railway && place.status === 'matched') return { city: place.city, status: 'reference', source: '12306站点库' };
+  if (railway && place.status === 'matched') return { city: place.city, status: 'reference', source: isKtxTicket(record) ? '韩国铁路站点库' : '12306站点库' };
   if (!railway && place.status === 'matched' && place.cities.length > 1) return { city: place.city, cities:[...place.cities], status:'reference', source:'机场多城市资料' };
   const names = railway ? railAliases.get(key(name.replace(/站$/, ''))) : airportNames.get(key(name)) || airportCodes.get(key(name));
   const codes = railway ? railAliases.get(code) : airportCodes.get(key(place.code || code));

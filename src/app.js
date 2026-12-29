@@ -16,7 +16,9 @@ import { archiveSelectionMarkup, reconcileSelection } from './archive-selection.
 import { renderCodeData } from './barcode-data.js';
 import { barcodePayloadMarkup } from './barcode-payload.js';
 import { createRecord, validateRecord, deletionMarker, DEFAULT_RAIL_TEMPLATE, FIELDS, now, clone, formatDate } from './model.js';
-import { PAPER_TICKET_NUMBERS, SUPPLEMENT_FIELDS, isElectronicRailReceipt, isRailReceiptTemplate, ticketTemplateChoices } from './rail-template.js';
+import { PAPER_TICKET_NUMBERS, SUPPLEMENT_FIELDS, isElectronicRailReceipt, isKtxTicket, isRailReceiptTemplate, ticketTemplateChoices } from './rail-template.js';
+import { bindKtxEditor, ktxEditorMarkup } from './ktx-editor.js';
+import { KTX_ZONE } from './ktx-rail.js';
 import { hasRailQRCode, railTicketFaceCode } from './ticket-code.js';
 import { fareLabel, POINTS_FARE_LABEL, RAIL_POINTS_FARE } from './ticket-fare.js';
 import * as db from './db.js';
@@ -1029,7 +1031,7 @@ function reviewDuplicateTicket(incoming, review) {
   const fieldValue = (field, record) => {
     const value = record[field];
     if (field === 'identity') return maskIdentity(value);
-    if (field === 'price') return fareLabel(value) || '未填写';
+    if (field === 'price') return fareLabel(value, record.template) || '未填写';
     if (field === 'seat' && record.railStanding) return '无座';
     if (field === 'railInvoice') return record.railInvoice?.electronicTicketNumber || '';
     if (JOURNEY_DATE_FIELDS.includes(field)) return formatDate(value);
@@ -1122,7 +1124,8 @@ function viewRecord(id) {
 }
 function field(key, r, options = {}) {
   if (key === 'seatClass') return seatClassField(r);
-  if (key === 'seat' && r.type === 'rail') return seatField(r);
+  const ktx = isKtxTicket(r);
+  if (key === 'seat' && r.type === 'rail' && !ktx) return seatField(r);
   const required = requiredRecordFields(r).includes(key) || ['type', 'template'].includes(key);
   if(JOURNEY_DATE_FIELDS.includes(key))return ticketDateField(key,r,{label:ticketFieldLabel(key,r.type,labels[key]),required});
   const type = ['departureTime', 'arrivalTime', 'boardingTime', 'actualDepartureTime', 'actualArrivalTime'].includes(key) ? 'time' : 'text';
@@ -1134,12 +1137,15 @@ function field(key, r, options = {}) {
   const dayOffset = DAY_OFFSET_FIELDS.includes(key);
   const choices = dayOffset ? [['', '未选择'], ...dayOffsets(key, r.type).map(day => [day, dayOffsetLabel(day)])] : options.options;
   const hintText = dayOffset ? departureReferenceHint(calendarDate(r.departureDate), r.type)
-    : options.hint ?? (r.type === 'flight' ? flightTimeZoneLabel(key) : '');
+    : options.hint ?? (r.type === 'flight' ? flightTimeZoneLabel(key) : ktx && type === 'time' ? '韩国当地时间' : '');
   const description = hintText ? `aria-describedby="${key}-hint"` : '';
   const asciiParentheses = key === 'aircraft' ? ' data-ascii-parentheses' : '';
-  const control = choices ? `<select name="${key}" ${requiredAttrs} ${description}${options.disabled ? ' disabled' : ''}>${selectOptions(choices, r[key])}</select>` : `<input name="${key}" ${requiredAttrs} type="${type}" value="${e(r[key])}" placeholder="${e(placeholders[key] || '')}" ${inputMode} ${noSuggestions} ${description}${asciiParentheses} />`;
+  const placeholder = ktx ? ({ origin: '如：首尔 / Seoul', destination: '如：釜山 / Busan', service: '如：21', seat: '如：8A' })[key] : placeholders[key];
+  const control = choices ? `<select name="${key}" ${requiredAttrs} ${description}${options.disabled ? ' disabled' : ''}>${selectOptions(choices, r[key])}</select>` : `<input name="${key}" ${requiredAttrs} type="${type}" value="${e(r[key])}" placeholder="${e(placeholder || '')}" ${inputMode} ${noSuggestions} ${description}${asciiParentheses} />`;
   const content = ['origin','destination'].includes(key) ? `<span class="airport-picker">${control}<span class="airport-suggestions" role="listbox" hidden></span></span>` : control;
   const label = key === 'price' && isRefundReceipt(r) ? '退票费（元）'
+    : key === 'price' && ktx ? '票价（韩元）'
+    : key === 'seat' && ktx ? '座位号'
     : key === 'issuer' && r.template === 'rail-supplement' ? '出票客运段'
     : ticketFieldLabel(key, r.type, labels[key]);
   const hint = hintText ? `<small class="field-hint" id="${key}-hint"${dayOffset ? ' data-departure-reference' : ''}>${e(hintText)}</small>` : '';
@@ -1151,18 +1157,18 @@ function bindPlaceFields(container) {
     let acceptedName = input.value, acceptedCode = form.elements[side + 'Code'].value;
     const refresh = canonical => {
       const type = form.elements.type.value;
-      const place = resolvePlace({ type, [side]: input.value, [side + 'Code']: input.value === acceptedName ? acceptedCode : '' }, side);
-      form.elements[side + 'Code'].value = place.status === 'matched' ? (type === 'flight' ? place.code : place.pinyin) : '';
-      if (canonical && type === 'flight' && place.status === 'matched') input.value = place.chineseFullName || place.name;
+      const place = resolvePlace({ type, template: form.elements.template.value, [side]: input.value, [side + 'Code']: input.value === acceptedName ? acceptedCode : '' }, side);
+      form.elements[side + 'Code'].value = place.status === 'matched' ? (type === 'flight' || ktx ? place.code : place.pinyin) : '';
+      if (canonical && (type === 'flight' || ktx) && place.status === 'matched') input.value = place.chineseFullName || place.name;
       acceptedName = input.value; acceptedCode = form.elements[side + 'Code'].value;
     };
-    const flight=form.elements.type.value==='flight';
+    const flight=form.elements.type.value==='flight', ktx=isKtxTicket({ template: form.elements.template.value });
     const bindPicker=flight?bindAirportPicker:bindStationPicker;
     bindPicker(input, place => {
       input.value = place.chineseFullName || place.name;
-      acceptedName = input.value; acceptedCode = flight?place.code:place.pinyin;
+      acceptedName = input.value; acceptedCode = flight || ktx ? place.code : place.pinyin;
       input.dispatchEvent(new input.ownerDocument.defaultView.Event('input', { bubbles: true }));
-    });
+    }, { ktx });
     input.addEventListener('input', () => refresh(false));
     input.addEventListener('change', () => { refresh(true); input.dispatchEvent(new input.ownerDocument.defaultView.Event('input', { bubbles: true })); });
   }
@@ -1176,7 +1182,12 @@ function markRows(marks) {
 function collectMarks(form) {
   return [...form.querySelectorAll('.ticket-mark-row')].map((_, i) => ({ text: form.elements[`markText-${i}`].value.trim(), shape: form.elements[`markShape-${i}`].value, offsetX: Number(form.elements[`markX-${i}`].value), offsetY: Number(form.elements[`markY-${i}`].value) }));
 }
-function railTicketOptions(draft) {
+function railTicketOptions(draft, { editingSaved, imported }) {
+  const ktx = isKtxTicket(draft);
+  if (ktx) {
+    const options = editingSaved ? [[draft.template, 'KTX 青龙号']] : ticketTemplateChoices();
+    return field('template', draft, { options, full: true, disabled: editingSaved });
+  }
   const refund = isRefundReceipt(draft);
   const receipt = isRailReceiptTemplate(draft.template);
   const electronic = isElectronicRailReceipt(draft), electronicRefund = electronic && refund;
@@ -1189,7 +1200,9 @@ function railTicketOptions(draft) {
     : '';
   return `<div class="rail-ticket-options full-field" role="group" aria-label="票面选项">
     ${field('template', { ...draft, template: refund && !electronic ? 'rail-receipt' : draft.template }, {
-      options: electronicRefund ? [[draft.template, '电子退票费报销凭证']] : ticketTemplateChoices(), disabled: electronicRefund
+      options: electronicRefund ? [[draft.template, '电子退票费报销凭证']] : ticketTemplateChoices({
+        includeKtx: !editingSaved && !imported && !draft.ticketCode && !draft.railInvoice && !isRailPointsRecord(draft)
+      }), disabled: electronicRefund
     })}
     <div class="rail-ticket-flags">${refundOption}${standingOption}${issuerOption}</div>
   </div>`;
@@ -1260,6 +1273,12 @@ function flightEditorSections(record) {
 
 function railEditorSections(record) {
   const fields = (...keys) => keys.map(key => field(key, record)).join('');
+  if (isKtxTicket(record)) return [
+    editorSection('乘车行程', fields('origin', 'destination', 'service', 'departureDate', 'departureTime') +
+      journeyTimePair(record, 'arrivalDayOffset') + routePreviewMarkup('rail') + ktxEditorMarkup),
+    editorSection('旅客与座席', fields('passenger', 'carriage', 'seat', 'seatClass', 'railPlatform')),
+    editorSection('票务', fields('price', 'ticketNumber'))
+  ].join('');
   const lookup = !isRefundReceipt(record);
   const price = field('price', record);
   const fare = lookup ? `<div class="rail-fare-entry">${price}
@@ -1316,6 +1335,7 @@ function editRecord(record, {
   const serviceFixed = editingSaved && Boolean(ticketService(original));
   if (preserve && !typeFixed) Object.assign(draft, applyProfileDefaults(draft, state.settings.profile, { passengerEdited }));
   const flight = draft.type === 'flight';
+  const ktx = isKtxTicket(draft);
   if (flight && !draft.frequentFlyerNumber) applyFlightMembership(draft, state.settings.profile);
   const sharedEdits = flight ? new Set() : undefined;
   editor = { original, draft, imported, editingSaved, serviceFixed, context, dirty: preserve, passengerEdited, photo, missingReview };
@@ -1323,13 +1343,15 @@ function editRecord(record, {
     + (flight
       ? '<input type="hidden" name="template" value="air-boarding-pass" />'
         + ticketCodeEditor(draft, { editingSaved })
-      : ticketCodeEditor(draft, { fromScan:!!localFileURL, editingSaved }) + railReceiptControls() + railPhotoControls() + railTicketOptions(draft));
-  const barcodeHint = isElectronicRailReceipt(draft) ? '' : `<span><b class="required-mark barcode-required-mark" role="img" aria-label="蓝色星号">*</b> 生成${flight ? '条码' : '二维码'}必填</span>`;
+      : (ktx ? '' : ticketCodeEditor(draft, { fromScan:!!localFileURL, editingSaved }) + railReceiptControls() + railPhotoControls()) +
+        railTicketOptions(draft, { editingSaved, imported }));
+  const barcodeHint = ktx || isElectronicRailReceipt(draft) ? '' : `<span><b class="required-mark barcode-required-mark" role="img" aria-label="蓝色星号">*</b> 生成${flight ? '条码' : '二维码'}必填</span>`;
   const requiredHint = `<span class="editor-required-hint"><span><b class="required-mark" role="img" aria-label="红色星号">*</b> 保存必填</span>${barcodeHint}</span>`;
   openModal(modalHead(imported ? '核对这张票据' : editingSaved ? '编辑票据' : '添加一张票据', requiredHint) + `
     <form id="editor-form" novalidate>
       <input type="hidden" name="originCode" value="${e(draft.originCode)}" />
       <input type="hidden" name="destinationCode" value="${e(draft.destinationCode)}" />
+      ${ktx ? '<input type="hidden" name="railMileage" />' : ''}
       <div class="editor-layout ${flight ? 'flight-editor-layout' : ''}">
         <div class="editor-fields">
           <div class="form-grid">${ticketEntry}</div>
@@ -1342,7 +1364,7 @@ function editRecord(record, {
           ${localFileURL ? `<details open class="scan-reference"><summary>扫描原图</summary><img src="${e(localFileURL)}" alt="本次录入票据，供校对使用" /></details>` : ''}
         </aside>
       </div>
-      ${flight || isRefundReceipt(draft) ? '' : railTimetableMarkup(draft)}
+      ${flight || ktx || isRefundReceipt(draft) ? '' : railTimetableMarkup(draft)}
       <div class="modal-footer editor-footer">
         <p class="editor-error" id="editor-error" role="alert" tabindex="-1" hidden></p>
         <button class="button secondary" type="button" data-action="close-modal">取消</button>
@@ -1354,12 +1376,17 @@ function editRecord(record, {
   const form = document.querySelector('#editor-form');
   form.closest('dialog').classList.add('ticket-editor-modal');
   let displayedTicket, routePreview;
+  const ktxEditor = ktx ? bindKtxEditor(form, draft, { automatic: !editingSaved, onRouteChange: () => {
+    editor.dirty = true;
+    refreshPreview();
+  } }) : null;
   function restoreUneditedSharedFields(record) {
     for (const key of FLIGHT_SHARED_FIELDS) if (!sharedEdits.has(key)) takeField(record, original, key, true);
     return record;
   }
   function refreshPreview() {
     if (!flight) {
+      ktxEditor?.refresh();
       form.querySelector('#editor-preview').innerHTML = ticketSVG(draft);
       routePreview?.refresh();
       return;
@@ -1387,7 +1414,7 @@ function editRecord(record, {
   }
   bindRailReceipt(form, editor);
   bindRailPhoto(form);
-  bindIdentityInput(form.elements.identity);
+  if (!ktx) bindIdentityInput(form.elements.identity);
   bindTicketDates(form,()=>draft);
   if (flight) refreshFieldSources(form,draft);
   form.elements.type.toggleAttribute('data-transport-fixed', typeFixed);
@@ -1420,7 +1447,9 @@ function editRecord(record, {
       draft.railRoute = '';
       delete draft.fieldSources.railRoute;
       editor.dirty = true;
-      form.querySelector('[data-rail-status]').textContent = '已删除线路图，保存后生效。';
+      const status = form.querySelector('[data-rail-status]');
+      if (status) status.textContent = '已删除线路图，保存后生效。';
+      ktxEditor?.refresh();
       form.dispatchEvent(new window.Event('rail-route-removed'));
     }
     return true;
@@ -1534,7 +1563,7 @@ function editRecord(record, {
       draft[key] = DAY_OFFSET_FIELDS.includes(key) && value !== '' ? Number(value) : value;
     }
     for(const key of JOURNEY_DATE_FIELDS)if(form.elements[key+'Year'])draft[key]=readTicketDate(form,key,draft);
-    if (!flight) {
+    if (!flight && !ktx) {
       if (changedKey === 'electronicTicketNumber') {
         if (ticketFieldLocked(draft, 'railInvoice')) target.value = draft.railInvoice.electronicTicketNumber;
         else {
@@ -1574,11 +1603,24 @@ function editRecord(record, {
         refreshMembershipPicker(form, draft);
       }
       if (sharedEdits && FLIGHT_SHARED_FIELDS.includes(key)) sharedEdits.add(key);
-      if (previousQuery!==lookupContext(draft)) clearEditorLookupValues();
+      if (!ktx && previousQuery!==lookupContext(draft)) clearEditorLookupValues();
     }
     if (draft.railJourney && !railJourneyMatches(draft)) draft.railJourney='';
     editor.dirty = true;
-    if (!flight && previousRecord.template !== draft.template) { editRecord(draft, { imported, preserve: true, original }); return; }
+    if (!flight && previousRecord.template !== draft.template) {
+      const nextKtx = isKtxTicket(draft);
+      if (ktx !== nextKtx) {
+        for (const key of ['service', 'origin', 'destination', 'originCode', 'destinationCode', 'price', 'railRoute',
+          'railJourney', 'railMileage', 'railModel', 'railStanding', 'ticketMarks', 'identity', 'issuer', 'saleCode',
+          'railBureau', 'railRunner', 'railCarOwner', 'railTrainsets', 'railPowerSupply', 'railPlatform', 'orderNumber', 'ticketNumber']) {
+          draft[key] = key === 'ticketMarks' ? [] : key === 'railStanding' ? false : '';
+          delete draft.fieldSources[key];
+        }
+        draft.departureZone = draft.arrivalZone = nextKtx ? KTX_ZONE : 'Asia/Shanghai';
+      }
+      editRecord(draft, { imported, preserve: true, original });
+      return;
+    }
     if(flight)updatePersonalFields(previousRecord);
     refreshFieldSources(form,draft);
     refreshTicketFieldLocks(form,draft);
@@ -1627,6 +1669,7 @@ function editRecord(record, {
         try{draft[key]=readTicketDate(form,key,draft,{strict:true});}catch(error){error.fields??=[key];throw error;}
       }
       validateTicketForm(draft);
+      ktxEditor?.commit();
       flightStopEditor?.commit();
       const saveDraft = flight ? flightEntryRecord(restoreUneditedSharedFields({ ...draft })) : draft;
       if (flight) {
@@ -1708,7 +1751,7 @@ function editRecord(record, {
     },
     reviewBoarding: reviewFlightBoarding, onPending: trackLookup
   });
-  else railLookupCleanup = bindRailLookup(form, {
+  else if (!ktx) railLookupCleanup = bindRailLookup(form, {
     getRecord: () => draft, canQuery: canWrite, scannedRail, scannedRailQR, railPointsTrip, apply: applyEditorLookup,
     pickRoute: reviewRailRoutes, onPending: trackLookup
   });
@@ -2546,14 +2589,14 @@ async function adoptD1Replacement() {
 function showConflicts(conflicts) {
   state.pendingConflicts = conflicts;
   const valueText = (value, field) => field === 'railJourney' ? value ? `${value.query?.startDate || ''} 始发 · ${value.stops?.length || 0} 个全程站点 · ${(value.trainsets || []).map(stock=>stock.id).join(' / ') || '具体车组未收录'}` : '未收录' : field === 'ticketMarks' ? describeMarks(value) : field === 'deleted' ? value ? '删除票据' : '保留票据' : String(value || '（空白）');
-  const conflictValue = (value, field, type) => {
+  const conflictValue = (value, field, type, template) => {
     if (DAY_OFFSET_FIELDS.includes(field)) return isDayOffset(value, field, type) ? dayOffsetLabel(value) : '未收录';
     if (field === 'flightStop') return e(flightStopText(value) || '未收录');
-    if (field === 'price') return e(fareLabel(value) || '未收录');
+    if (field === 'price') return e(fareLabel(value, template) || '未收录');
     return field === 'connections' ? (value ? '访问凭证已隐藏' : '未收录') : field === 'flightMcpKey' ? e(maskedKey(value)) : field === 'profile' ? `<span class="profile-conflict">${e(personalProfileSummary(value))}</span>` : ['ticketCode', 'boardingCode'].includes(field) ? value ? renderCodeData(value, { className: 'conflict-code' }) : '未收录' : e(valueText(value, field));
   };
   const settingLabels = { profile: '个人常用资料', flightMcpKey: '飞常准 MCP Key', connections: '云端账号设置' };
-  openModal(modalHead('两台设备修改了同一处', '选择你要保留的内容。未选择之前，不会覆盖远端票库。') + `<form id="conflict-form"><div class="conflicts">${conflicts.map((c, i) => { const r = c.context ? (c.local ? c.context.remote : c.context.local) : state.records.find(r => r.id === c.id); return `<fieldset class="conflict"><legend>${c.kind === 'settings' ? settingLabels[c.field] : e(r && ticketService(r)) + ' ' + e(r?.origin) + ' → ' + e(r?.destination) + ' · ' + e(ticketFieldLabel(c.field, r?.type, labels[c.field]))}</legend><label><input type="radio" name="conflict-${i}" value="local" required /><span><small>本机</small>${conflictValue(c.local, c.field, r?.type)}</span></label><label><input type="radio" name="conflict-${i}" value="remote" required /><span><small>私有仓库</small>${conflictValue(c.remote, c.field, r?.type)}</span></label></fieldset>`; }).join('')}</div><div class="modal-footer"><button class="button secondary" type="button" data-action="close-modal">稍后处理</button><div class="spacer"></div><button class="button primary" type="submit">保留所选并同步</button></div></form>`);
+  openModal(modalHead('两台设备修改了同一处', '选择你要保留的内容。未选择之前，不会覆盖远端票库。') + `<form id="conflict-form"><div class="conflicts">${conflicts.map((c, i) => { const r = c.context ? (c.local ? c.context.remote : c.context.local) : state.records.find(r => r.id === c.id); return `<fieldset class="conflict"><legend>${c.kind === 'settings' ? settingLabels[c.field] : e(r && ticketService(r)) + ' ' + e(r?.origin) + ' → ' + e(r?.destination) + ' · ' + e(ticketFieldLabel(c.field, r?.type, labels[c.field]))}</legend><label><input type="radio" name="conflict-${i}" value="local" required /><span><small>本机</small>${conflictValue(c.local, c.field, r?.type, r?.template)}</span></label><label><input type="radio" name="conflict-${i}" value="remote" required /><span><small>私有仓库</small>${conflictValue(c.remote, c.field, r?.type, r?.template)}</span></label></fieldset>`; }).join('')}</div><div class="modal-footer"><button class="button secondary" type="button" data-action="close-modal">稍后处理</button><div class="spacer"></div><button class="button primary" type="submit">保留所选并同步</button></div></form>`);
   document.querySelector('#conflict-form').addEventListener('submit', event => {
     event.preventDefault(); const data = new FormData(event.target); const resolutions = {};
     conflicts.forEach((c, i) => { resolutions[`${c.id}:${c.field}`] = { choice: data.get(`conflict-${i}`), local: c.local, remote: c.remote, context: c.context }; });

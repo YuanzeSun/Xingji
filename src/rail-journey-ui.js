@@ -3,6 +3,7 @@ import { escape as e } from './html.js';
 import { railJourneyMatches, railJourneyRange, railTrainsetIds, isEmuModel, RAIL_TIMETABLE_REFERENCES } from './rail-journey.js';
 import { isJourneyRecord } from './record-kind.js';
 import { railLookupDataDate } from './rail-lookup-model.js';
+import { isKtxTicket } from './rail-template.js';
 
 const source = (url, text, date, name = 'RailGo', dataDate) => `<p class="rail-journey-source"><a href="${url}" target="_blank" rel="noopener noreferrer">${text}：${name}</a>${dataDate ? ` · 资料日期 ${e(dataDate)}` : ''}${date ? ` · 查询于 ${e(new Date(date).toLocaleDateString('zh-CN'))}` : ''}</p>`;
 const facts = entries => `<dl class="rail-facts">${entries.filter(([,value])=>value).map(([name,value])=>`<div${String(value).length>35 ? ' class="rail-fact-wide"' : ''}><dt>${e(name)}</dt><dd>${e(value)}</dd></div>`).join('')}</dl>`;
@@ -58,6 +59,10 @@ function stopsMarkup(record,journey) {
   const timetableSource = RAIL_TIMETABLE_REFERENCES[journey.timetableReference?.provider] || { name: 'RailGo', url: 'https://api.railgo.dev/479755220e0' };
   const time=(stop,side)=>stop[side+'Time'] ? (!sameDate(stop[side+'Date'],base) ? '<small>'+e(calendarDate(stop[side+'Date']))+'</small>' : '')+'<time>'+e(stop[side+'Time'])+'</time>' : '—';
   const rows=journey.stops.map((stop,index)=>'<tr class="'+(index>=from && index<=to ? 'rail-my-stop' : 'rail-outside-stop')+' '+(index===from || index===to ? 'rail-endpoint' : '')+'" data-my-segment="'+(index>=from && index<=to)+'"><th scope="row"><span>'+e(stop.station)+'</span>'+(index===from ? '<small>上车</small>' : index===to ? '<small>下车</small>' : '')+'</th><td>'+(index===0 ? '—' : time(stop,'arrival'))+'</td><td>'+(index===journey.stops.length-1 ? '—' : time(stop,'departure'))+'</td><td>'+(index===0 || index===journey.stops.length-1 || stop.stopMinutes===null ? '—' : e(stop.stopMinutes)+' 分钟')+'</td>'+(hasDistance ? '<td>'+e(stop.distanceKm)+'</td>' : '')+'</tr>').join('');
+  if (isKtxTicket(record)) return `<section class="rail-journey-section"><div class="rail-section-heading"><h3>乘坐区间时刻表</h3><span>韩国当地时间</span></div>
+    <div class="rail-stops-scroll" tabindex="0" role="region" aria-label="乘坐区间时刻表"><table class="rail-stops"><thead>
+      <tr><th>车站</th><th>到达</th><th>出发</th><th>停留</th></tr>
+    </thead><tbody>${rows}</tbody></table></div></section>`;
   return '<section class="rail-journey-section"><div class="rail-section-heading"><h3>列车全程</h3><span>'+e(journey.stops[0].station)+' → '+e(journey.stops.at(-1).station)+'</span></div><div class="rail-my-range"><strong>我的区间</strong><span>'+e(journey.query.origin)+' → '+e(journey.query.destination)+'</span><span>'+(to-from+1)+' / '+journey.stops.length+' 站'+(record.railMileage ? ' · '+e(record.railMileage)+' km' : '')+'</span></div><div class="rail-stops-scroll" tabindex="0" role="region" aria-label="完整列车行程与我的乘坐区间"><table class="rail-stops"><thead><tr><th>车站</th><th>到达</th><th>出发</th><th>停留</th>'+(hasDistance ? '<th>距始发 km</th>' : '')+'</tr></thead><tbody>'+rows+'</tbody></table></div>'+source(timetableSource.url,'列车时刻',journey.queriedAt,timetableSource.name,railLookupDataDate(journey))+'</section>';
 }
 

@@ -1,4 +1,5 @@
 import { projectPoint } from './geo.js';
+import { KTX_ROUTE_SOURCE } from './ktx-rail.js';
 
 // RailGo supplies GCJ-02; the local country/province basemap uses WGS84.
 export function railWgs84Point([longitude, latitude]) {
@@ -14,6 +15,8 @@ export function railWgs84Point([longitude, latitude]) {
   return [longitude - deltaLon, latitude - deltaLat];
 }
 export const railMapPoint = coordinates => projectPoint(railWgs84Point(coordinates));
+export const railRouteProjector = route => route.source === KTX_ROUTE_SOURCE ? point => projectPoint(point) : railMapPoint;
+export const railRouteWgs84 = route => route.source === KTX_ROUTE_SOURCE ? point => point : railWgs84Point;
 
 export function railGcj02Point(point) {
   const result = [...point];

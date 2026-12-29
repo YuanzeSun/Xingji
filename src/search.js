@@ -3,7 +3,7 @@ import {journeyCalendarDate} from './journey-days.js';
 import {railTrainsetIds} from './rail-journey.js';
 import { TEMPLATES, validDate } from './model.js';
 import { matchesCity, locationWords } from './locations.js';
-import { SUPPLEMENT_FIELDS } from './rail-template.js';
+import { isKtxTicket, SUPPLEMENT_FIELDS } from './rail-template.js';
 import { cashFare, fareLabel } from './ticket-fare.js';
 import { flightCarrier } from './flight-number.js';
 import { airlineNameForCode } from './airline-codes.js';
@@ -29,7 +29,7 @@ function searchable(record) {
   const fields = ['origin', 'destination', 'originCode', 'destinationCode', 'service', 'marketingFlightNumber', 'departureTime', 'arrivalTime', 'passenger', 'identity', 'seatClass', 'ticketNumber', 'saleCode', 'issuer', 'gate', 'departureTerminal', 'arrivalTerminal', 'boardingTime', 'aircraft', 'pnr', 'railModel', 'railPowerSupply', 'railBureau', 'railRunner', 'railCarOwner', ...Object.keys(SUPPLEMENT_FIELDS)];
   const aliases = record.type === 'flight' ? '机票 航空 登机牌 飞机 flight' : '火车票 铁路 rail ' + (record.template.startsWith('rail-red') ? '红票 软纸票' : record.template === 'rail-supplement' ? '车补票 补票' : '蓝票') + (record.template === 'rail-receipt' ? ' 报销凭证' : '');
   const trainsets=railTrainsetIds(record);
-  return [...trainsets,calendarDate(record.departureDate),journeyCalendarDate(record, 'arrivalDayOffset'),...fields.map(k => record[k]), record.railInvoice?.electronicTicketNumber, ticketAirlineName(record), fareLabel(record.price), ...locationWords(record, 'origin'), ...locationWords(record, 'destination'), TEMPLATES[record.template], aliases, record.provenance === 'reconstruction' ? '依据原票重建' : '纪念票面', ...(record.ticketMarks || []).map(m => m.text)].filter(Boolean).map(value => ({ text: text(value), compact: compact(value) }));
+  return [...trainsets,calendarDate(record.departureDate),journeyCalendarDate(record, 'arrivalDayOffset'),...fields.map(k => record[k]), record.railInvoice?.electronicTicketNumber, ticketAirlineName(record), fareLabel(record.price, record.template), ...locationWords(record, 'origin'), ...locationWords(record, 'destination'), TEMPLATES[record.template], aliases, record.provenance === 'reconstruction' ? '依据原票重建' : '纪念票面', ...(record.ticketMarks || []).map(m => m.text)].filter(Boolean).map(value => ({ text: text(value), compact: compact(value) }));
 }
 export function dateInterval(value) {
   if(value&&typeof value==='object')value=calendarDate(value);
@@ -85,7 +85,7 @@ export function searchTickets(records, input = {}) {
     if (start || end) { const date = dateInterval(r.departureDate); if (!date || (start && date.end < start) || (end && date.start > end)) return false; }
     if (f.minPrice || f.maxPrice) {
       const amount = cashFare(r.price);
-      if (amount === null || (f.minPrice && amount < Number(f.minPrice)) || (f.maxPrice && amount > Number(f.maxPrice))) return false;
+      if (isKtxTicket(r) || amount === null || (f.minPrice && amount < Number(f.minPrice)) || (f.maxPrice && amount > Number(f.maxPrice))) return false;
     }
     if (terms.length) {
       const fields = searchable(r);
@@ -103,7 +103,7 @@ export function searchTickets(records, input = {}) {
     if (f.sort.startsWith('price-')) {
       const left = cashFare(a.price), right = cashFare(b.price);
       if (left === null || right === null) order = Number(left === null) - Number(right === null);
-      else order = (left - right) * (f.sort === 'price-asc' ? 1 : -1);
+      else order = Number(isKtxTicket(a)) - Number(isKtxTicket(b)) || (left - right) * (f.sort === 'price-asc' ? 1 : -1);
     }
     return order || byDate(a, b) || collator.compare(a.id, b.id);
   });

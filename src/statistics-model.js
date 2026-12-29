@@ -13,6 +13,7 @@ import { railText, railTrainsetIds } from './rail-journey.js';
 import { railRouteMatches } from './rail-route-snapshot.js';
 import { compareFlightDeparture, flightDepartureOrder, journeyTiming } from './journey-duration.js';
 import { RAIL_POINTS_FARE } from './ticket-fare.js';
+import { isKtxTicket } from './rail-template.js';
 
 const CONTINENTS = Object.freeze({ AF: '非洲', AN: '南极洲', AS: '亚洲', EU: '欧洲', NA: '北美洲', OC: '大洋洲', SA: '南美洲' });
 const airportContinents = new Map(Object.entries(CONTINENT_AIRPORT_CODES).flatMap(([continent, codes]) => codes.split(' ').filter(Boolean).map(code => [code, continent])));
@@ -60,7 +61,7 @@ function filterStatisticsRange(records, { dateFrom, dateTo }) {
 function placeGeography(record, side) {
   const place = resolvePlace(record, side);
   if (place.status !== 'matched') return null;
-  if (record.type === 'rail') return { ...place, country: laoStations.has(place.code) ? 'LA' : 'CN', continent: 'AS' };
+  if (record.type === 'rail') return { ...place, country: place.country || (laoStations.has(place.code) ? 'LA' : 'CN'), continent: 'AS' };
   return { ...place, country: ['HK', 'MO', 'TW'].includes(place.country) ? 'CN' : place.country, continent: airportContinents.get(place.code) || '' };
 }
 
@@ -82,7 +83,7 @@ export function journeyStatistics(records, input = {}, today = todayDate()) {
     const railTrip = type === 'rail';
     if (record.price === RAIL_POINTS_FARE) fares.rail.trips++;
     else if (record.price) {
-      const fare = fares[type];
+      const fare = isKtxTicket(record) ? (fares.railKrw ??= { cents: 0, trips: 0 }) : fares[type];
       fare.trips++;
       const ticket = type === 'flight' && flightTicketNumber(record.ticketNumber);
       if (!ticket) fare.cents += fareCents(record);

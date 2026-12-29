@@ -22,7 +22,8 @@ import { flightTiming, scheduledJourneyTiming } from './journey-duration.js';
 import { axisClock, axisDayBreaks, axisPosition, axisSolarMarkers } from './journey-time-axis.js';
 import { routeSolarEvents } from './route-solar-events.js';
 import { railRouteMatches } from './rail-route-snapshot.js';
-import { railWgs84Point } from './rail-projection.js';
+import { railRouteWgs84 } from './rail-projection.js';
+import { isKtxTicket } from './rail-template.js';
 import { airlineNameForLabel } from './airline-codes.js';
 import { flightCarrier } from './flight-number.js';
 import { aircraftClassification } from './aircraft.js';
@@ -61,6 +62,10 @@ function flightSections(record) {
 }
 
 function railSections(record, hasRenderedCode) {
+  if (isKtxTicket(record)) return [
+    ['train', '列车资料', values(record, 'railModel')],
+    ['booking', '票务', [['price', fareLabel(record.price, record.template)], ...values(record, 'ticketNumber')]]
+  ];
   return [
     ['train', '列车资料', [
       ...values(record, 'railBureau', 'railModel'),
@@ -88,7 +93,7 @@ function railTimeAxis(record) {
   const zone = record.departureZone;
   const dayBreaks = zone === record.arrivalZone
     ? axisDayBreaks({ departure, arrival, departureDate, arrivalDate, zone }, position) : '';
-  const segments = railRouteMatches(record) ? record.railRoute.segments.map(line => line.map(railWgs84Point)) : [];
+  const segments = railRouteMatches(record) ? record.railRoute.segments.map(line => line.map(railRouteWgs84(record.railRoute))) : [];
   const events = routeSolarEvents(segments, departure, arrival);
   const endpoint = (label, date, dateField, timeField) => {
     const timeSource = detailSourceBadge(timeField, record);

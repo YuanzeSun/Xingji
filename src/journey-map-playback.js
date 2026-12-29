@@ -2,7 +2,7 @@ import { ticketService } from './record-kind.js';
 import { calendarDate } from './journey-date.js';
 import { pathDistanceKm } from './geo.js';
 import { mapPoint } from './journey-map-model.js';
-import { railMapPoint } from './rail-projection.js';
+import { railRouteProjector } from './rail-projection.js';
 import { progressiveRoutePath, routePathPoint } from './progressive-route-path.js';
 
 const MIN_TRIP_MS = 2000;
@@ -37,9 +37,10 @@ function drawTrip(layer, trip, id, visitStation) {
   const routeCoordinates = trip.rail?.segments ?? trip.key.track ?? [[trip.key.from.coordinates, trip.key.to.coordinates]];
   const lengthRatio = Math.min(1, pathDistanceKm(routeCoordinates) / LONG_TRIP_KM);
   const duration = MIN_TRIP_MS + (MAX_TRIP_MS - MIN_TRIP_MS) * Math.sqrt(lengthRatio);
-  const segments = trip.rail ? trip.rail.segments.map(line => line.map(railMapPoint)) : trip.segments;
+  const projectRail = trip.rail && railRouteProjector(trip.rail);
+  const segments = trip.rail ? trip.rail.segments.map(line => line.map(projectRail)) : trip.segments;
   const stations = new Map((trip.rail?.stops.slice(1, -1) || []).map(stop => {
-    const point = railMapPoint(stop.coordinates);
+    const point = projectRail(stop.coordinates);
     return [routePathPoint(point), { id: 'station:' + stop.name, point, name: stop.name, trips: new Set([trip.record.id]), routes: new Set() }];
   }));
   const arrivals = [];

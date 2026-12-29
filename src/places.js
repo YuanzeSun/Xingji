@@ -1,3 +1,5 @@
+import { ktxStation, KTX_ZONE } from './ktx-rail.js';
+import { isKtxTicket } from './rail-template.js';
 import { STATIONS, AIRPORTS } from './data/location-reference.js';
 import { AIRPORT_LABELS } from './data/airport-labels.js';
 import { AIRPORT_NAME_SUPPLEMENTS } from './data/airport-name-supplements.js';
@@ -101,6 +103,10 @@ export function searchStations(value,limit=8) {
 }
 
 export function resolvePlace(record, side) {
+  if (isKtxTicket(record)) {
+    const station = ktxStation(record[side]);
+    return station ? { ...station, pinyin: station.english, country: 'KR', status: 'matched', nameMatched: true } : { status: 'unknown' };
+  }
   const railway = record.type === 'rail';
   const index = railway ? rail : air, rows = railway ? stations : airports;
   const name = String(record[side] || '').trim(), code = String(record[side + 'Code'] || '').trim();
@@ -129,6 +135,15 @@ export function railwayStop(record, side) {
 }
 
 export function normalizePlaces(record) {
+  if (isKtxTicket(record)) {
+    record.departureZone = record.arrivalZone = KTX_ZONE;
+    for (const side of ['origin', 'destination']) {
+      const station = ktxStation(record[side]);
+      if (station) record[side] = station.name;
+      record[side + 'Code'] = station?.code || '';
+    }
+    return record;
+  }
   if (record.type !== 'flight') return record;
   for (const side of ['origin', 'destination']) {
     const place = resolvePlace(record, side);
@@ -152,5 +167,6 @@ export function placeIdentity(record, side) {
 
 export function placeWords(record, side) {
   const place = resolvePlace(record, side);
+  if (isKtxTicket(record)) return place.status === 'matched' ? [place.name, place.english, place.korean] : [];
   return place.status === 'matched' ? [place.name, place.code, ...(airportWords.get(place.id) || []), ...(record.type==='flight' ? [...place.cities,...place.cities.flatMap(city=>AIRPORT_CITY_ALIASES[city] || [])] : [])] : [];
 }
