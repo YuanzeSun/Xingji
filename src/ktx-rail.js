@@ -1,6 +1,4 @@
 import { KTX_STATIONS, KTX_TRACK } from './data/ktx-corridor.js';
-import { calendarDate, fullDate, journeyDate } from './journey-date.js';
-import { journeyCalendarDate } from './journey-days.js';
 
 export const KTX_ROUTE_SOURCE = 'ktx-gyeongbu';
 export const KTX_ZONE = 'Asia/Seoul';
@@ -31,64 +29,23 @@ export function ktxService(value) {
 
 export function ktxRange(record) {
   const from = ktxStation(record.origin), to = ktxStation(record.destination);
-  if (from && to && from.index < to.index) return { from, to, between: stations.slice(from.index + 1, to.index) };
+  if (from && to && from.index < to.index) return { from, to };
 }
 
 export function ktxMileage({ from, to }) {
   return from.mileage === null ? '' : String(Number((to.mileage - from.mileage).toFixed(1)));
 }
 
-export function buildKtxRoute(record, range, stops, queriedAt = new Date().toISOString()) {
-  const { from, to, between } = range;
+export function buildKtxRoute(record, range, queriedAt = new Date().toISOString()) {
+  const { from, to } = range;
   const segments = KTX_TRACK.slice(from.index, to.index);
   const line = segments.flat();
   const mileage = ktxMileage(range);
   return {
     service: ktxService(record.service), origin: from.name, destination: to.name, queriedAt,
     source: KTX_ROUTE_SOURCE, segments,
-    stops: [from, ...between.filter(station => stops.has(station.name)), to]
-      .map(({ name, coordinates }) => ({ name, coordinates })),
+    stops: [from, to].map(({ name, coordinates }) => ({ name, coordinates })),
     lineLabels: [{ name: '京釜高速线', coordinates: line[Math.floor(line.length / 2)],
       ...(mileage && { distanceKm: Number(mileage) }) }]
   };
-}
-
-export function ktxTimetable(record, range, selected, queriedAt = new Date().toISOString()) {
-  if (!selected.size) return '';
-  if (!fullDate(record.departureDate) || !record.departureTime || !record.arrivalTime) {
-    throw Object.assign(new Error('记录经停站时，请填写这段行程的出发和到达日期与时间。'), { fields: ['arrivalTime'] });
-  }
-  const date = calendarDate(record.departureDate);
-  const boardingDate = journeyDate(record.departureDate);
-  const arrivalDate = journeyCalendarDate(record, 'arrivalDayOffset');
-  const trainNum = ktxService(record.service);
-  const origin = range.from.name, destination = range.to.name;
-  const day = 86_400_000;
-  const timestamp = time => Date.parse(date + 'T' + time + ':00Z');
-  const last = Date.parse(arrivalDate + 'T' + record.arrivalTime + ':00Z');
-  let previous = timestamp(record.departureTime);
-  const stops = [{ station: origin, trainCode: trainNum, departureDate: boardingDate, departureTime: record.departureTime }];
-  for (const station of range.between) {
-    const entry = selected.get(station.name);
-    if (!entry) continue;
-    const stop = { station: station.name, trainCode: trainNum };
-    let arrived;
-    for (const kind of ['arrival', 'departure']) {
-      const time = entry[kind];
-      if (!time) continue;
-      let instant = timestamp(time);
-      while (instant < previous && instant <= last) instant += day;
-      if (!Number.isFinite(instant) || instant > last) {
-        throw new Error(station.name + '的经停时间须在乘坐区间内，且按顺序填写。');
-      }
-      previous = instant;
-      if (kind === 'arrival') arrived = instant;
-      else if (arrived !== undefined) stop.stopMinutes = Math.round((instant - arrived) / 60_000);
-      stop[kind + 'Date'] = journeyDate(new Date(instant).toISOString().slice(0, 10));
-      stop[kind + 'Time'] = time;
-    }
-    stops.push(stop);
-  }
-  stops.push({ station: destination, trainCode: trainNum, arrivalDate: journeyDate(arrivalDate), arrivalTime: record.arrivalTime });
-  return { query: { trainNum, startDate: boardingDate, boardingDate, origin, destination }, queriedAt, stops };
 }

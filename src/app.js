@@ -17,8 +17,8 @@ import { renderCodeData } from './barcode-data.js';
 import { barcodePayloadMarkup } from './barcode-payload.js';
 import { createRecord, validateRecord, deletionMarker, DEFAULT_RAIL_TEMPLATE, FIELDS, now, clone, formatDate } from './model.js';
 import { PAPER_TICKET_NUMBERS, SUPPLEMENT_FIELDS, isElectronicRailReceipt, isKtxTicket, isRailReceiptTemplate, ticketTemplateChoices } from './rail-template.js';
-import { bindKtxEditor, ktxEditorMarkup } from './ktx-editor.js';
-import { KTX_ZONE } from './ktx-rail.js';
+import { buildKtxRoute, ktxMileage, ktxRange, ktxService, KTX_ZONE } from './ktx-rail.js';
+import { railRouteMatches } from './rail-route-snapshot.js';
 import { hasRailQRCode, railTicketFaceCode } from './ticket-code.js';
 import { fareLabel, POINTS_FARE_LABEL, RAIL_POINTS_FARE } from './ticket-fare.js';
 import * as db from './db.js';
@@ -1275,7 +1275,7 @@ function railEditorSections(record) {
   const fields = (...keys) => keys.map(key => field(key, record)).join('');
   if (isKtxTicket(record)) return [
     editorSection('乘车行程', fields('origin', 'destination', 'service', 'departureDate', 'departureTime') +
-      journeyTimePair(record, 'arrivalDayOffset') + routePreviewMarkup('rail') + ktxEditorMarkup),
+      journeyTimePair(record, 'arrivalDayOffset')),
     editorSection('旅客与座席', fields('passenger', 'carriage', 'seat', 'seatClass', 'railPlatform')),
     editorSection('票务', fields('price', 'ticketNumber'))
   ].join('');
@@ -1351,7 +1351,6 @@ function editRecord(record, {
     <form id="editor-form" novalidate>
       <input type="hidden" name="originCode" value="${e(draft.originCode)}" />
       <input type="hidden" name="destinationCode" value="${e(draft.destinationCode)}" />
-      ${ktx ? '<input type="hidden" name="railMileage" />' : ''}
       <div class="editor-layout ${flight ? 'flight-editor-layout' : ''}">
         <div class="editor-fields">
           <div class="form-grid">${ticketEntry}</div>
@@ -1376,17 +1375,12 @@ function editRecord(record, {
   const form = document.querySelector('#editor-form');
   form.closest('dialog').classList.add('ticket-editor-modal');
   let displayedTicket, routePreview;
-  const ktxEditor = ktx ? bindKtxEditor(form, draft, { automatic: !editingSaved, onRouteChange: () => {
-    editor.dirty = true;
-    refreshPreview();
-  } }) : null;
   function restoreUneditedSharedFields(record) {
     for (const key of FLIGHT_SHARED_FIELDS) if (!sharedEdits.has(key)) takeField(record, original, key, true);
     return record;
   }
   function refreshPreview() {
     if (!flight) {
-      ktxEditor?.refresh();
       form.querySelector('#editor-preview').innerHTML = ticketSVG(draft);
       routePreview?.refresh();
       return;
@@ -1447,9 +1441,7 @@ function editRecord(record, {
       draft.railRoute = '';
       delete draft.fieldSources.railRoute;
       editor.dirty = true;
-      const status = form.querySelector('[data-rail-status]');
-      if (status) status.textContent = '已删除线路图，保存后生效。';
-      ktxEditor?.refresh();
+      form.querySelector('[data-rail-status]').textContent = '已删除线路图，保存后生效。';
       form.dispatchEvent(new window.Event('rail-route-removed'));
     }
     return true;
@@ -1669,7 +1661,12 @@ function editRecord(record, {
         try{draft[key]=readTicketDate(form,key,draft,{strict:true});}catch(error){error.fields??=[key];throw error;}
       }
       validateTicketForm(draft);
-      ktxEditor?.commit();
+      if (ktx) {
+        const range = ktxRange(draft), previousRoute = railRouteMatches(draft) ? draft.railRoute : null;
+        draft.railRoute = range && ktxService(draft.service) ? buildKtxRoute(draft, range, previousRoute?.queriedAt) : '';
+        draft.railMileage = range ? ktxMileage(range) : '';
+        markFieldSources(draft, ['railRoute', 'railMileage'], 'generated');
+      }
       flightStopEditor?.commit();
       const saveDraft = flight ? flightEntryRecord(restoreUneditedSharedFields({ ...draft })) : draft;
       if (flight) {

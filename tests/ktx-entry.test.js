@@ -9,7 +9,7 @@ import { projectPoint } from '../src/geo.js';
 import { railwayGeometry, savedRailwayNetwork } from '../src/railway-network.js';
 import { journeyStatistics } from '../src/statistics-model.js';
 
-test('KTX entry saves the selected high-speed corridor and only the stops entered for this ride', async () => {
+test('KTX paper tickets generate their ride segment only on save, even without departure time', async () => {
   const dom = new JSDOM('<div id="app"></div><div id="modal-root"></div><div id="toast-root"></div>',
     { url: 'http://localhost/#archive', pretendToBeVisual: true });
   const { window } = dom;
@@ -45,18 +45,16 @@ test('KTX entry saves the selected high-speed corridor and only the stops entere
     entry().click();
     await wait(form);
     fill(form().elements.template, 'rail-ktx');
-    assert.equal(form().querySelector('[data-rail-lookup], [data-code-editor], [data-rail-receipt]'), null);
+    assert.equal(form().querySelector('[data-rail-lookup], [data-code-editor], [data-rail-receipt], [data-rail-route-editor]'), null);
+    assert.equal(form().elements.departureTime.required, false);
     assert.equal(form().elements.identity, undefined);
     for (const [name, value] of Object.entries({
-      service: '21', origin: '서울', destination: 'Busan', departureDate: '2026-12-28',
-      departureTime: '08:58', arrivalDayOffset: '0', arrivalTime: '11:16', seat: '8a', price: '59800'
+      service: '21', origin: '서울', destination: 'Busan', departureDate: '2026-12-28', seat: '8a', price: '59800'
     })) fill(form().elements[name], value);
-    assert.equal(form().elements.railMileage.value, '417.4');
-    const daejeon = form().querySelector('[data-ktx-stop="大田"]');
-    fill(daejeon.querySelector('[data-ktx-arrival]'), '09:50');
-    fill(daejeon.querySelector('[data-ktx-departure]'), '09:52');
-    await wait(() => form().querySelector('#rail-route-preview .rail-route-caption')?.textContent.includes('417.4 km'));
-    assert.match(document.querySelector('#editor-preview').textContent, /KTX 21.*首尔.*釜山/s);
+    const paper = form().querySelector('#editor-preview svg[data-ktx-paper]');
+    assert.match(paper.textContent, /열차승차권.*서울.*부산.*21 열차/s);
+    assert.match(paper.textContent, /59,800원/);
+    assert.equal(server.records().length, 0);
     submit();
     await wait(() => !form() && server.records().length === 1);
 
@@ -68,12 +66,10 @@ test('KTX entry saves the selected high-speed corridor and only the stops entere
     assert.equal(record.seat, '8A');
     assert.equal(record.price, '59800');
     assert.equal(record.railMileage, '417.4');
-    assert.deepEqual(record.railRoute.stops.map(stop => stop.name), ['首尔', '大田', '釜山']);
+    assert.equal(record.departureTime, '');
+    assert.deepEqual(record.railRoute.stops.map(stop => stop.name), ['首尔', '釜山']);
     assert.deepEqual(record.railRoute.segments[0][0], record.railRoute.stops[0].coordinates);
-    assert.deepEqual(record.railJourney.stops.map(stop => stop.stopMinutes), [null, 2, null]);
-    const { departure, arrival } = scheduledJourneyTiming(record);
-    assert.equal((arrival - departure) / 60_000, 138);
-    assert.equal(new Date(departure).toISOString(), '2026-12-27T23:58:00.000Z');
+    assert.equal(record.railJourney, '');
     const map = railwayGeometry(savedRailwayNetwork([record]));
     assert.ok(map.trackPath.includes(projectPoint(record.railRoute.stops[0].coordinates)[0].toFixed(6)));
     const stats = journeyStatistics([record], { year: 'all' }, '2026-12-31');
@@ -83,13 +79,19 @@ test('KTX entry saves the selected high-speed corridor and only the stops entere
 
     document.querySelector('[data-action="view"][data-id="' + record.id + '"]').click();
     await wait(() => document.querySelector('dialog [data-action="edit"]'));
-    assert.match(document.querySelector('dialog').textContent, /乘坐区间时刻表/);
+    await wait(() => document.querySelector('.rail-route-caption')?.textContent.includes('417.4 km'));
     document.querySelector('dialog [data-action="edit"]').click();
-    await wait(() => form()?.querySelector('[data-ktx-stop="大田"] [data-ktx-departure]').value === '09:52');
-    form().querySelector('[data-remove-rail-route]').click();
-    assert.equal(form().querySelector('[data-ktx-restore-route]').hidden, false);
+    await wait(form);
+    for (const [name, value] of Object.entries({ departureTime: '08:58', arrivalDayOffset: '0', arrivalTime: '11:16' })) {
+      fill(form().elements[name], value);
+    }
     submit();
-    await wait(() => !form() && server.records()[0].railRoute === '');
+    await wait(() => !form() && server.records()[0].arrivalTime === '11:16');
+    const updated = server.records()[0];
+    assert.deepEqual(updated.railRoute, record.railRoute);
+    const { departure, arrival } = scheduledJourneyTiming(updated);
+    assert.equal((arrival - departure) / 60_000, 138);
+    assert.equal(new Date(departure).toISOString(), '2026-12-27T23:58:00.000Z');
   } finally {
     window.dispatchEvent(new window.Event('offline'));
     dom.window.close();

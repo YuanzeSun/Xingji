@@ -17,7 +17,7 @@ import { renderBoardingCode, boardingCodeSize } from './boarding-code.js';
 import { airlineLogo } from './airline-logo.js';
 import { AIRLINE_LOGO_DEFAULT_SOURCE } from './data/airline-logos.js';
 import { isRefundReceipt } from './record-kind.js';
-import { fareLabel, POINTS_FARE_LABEL, RAIL_POINTS_FARE } from './ticket-fare.js';
+import { POINTS_FARE_LABEL, RAIL_POINTS_FARE } from './ticket-fare.js';
 import { ELECTRONIC_RAIL_RECEIPT, isAnonymousRedTemplate, isElectronicRailReceipt, isKtxTicket, isOldRedTemplate, isRailReceiptTemplate, KTX_TEMPLATE } from './rail-template.js';
 import { ktxService, ktxStation } from './ktx-rail.js';
 import { PINYIN_ADVANCES, PINYIN_TRACKING } from './data/rail-pinyin-metrics.js';
@@ -35,7 +35,7 @@ const dim = Object.freeze({
   'rail-receipt': bluePaper,
   [ELECTRONIC_RAIL_RECEIPT]: bluePaper,
   'rail-refund-receipt': bluePaper,
-  [KTX_TEMPLATE]: Object.freeze({ width: 900, height: 430 }),
+  [KTX_TEMPLATE]: Object.freeze({ width: 560, height: 1020 }),
   'air-boarding-pass': Object.freeze({ width: 1230, height: 500 })
 });
 const baggageOverhang = 171;
@@ -424,29 +424,60 @@ function flight(r) {
   </g></g>${baggage ? baggageSticker(r, baggage, presentation) : ''}</g>`;
 }
 
+const ktxWeekdays = ['일/Sun', '월/Mon', '화/Tue', '수/Wed', '목/Thu', '금/Fri', '토/Sat'];
+const ktxClasses = { 普通室: '일반실', 特室: '특실', 优等室: '우등실' };
+
 function ktxTicket(record) {
-  const station = (side, x) => {
+  const print = (x, y, value, size, attrs = '') => text(x, y, value, size, 'TicketKorean', attrs);
+  const center = 'text-anchor="middle"', bold = 'font-weight="700"';
+  const date = calendarDate(record.departureDate);
+  const [year, month, day] = date.split('-');
+  const printedDate = date.length === 10
+    ? `${year}년 ${month}월 ${day}일 (${ktxWeekdays[new Date(date).getUTCDay()]})` : date || '—';
+  const train = ktxService(record.service).slice(4);
+  const station = (side, x, label) => {
     const place = ktxStation(record[side]);
-    return text(x, 154, place?.english || '', 22, 'TicketLatin', 'fill="#536b62"')
-      + text(x, 211, place?.name || (side === 'origin' ? '出发站' : '到达站'), 48, 'TicketRailHei');
+    return print(x, 354, label, 19) + print(x, 400, place?.korean || '—', 43, bold)
+      + print(x, 427, place?.english, 19);
   };
-  const seats = [record.carriage && `${record.carriage} 车`, record.seat, record.seatClass].filter(Boolean).join(' · ');
-  return `<rect width="900" height="430" rx="12" fill="#fbf9ef"/>
-    <path d="M0 12Q0 0 12 0H888Q900 0 900 12V99H0Z" fill="#16473f"/>
-    <g fill="#fffaf1">
-      ${text(41, 62, 'KTX 青龙号', 35, 'TicketRailHei')}
-      ${text(859, 62, ktxService(record.service), 34, 'TicketLatin', 'text-anchor="end"')}
+  const cell = (x, korean, english, value, extra = '') => `
+    ${print(x, 665, korean, 19, center)}
+    ${print(x, 688, english, 16, center)}
+    ${print(x, 737, value || '—', 32, center + ' ' + bold)}
+    ${print(x, 768, extra, 20, center)}`;
+  const car = record.carriage && record.carriage.replace(/(?:车厢?|호차)$/, '').trim() + ' 호차';
+  const fare = record.price && Number(record.price).toLocaleString('ko-KR') + '원';
+  return `<rect width="560" height="1020" fill="#fbfbf4"/>
+    <rect x="2" width="13" height="1020" fill="#c5d3a8" opacity=".64"/>
+    <rect x="545" width="13" height="1020" fill="#c5d3a8" opacity=".64"/>
+    <g transform="translate(377 510) rotate(90)" fill="#bac992" opacity=".18">
+      ${print(0, 0, 'KORAIL', 111, center + ' ' + bold)}
     </g>
-    <g fill="#173c35">
-      ${station('origin', 42)}${station('destination', 499)}
-      <path d="M400 188h61m-16-12 16 12-16 12" fill="none" stroke="#297267" stroke-width="3"/>
-      ${text(42, 276, record.departureTime, 44, 'TicketLatin')}
-      ${text(499, 276, record.arrivalTime, 44, 'TicketLatin')}
-      <path d="M42 315h816" stroke="#a4b7a8" stroke-dasharray="4 7"/>
-      ${text(42, 360, calendarDate(record.departureDate), 27, 'TicketLatin')}
-      ${text(42, 401, record.passenger, 24, 'TicketRailHei')}
-      ${text(499, 360, seats, 25, 'TicketRailHei')}
-      ${text(858, 401, fareLabel(record.price, record.template), 24, 'TicketRailHei', 'text-anchor="end"')}
+    <g fill="#22211d">
+      ${print(39, 106, 'KORAIL', 48, 'font-weight="700" font-style="italic" letter-spacing="-1"')}
+      ${print(280, 164, '열차승차권', 48, center + ' ' + bold)}
+      ${print(280, 201, 'Train Ticket', 25, center)}
+      ${print(41, 287, '승차일자', 19)}
+      ${print(41, 306, 'YYYY.MM.DD', 13)}
+      ${print(132, 301, printedDate, 31, bold)}
+      <path d="M38 324H522 M38 546H522 M38 810H522" fill="none" stroke="#363630" stroke-width="1.4"/>
+      ${station('origin', 40, '출발 From')}
+      ${station('destination', 324, '도착 To')}
+      <path d="M254 474h27v-12l25 20-25 20v-12h-27z"/>
+      ${record.departureTime ? '<rect x="39" y="450" width="159" height="60" />' : ''}
+      ${print(118, 498, record.departureTime || '—', 48, center + (record.departureTime ? ' fill="#fbfbf4"' : ''))}
+      ${print(324, 498, record.arrivalTime || '—', 48)}
+      ${print(41, 572, '열차번호 Train No.', 17)}
+      ${print(41, 613, train ? train + ' 열차' : '—', 36, bold)}
+      ${print(294, 613, 'KTX-청룡', 33, center + ' ' + bold)}
+      <path d="M38 632H522V790H38Z M193 632V790 M357 632V790" fill="none" stroke="#4e4d43" stroke-width="1.2"/>
+      ${cell(116, '타는 곳 번호', 'Tracks', record.railPlatform)}
+      ${cell(275, '호차번호', 'Car No.', car, ktxClasses[record.seatClass] || record.seatClass)}
+      ${cell(439, '좌석번호', 'Seat No.', record.seat)}
+      ${print(41, 863, '영수액 ₩', 33, bold)}
+      ${print(521, 863, fare || '—', 40, 'text-anchor="end" ' + bold)}
+      ${record.ticketNumber ? `<path d="M38 927H522" stroke="#85847b" stroke-dasharray="4 5"/>
+        ${print(41, 966, '승차권번호', 17)}${print(521, 966, record.ticketNumber, 21, 'text-anchor="end"')}` : ''}
     </g>`;
 }
 
@@ -462,7 +493,7 @@ export function renderTicket(record) {
 }
 export function layoutFontFiles(template) {
   if (template === 'air-boarding-pass') return [['TicketHei', 'ticket-hei.woff2', '500'], ['TicketLatin', 'ticket-latin.woff2', '400'], ['TicketMono', 'ticket-mono.woff2', '400'], ['TicketArabic', 'ticket-arabic.woff2', '400']];
-  if (template === KTX_TEMPLATE) return [['TicketRailHei', 'ticket-rail-hei.woff2', '400'], ['TicketLatin', 'ticket-latin.woff2', '400']];
+  if (template === KTX_TEMPLATE) return [['TicketKorean', 'ticket-korean.woff2', '400 700'], ['TicketRailFallback', 'ticket-rail-fallback.woff2', '400']];
   const fonts = [
     ['TicketRailFallback', 'ticket-rail-fallback.woff2', '400'],
     ['TicketDateNumber', 'ticket-date-numbers.woff2', '400'],

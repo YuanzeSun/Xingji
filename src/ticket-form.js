@@ -30,7 +30,7 @@ const flightFields = [...journeyFields, ...passengerFields];
 const railFields = [...journeyFields, 'departureTime', ...passengerFields];
 export function requiredTicketFields(type, template, railStanding = false) {
   if (type === 'flight') return flightFields;
-  if (template === KTX_TEMPLATE) return [...journeyFields, 'departureTime'];
+  if (template === KTX_TEMPLATE) return journeyFields;
   if (template === 'rail-supplement') return journeyFields;
   const fields = template === 'rail-refund-receipt'
     ? [...journeyFields, 'passenger', 'price']

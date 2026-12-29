@@ -7,6 +7,7 @@
 @font-face{font-family:TicketHei;src:url('../fonts/ticket-hei.woff2') format('woff2');font-weight:500;font-display:swap}
 @font-face{font-family:TicketFang;src:url('../fonts/ticket-fang.woff2') format('woff2');font-weight:400;font-display:swap}
 @font-face{font-family:TicketLatin;src:url('../fonts/ticket-latin.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:TicketKorean;src:url('../fonts/ticket-korean.woff2') format('woff2');font-weight:400 700;font-display:swap}
 @font-face{font-family:TicketMono;src:url('../fonts/ticket-mono.woff2') format('woff2');font-weight:400;font-display:swap}
 @font-face{font-family:TicketRailHei;src:url('../fonts/ticket-rail-hei.woff2') format('woff2');font-weight:400;font-display:swap}
 @font-face{font-family:TicketRailSerif;src:url('../fonts/ticket-rail-serif.woff2') format('woff2');font-weight:400;font-display:swap}
@@ -925,9 +926,6 @@ select:not([multiple]){-webkit-appearance:none;appearance:none;min-width:0;max-w
 /* Keep two columns when both fields fit, with extra content growing down from each control. */
 .editor-fields .form-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,max(11rem,40%)),1fr))}
 .journey-time-pair{display:contents}
-.ktx-stop-row{display:grid;grid-template-columns:minmax(0,1fr) repeat(2,minmax(0,1fr));gap:8px;align-items:end}
-.ktx-stop-row .checkbox-row{min-height:40px}
-.ktx-stop-row input[type=time]{min-width:0;padding-inline:6px}
 @media(max-width:680px){
   .journey-time-pair{display:grid;grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:13px;align-items:start}
   @supports(grid-template-rows:subgrid){
@@ -942,6 +940,9 @@ select:not([multiple]){-webkit-appearance:none;appearance:none;min-width:0;max-w
 p.flight-local-time{margin:-4px 0 13px}
 .detail-grid .flight-local-time{display:inline-block;margin-inline-start:4px}
 :is(.ticket-preview,.detail-preview,.editor-preview)>svg[data-ticket-has-sticker]{box-shadow:none}
+:is(.ticket-preview,.detail-preview,.editor-preview)>svg[data-ktx-paper]{max-width:340px;margin-inline:auto;border-radius:0}
+.editor-preview>svg[data-ktx-paper]{max-width:235px}
+.ticket-face:has(.ticket-preview>svg[data-ktx-paper]){max-width:340px;margin-inline:auto}
 
 /* Collection views share selection and ticket actions across all layouts. */
 .ticket-view-controls{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin:20px 0 16px}

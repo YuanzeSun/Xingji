@@ -1,11 +1,12 @@
 import { ticketService } from './record-kind.js';
 import { renderTicket, layoutDimensions, layoutFontFiles } from './ticket-layouts.js';
 import { escape } from './html.js';
+import { isKtxTicket } from './rail-template.js';
 export function ticketSVG(record) {
   const { width, height } = ticketDimensions(record);
   const content = renderTicket(record);
   const baggageSticker = height > layoutDimensions(record.template).height;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"${baggageSticker ? ' data-ticket-has-sticker="true"' : ''} role="img" aria-label="${escape(`${record.origin || '待补充'}至${record.destination || '待补充'} ${ticketService(record)}`)}"><title>${escape(`${ticketService(record)} ${record.origin} → ${record.destination}`)}</title>${content}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"${baggageSticker ? ' data-ticket-has-sticker="true"' : ''}${isKtxTicket(record) ? ' data-ktx-paper="true"' : ''} role="img" aria-label="${escape(`${record.origin || '待补充'}至${record.destination || '待补充'} ${ticketService(record)}`)}"><title>${escape(`${ticketService(record)} ${record.origin} → ${record.destination}`)}</title>${content}</svg>`;
 }
 export function ticketDimensions(record) { const dimensions = layoutDimensions(record.template, record); if (!dimensions) throw new Error('不支持的票面样式'); return dimensions; }
 const fontStyles = new Map();
@@ -20,7 +21,9 @@ export async function exportSVG(record) {
       let binary = ''; for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
       return `@font-face{font-family:${family};src:url(data:font/woff2;base64,${btoa(binary)}) format('woff2');font-weight:${weight}}`;
     }));
-    const licenseFiles = record.type === 'flight' ? ['OFL-NotoSansSC.txt', 'OFL-RobotoCondensed.txt', 'OFL-RobotoMono.txt', 'OFL-NotoSansArabic.txt'] : ['OFL-NotoSerifSC.txt', 'Fandol-COPYING.txt', 'Fandol-README.txt', 'OCRB-LICENSE.txt', 'OFL.txt', 'OFL-RobotoCondensed.txt', 'GUST-FONT-LICENSE.txt', 'LPPL.txt', 'MANIFEST-rail-fonts.txt'];
+    const licenseFiles = isKtxTicket(record) ? ['OFL-NotoSansKR.txt', 'OFL.txt']
+      : record.type === 'flight' ? ['OFL-NotoSansSC.txt', 'OFL-RobotoCondensed.txt', 'OFL-RobotoMono.txt', 'OFL-NotoSansArabic.txt']
+      : ['OFL-NotoSerifSC.txt', 'Fandol-COPYING.txt', 'Fandol-README.txt', 'OCRB-LICENSE.txt', 'OFL.txt', 'OFL-RobotoCondensed.txt', 'GUST-FONT-LICENSE.txt', 'LPPL.txt', 'MANIFEST-rail-fonts.txt'];
     const licenses = await Promise.all(licenseFiles.map(async file => {
       const response = await fetch(new URL(`./fonts/${file}`, location.href));
       if (!response.ok) throw new Error('字体许可文件尚未加载完成，请联网重试');

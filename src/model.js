@@ -104,7 +104,7 @@ export function validateRecord(input) {
     if (field === 'ticketCode') { out.ticketCode = normalizeTicketCode(input.ticketCode); continue; }
     if (field === 'boardingCode') { out.boardingCode = normalizeBoardingCode(input.boardingCode); continue; }
     if (field === 'railRoute') { out.railRoute = normalizeRailRoute(input.railRoute); continue; }
-    if (field === 'railJourney') { out.railJourney = normalizeRailJourney(input.railJourney); continue; }
+    if (field === 'railJourney') { out.railJourney = isKtxTicket(input) ? '' : normalizeRailJourney(input.railJourney); continue; }
     if (input[field] !== undefined && typeof input[field] !== 'string') throw new Error(`字段 ${field} 必须为文字`);
     out[field] = (input[field] || '').slice(0, 1000);
   }
@@ -141,6 +141,8 @@ export function validateRecord(input) {
     if (out.service && !service) throw Object.assign(new Error('请填写有效的 KTX 车次。'), { fields: ['service'] });
     out.service = service;
     out.railModel = KTX_MODEL;
+    out.fieldSources.railModel = 'default';
+    delete out.fieldSources.railJourney;
     for (const side of ['origin', 'destination']) {
       if (out[side] && !ktxStation(out[side])) throw Object.assign(new Error('请选择京釜高速线车站。'), { fields: [side] });
     }
