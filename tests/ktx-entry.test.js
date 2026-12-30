@@ -8,6 +8,7 @@ import { scheduledJourneyTiming } from '../src/journey-duration.js';
 import { projectPoint } from '../src/geo.js';
 import { railwayGeometry, savedRailwayNetwork } from '../src/railway-network.js';
 import { journeyStatistics } from '../src/statistics-model.js';
+import { lookupKtxTimes } from '../src/ktx-lookup.js';
 
 test('KTX paper tickets generate their ride segment only on save, even without departure time', async () => {
   const dom = new JSDOM('<div id="app"></div><div id="modal-root"></div><div id="toast-root"></div>',
@@ -24,6 +25,18 @@ test('KTX paper tickets generate their ride segment only on save, even without d
   const server = await prepareCloud([], { profile: {
     chineseName: '示例旅客', documents: [{ id: 'id', type: 'national-id', number: '000000200001011234' }]
   } });
+  const lookups = [];
+  globalThis.fetch = (input, options) => {
+    const url = new URL(input);
+    if (url.hostname !== 'openapis.korail.com') return server.fetch(input, options);
+    lookups.push(url);
+    const row = { run_ymd: '20241228', trn_no: '00021' };
+    return Promise.resolve(Response.json({ response: { body: { items: { item: [
+      { ...row, stn_nm: '행신', trn_run_sn: '1', trn_dptre_dt: '2024-12-28 08:30:00.0' },
+      { ...row, stn_nm: '서울', trn_run_sn: '2', trn_dptre_dt: '2024-12-28 08:59:00.0' },
+      { ...row, stn_nm: '부산', trn_run_sn: '5', trn_arvl_dt: '2024-12-28 11:22:00.0' }
+    ] } } } }));
+  };
   const form = () => document.querySelector('#editor-form');
   const wait = async check => {
     for (let attempt = 0; attempt < 300; attempt++) {
@@ -48,11 +61,14 @@ test('KTX paper tickets generate their ride segment only on save, even without d
     assert.equal(form().querySelector('[data-rail-lookup], [data-code-editor], [data-rail-receipt], [data-rail-route-editor]'), null);
     assert.equal(form().elements.departureTime.required, false);
     assert.equal(form().elements.identity, undefined);
+    form().querySelector('[data-ktx-lookup]').click();
+    await wait(() => form().querySelector('[data-ktx-status]').textContent.includes('填写车次'));
+    assert.equal(lookups.length, 0);
     for (const [name, value] of Object.entries({
-      service: '21', origin: '서울', destination: 'Busan', departureDate: '2026-12-28', seat: '8a', price: '59800'
+      service: '21', origin: '서울', destination: 'Busan', departureDate: '2024-12-28', seat: '8a', price: '59800'
     })) fill(form().elements[name], value);
     const paper = form().querySelector('#editor-preview svg[data-ktx-paper]');
-    assert.match(paper.textContent, /열차승차권.*서울.*부산.*21 열차/s);
+    assert.match(paper.textContent, /열 차 승 차 권.*서울.*부산.*21 열차/s);
     assert.match(paper.textContent, /59,800원/);
     assert.equal(server.records().length, 0);
     submit();
@@ -60,13 +76,14 @@ test('KTX paper tickets generate their ride segment only on save, even without d
 
     const [record] = server.records();
     assert.equal(record.service, 'KTX 21');
-    assert.equal(calendarDate(record.departureDate), '2026-12-28');
+    assert.equal(calendarDate(record.departureDate), '2024-12-28');
     assert.equal(record.departureZone, 'Asia/Seoul');
     assert.equal(record.identity, '');
     assert.equal(record.seat, '8A');
     assert.equal(record.price, '59800');
     assert.equal(record.railMileage, '417.4');
     assert.equal(record.departureTime, '');
+    assert.equal(lookups.length, 0);
     assert.deepEqual(record.railRoute.stops.map(stop => stop.name), ['首尔', '釜山']);
     assert.deepEqual(record.railRoute.segments[0][0], record.railRoute.stops[0].coordinates);
     assert.equal(record.railJourney, '');
@@ -82,18 +99,39 @@ test('KTX paper tickets generate their ride segment only on save, even without d
     await wait(() => document.querySelector('.rail-route-caption')?.textContent.includes('417.4 km'));
     document.querySelector('dialog [data-action="edit"]').click();
     await wait(form);
-    for (const [name, value] of Object.entries({ departureTime: '08:58', arrivalDayOffset: '0', arrivalTime: '11:16' })) {
-      fill(form().elements[name], value);
-    }
+    fill(form().elements.departureTime, '08:58');
+    form().querySelector('[data-ktx-lookup]').click();
+    await wait(() => form().querySelector('[data-ktx-status]').textContent.includes('已补全到达日期、到达时间'));
+    assert.equal(form().elements.departureTime.value, '08:58');
+    assert.equal(form().elements.arrivalTime.value, '11:22');
+    assert.equal(lookups.length, 1);
+    assert.equal(lookups[0].searchParams.get('cond[trn_no::EQ]'), '00021');
     submit();
-    await wait(() => !form() && server.records()[0].arrivalTime === '11:16');
+    await wait(() => !form() && server.records()[0].arrivalTime === '11:22');
     const updated = server.records()[0];
     assert.deepEqual(updated.railRoute, record.railRoute);
+    assert.equal(updated.fieldSources.arrivalTime, 'korail');
+    assert.equal(updated.fieldSources.departureTime, 'manual');
     const { departure, arrival } = scheduledJourneyTiming(updated);
-    assert.equal((arrival - departure) / 60_000, 138);
-    assert.equal(new Date(departure).toISOString(), '2026-12-27T23:58:00.000Z');
+    assert.equal((arrival - departure) / 60_000, 144);
+    assert.equal(new Date(departure).toISOString(), '2024-12-27T23:58:00.000Z');
   } finally {
     window.dispatchEvent(new window.Event('offline'));
     dom.window.close();
   }
+});
+
+test('Korail planned times require the selected boarding and alighting stations', async () => {
+  const record = { type: 'rail', service: 'KTX 21', departureDate: '2024-12-28', origin: '首尔', destination: '釜山' };
+  const fetcher = async url => {
+    const actual = url.pathname.endsWith('travelerTrainRunInfo');
+    return Response.json({ response: { body: { items: { item: actual ? [] : [{
+      run_ymd: '20241228', trn_no: '00021', dptre_stn_nm: '행신', arvl_stn_nm: '부산',
+      trn_plan_dptre_dt: '2024-12-28 08:30:00.0', trn_plan_arvl_dt: '2024-12-28 11:16:00.0'
+    }] } } } });
+  };
+  assert.equal(await lookupKtxTimes(record, { fetcher }), undefined);
+  assert.deepEqual(await lookupKtxTimes({ ...record, origin: '幸信' }, { fetcher }), {
+    kind: '计划时刻', day: '2024-12-28', departureTime: '08:30', arrivalTime: '11:16', arrivalDayOffset: 0
+  });
 });

@@ -6,6 +6,9 @@
 - **Xingji Roman** — a renamed Latin subset derived from Noto Serif SC under the same SIL OFL 1.1. Copyright and license records are preserved in the font and `public/fonts/OFL.txt`.
 - **Xingji Ticket Korean** — renamed subset of Noto Sans KR for the KTX paper ticket. The original copyright and SIL OFL 1.1 license are in `public/fonts/OFL-NotoSansKR.txt`.
   - https://github.com/google/fonts/tree/main/ofl/notosanskr
+- **Korail / KTX wordmarks** — monochrome versions of Wikimedia Commons artwork identified there as public-domain text logos. The marks identify the railway operator and service on reconstructed tickets.
+  - https://commons.wikimedia.org/wiki/File:Korail_logo.svg
+  - https://commons.wikimedia.org/wiki/File:KTX_logo.svg
 - **Xingji Rail Fallback** — renamed subset of the bundled Noto Serif SC for uncommon station-name characters missing from Fandol. Generated with `scripts/prepare-rail-fallback.py`; original copyright records and the same SIL OFL 1.1 notice in `public/fonts/OFL.txt` are retained.
 - **FandolFang / FandolKai / FandolSong Bold** — Clerk Ma and Jie Su (Fandol team), GPL with the font embedding exception. Local WOFF2 conversions preserve the outlines and attribution; license and upstream description are in `public/fonts/Fandol-COPYING.txt` and `Fandol-README.txt`. Original font sources and releases: https://ctan.org/pkg/fandol and https://mirrors.ibiblio.org/CTAN/fonts/fandol/ . These font licenses do not change the application license.
 - **Roboto Condensed / Roboto Mono** — Google Fonts contributors, SIL OFL 1.1. Instantiated regular WOFF2 files with notices in `OFL-RobotoCondensed.txt` and `OFL-RobotoMono.txt`.

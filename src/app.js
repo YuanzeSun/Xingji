@@ -18,6 +18,7 @@ import { barcodePayloadMarkup } from './barcode-payload.js';
 import { createRecord, validateRecord, deletionMarker, DEFAULT_RAIL_TEMPLATE, FIELDS, now, clone, formatDate } from './model.js';
 import { PAPER_TICKET_NUMBERS, SUPPLEMENT_FIELDS, isElectronicRailReceipt, isKtxTicket, isRailReceiptTemplate, ticketTemplateChoices } from './rail-template.js';
 import { buildKtxRoute, ktxMileage, ktxRange, ktxService, KTX_ZONE } from './ktx-rail.js';
+import { bindKtxLookup, ktxLookupMarkup } from './ktx-lookup.js';
 import { railRouteMatches } from './rail-route-snapshot.js';
 import { hasRailQRCode, railTicketFaceCode } from './ticket-code.js';
 import { fareLabel, POINTS_FARE_LABEL, RAIL_POINTS_FARE } from './ticket-fare.js';
@@ -1274,7 +1275,7 @@ function flightEditorSections(record) {
 function railEditorSections(record) {
   const fields = (...keys) => keys.map(key => field(key, record)).join('');
   if (isKtxTicket(record)) return [
-    editorSection('乘车行程', fields('origin', 'destination', 'service', 'departureDate', 'departureTime') +
+    editorSection('乘车行程', fields('origin', 'destination', 'service', 'departureDate') + ktxLookupMarkup + fields('departureTime') +
       journeyTimePair(record, 'arrivalDayOffset')),
     editorSection('旅客与座席', fields('passenger', 'carriage', 'seat', 'seatClass', 'railPlatform')),
     editorSection('票务', fields('price', 'ticketNumber'))
@@ -1595,7 +1596,7 @@ function editRecord(record, {
         refreshMembershipPicker(form, draft);
       }
       if (sharedEdits && FLIGHT_SHARED_FIELDS.includes(key)) sharedEdits.add(key);
-      if (!ktx && previousQuery!==lookupContext(draft)) clearEditorLookupValues();
+      if (previousQuery!==lookupContext(draft)) clearEditorLookupValues();
     }
     if (draft.railJourney && !railJourneyMatches(draft)) draft.railJourney='';
     editor.dirty = true;
@@ -1748,7 +1749,10 @@ function editRecord(record, {
     },
     reviewBoarding: reviewFlightBoarding, onPending: trackLookup
   });
-  else if (!ktx) railLookupCleanup = bindRailLookup(form, {
+  else if (ktx) railLookupCleanup = bindKtxLookup(form, {
+    getRecord: () => draft, canQuery: canWrite, apply: applyEditorLookup, onPending: trackLookup
+  });
+  else railLookupCleanup = bindRailLookup(form, {
     getRecord: () => draft, canQuery: canWrite, scannedRail, scannedRailQR, railPointsTrip, apply: applyEditorLookup,
     pickRoute: reviewRailRoutes, onPending: trackLookup
   });
