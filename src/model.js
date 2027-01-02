@@ -33,7 +33,11 @@ const OPTIONAL_FIELDS = ['railInvoice', 'flightTrack', 'flightStop', 'railShowIs
 export const FIELDS = ['type', 'template', 'origin', 'destination', 'originCity', 'destinationCity', 'originCode', 'destinationCode', 'service', 'departureDate', 'departureTime', 'arrivalDayOffset', 'arrivalTime', ...ACTUAL_FLIGHT_FIELDS, 'flightDistance', 'flightTrack', 'flightStop', 'departureZone', 'arrivalZone', 'passenger', 'identity', 'carriage', 'seat', 'seatClass', 'railStanding', 'price', 'orderNumber', 'ticketNumber', 'saleCode', 'issuer', 'railShowIssuer', 'gate', 'departureTerminal', 'arrivalTerminal', 'boardingDayOffset', 'boardingTime', 'aircraft', 'aircraftRegistration', 'railBureau', 'railModel', 'railTrainsets', 'railPowerSupply', 'railMileage', 'railRunner', 'railCarOwner', 'railPlatform', 'railRoute', 'railJourney', 'railInvoice', ...Object.keys(SUPPLEMENT_FIELDS), 'pnr', 'ticketMarks', 'ticketCode', 'boardingCode', 'boardingCodeSource', 'boardingLegIndex', ...BOARDING_METADATA_FIELDS, 'lookupValues', 'fieldSources', 'provenance', 'deleted'];
 const flightFields = FIELDS.filter(field => field !== 'orderNumber');
 const railFields = FIELDS.filter(field => field === 'arrivalDayOffset' || !DAY_OFFSET_FIELDS.includes(field));
-export const fieldsForTransport = type => type === 'rail' ? railFields : flightFields;
+const ktxFields = railFields.filter(field => field !== 'passenger' && field !== 'identity');
+export function fieldsForRecord(record) {
+  if (record.type === 'flight') return flightFields;
+  return isKtxTicket(record) ? ktxFields : railFields;
+}
 export const RECORD_METADATA_FIELDS = ['id', 'createdAt', 'updatedAt', 'sources', 'lockedFields', 'railFieldDates'];
 export const isLockableField = (field, fields) => fields.includes(field) &&
   !['originCity', 'destinationCity', 'lookupValues', 'fieldSources', 'boardingCodeSource'].includes(field);
@@ -73,7 +77,7 @@ export function validateRecord(input) {
   if (!['rail', 'flight'].includes(input.type)) throw new Error('未知交通方式');
   if (!Object.hasOwn(TEMPLATES, input.template)) throw new Error('不支持的票面样式');
   if ((input.type === 'flight') !== input.template.startsWith('air-')) throw new Error('票面与交通方式不匹配');
-  const fields = fieldsForTransport(input.type);
+  const fields = fieldsForRecord(input);
   const out = { id: input.id };
   for (const field of fields) {
     if (field === 'flightTrack' || field === 'flightStop') continue;

@@ -161,7 +161,7 @@ export function profilePassengerName(record, profile = {}) {
 }
 
 function prefilledDocument(record, profile) {
-  if (isKtxTicket(record) || !profile.documents.length) return '';
+  if (!profile.documents.length) return '';
   let type = 'national-id';
   if (record.type === 'flight') {
     const countries = ['origin', 'destination'].map(side => {
@@ -186,6 +186,7 @@ function prefilledDocument(record, profile) {
 
 export function applyProfileDefaults(record, profile, { passengerEdited = false, previousProfile = profile, previousRecord = record } = {}) {
   const out = { ...record };
+  if (isKtxTicket(record)) return out;
   const settings = personalProfile(profile);
   if (!passengerEdited && !ticketFieldLocked(record, 'passenger') &&
       (!record.passenger || record.passenger === profilePassengerName(previousRecord, previousProfile === profile ? settings : personalProfile(previousProfile)))) {

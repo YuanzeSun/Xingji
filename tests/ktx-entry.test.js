@@ -57,19 +57,29 @@ test('KTX paper tickets generate their ride segment only on save, even without d
     await wait(entry);
     entry().click();
     await wait(form);
+    assert.equal(form().elements.passenger.value, '示例旅客');
+    fill(form().elements.template, 'rail-ktx');
+    fill(form().elements.template, 'rail-receipt');
+    assert.equal(form().elements.passenger.value, '示例旅客');
+    assert.equal(form().elements.identity.value, '000000200001011234');
     fill(form().elements.template, 'rail-ktx');
     assert.equal(form().querySelector('[data-rail-lookup], [data-code-editor], [data-rail-receipt], [data-rail-route-editor]'), null);
     assert.equal(form().elements.departureTime.required, false);
     assert.equal(form().elements.identity, undefined);
+    assert.equal(form().elements.passenger, undefined);
+    assert.deepEqual(Array.from(form().elements.seatClass.options, option => option.value), ['', '二等座', '一等座']);
+    fill(form().elements.seatClass, '一等座');
+    assert.match(form().querySelector('#editor-preview svg[data-ktx-paper]').textContent, /우등실/);
     form().querySelector('[data-ktx-lookup]').click();
     await wait(() => form().querySelector('[data-ktx-status]').textContent.includes('填写车次'));
     assert.equal(lookups.length, 0);
     for (const [name, value] of Object.entries({
-      service: '21', origin: '서울', destination: 'Busan', departureDate: '2024-12-28', seat: '8a', price: '59800'
+      service: '21', origin: '서울', destination: 'Busan', departureDate: '2024-12-28', seat: '8a', seatClass: '二等座', price: '59800'
     })) fill(form().elements[name], value);
     const paper = form().querySelector('#editor-preview svg[data-ktx-paper]');
     assert.match(paper.textContent, /열 차 승 차 권.*서울.*부산.*21 열차/s);
     assert.match(paper.textContent, /59,800원/);
+    assert.match(paper.textContent, /일반실/);
     assert.equal(server.records().length, 0);
     submit();
     await wait(() => !form() && server.records().length === 1);
@@ -78,7 +88,11 @@ test('KTX paper tickets generate their ride segment only on save, even without d
     assert.equal(record.service, 'KTX 21');
     assert.equal(calendarDate(record.departureDate), '2024-12-28');
     assert.equal(record.departureZone, 'Asia/Seoul');
-    assert.equal(record.identity, '');
+    for (const field of ['passenger', 'identity']) {
+      assert.equal(Object.hasOwn(record, field), false);
+      assert.equal(Object.hasOwn(record.fieldSources, field), false);
+    }
+    assert.equal(record.seatClass, '二等座');
     assert.equal(record.seat, '8A');
     assert.equal(record.price, '59800');
     assert.equal(record.railMileage, '417.4');
@@ -97,8 +111,10 @@ test('KTX paper tickets generate their ride segment only on save, even without d
     document.querySelector('[data-action="view"][data-id="' + record.id + '"]').click();
     await wait(() => document.querySelector('dialog [data-action="edit"]'));
     await wait(() => document.querySelector('.rail-route-caption')?.textContent.includes('417.4 km'));
+    assert.equal(document.querySelector('dialog [data-detail-field="passenger"]'), null);
     document.querySelector('dialog [data-action="edit"]').click();
     await wait(form);
+    assert.equal(form().elements.seatClass.value, '二等座');
     fill(form().elements.departureTime, '08:58');
     form().querySelector('[data-ktx-lookup]').click();
     await wait(() => form().querySelector('[data-ktx-status]').textContent.includes('已补全到达日期、到达时间'));

@@ -1277,7 +1277,7 @@ function railEditorSections(record) {
   if (isKtxTicket(record)) return [
     editorSection('乘车行程', fields('origin', 'destination', 'service', 'departureDate') + ktxLookupMarkup + fields('departureTime') +
       journeyTimePair(record, 'arrivalDayOffset')),
-    editorSection('旅客与座席', fields('passenger', 'carriage', 'seat', 'seatClass', 'railPlatform')),
+    editorSection('座席与站台', fields('carriage', 'seat', 'seatClass', 'railPlatform')),
     editorSection('票务', fields('price', 'ticketNumber'))
   ].join('');
   const lookup = !isRefundReceipt(record);
@@ -1604,11 +1604,12 @@ function editRecord(record, {
       const nextKtx = isKtxTicket(draft);
       if (ktx !== nextKtx) {
         for (const key of ['service', 'origin', 'destination', 'originCode', 'destinationCode', 'price', 'railRoute',
-          'railJourney', 'railMileage', 'railModel', 'railStanding', 'ticketMarks', 'identity', 'issuer', 'saleCode',
+          'railJourney', 'railMileage', 'railModel', 'railStanding', 'ticketMarks', 'passenger', 'identity', 'seatClass', 'issuer', 'saleCode',
           'railBureau', 'railRunner', 'railCarOwner', 'railTrainsets', 'railPowerSupply', 'railPlatform', 'orderNumber', 'ticketNumber']) {
           draft[key] = key === 'ticketMarks' ? [] : key === 'railStanding' ? false : '';
           delete draft.fieldSources[key];
         }
+        editor.passengerEdited = false;
         draft.departureZone = draft.arrivalZone = nextKtx ? KTX_ZONE : 'Asia/Shanghai';
       }
       editRecord(draft, { imported, preserve: true, original });

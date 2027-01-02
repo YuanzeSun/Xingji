@@ -163,7 +163,7 @@ export function ticketDetailsMarkup(record, labels, hasRenderedCode, records = [
         return [key, date && formatDate(date)];
       }),
       comparison + flightConnectionTimeline(record, records)]] : []),
-    ['passenger', flight ? '旅客' : '旅客与乘车', [
+    ['passenger', flight ? '旅客' : isKtxTicket(record) ? '座席与站台' : '旅客与乘车', [
       ['passenger', passenger],
       ['identity', maskIdentity(record.identity)],
       ...(!flight ? [...values(record, 'railPlatform', 'gate'), ['seat', seat]] : [])

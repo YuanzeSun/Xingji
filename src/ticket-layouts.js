@@ -1,6 +1,6 @@
 import { flightLookupService, ticketService } from './record-kind.js';
 import {calendarDate} from './journey-date.js';
-import { normalizeSeatClass } from './seat-classes.js';
+import { KTX_SEAT_CLASSES, normalizeSeatClass } from './seat-classes.js';
 import { normalizeAircraft } from './aircraft.js';
 import { railwayStop } from './places.js';
 import { boardingAirline, boardingPresentation } from './boarding-language.js';
@@ -426,7 +426,6 @@ function flight(r) {
 }
 
 const ktxWeekdays = ['일/Sun', '월/Mon', '화/Tue', '수/Wed', '목/Thu', '금/Fri', '토/Sat'];
-const ktxClasses = { 普通室: '일반실', 特室: '특실', 优等室: '우등실' };
 
 function ktxTicket(record) {
   const print = (x, y, value, size, attrs = '') => text(x, y, value, size, 'TicketKorean', attrs);
@@ -482,7 +481,7 @@ function ktxTicket(record) {
       </g>
       ${record.railPlatform ? print(109, 740, record.railPlatform, 32, center + ' ' + bold)
         : print(109, 737, '전광판 확인', 20, center + ' ' + bold) + print(109, 764, 'Check the schedule', 13, center)}
-      ${cell(279, '호차번호', 'Car No.', car, ktxClasses[record.seatClass] || record.seatClass)}
+      ${cell(279, '호차번호', 'Car No.', car, KTX_SEAT_CLASSES[record.seatClass] || record.seatClass)}
       ${cell(450, '좌석번호', 'Seat No.', record.seat)}
       ${print(30, 884, '영수액₩', 35, bold)}
       ${print(369, 884, fare || '—', 43, 'text-anchor="end" ' + bold)}

@@ -1,5 +1,5 @@
-import { RAIL_SEAT_CLASSES, normalizeSeatClass } from './seat-classes.js';
-import { escape as e } from './html.js';
+import { KTX_SEAT_CLASSES, RAIL_SEAT_CLASSES, normalizeSeatClass } from './seat-classes.js';
+import { escape as e, selectOptions } from './html.js';
 import { requiredRecordFields, ticketRequiredMark } from './ticket-form.js';
 import {fieldSourceBadge} from './field-sources.js';
 import { isKtxTicket } from './rail-template.js';
@@ -12,7 +12,9 @@ export function seatClassField(record) {
     return `<label class="field"><span>舱位代码${marks}</span><input type="text" name="seatClass" value="${e(value)}" placeholder="如：R" ${required ? 'required' : ''} spellcheck="false" /></label>`;
   }
   if (isKtxTicket(record)) {
-    return `<label class="field"><span>席别${marks}</span><input type="text" name="seatClass" value="${e(value)}" placeholder="如：普通室、特室" /></label>`;
+    const classes = Object.entries(KTX_SEAT_CLASSES).map(([name, korean]) => [name, `${name}（${korean}）`]);
+    if (value && !Object.hasOwn(KTX_SEAT_CLASSES, value)) classes.push([value, value]);
+    return `<label class="field"><span>席别${marks}</span><select name="seatClass"><option value="">选择席别</option>${selectOptions(classes, value)}</select></label>`;
   }
   const custom = !!value && !RAIL_SEAT_CLASSES.includes(value);
   const presets = RAIL_SEAT_CLASSES.map(label => `<option value="${e(label)}" ${value === label ? 'selected' : ''}>${e(label)}</option>`).join('');

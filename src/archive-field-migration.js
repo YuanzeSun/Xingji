@@ -1,6 +1,6 @@
 import { LOOKUP_FIELDS } from './lookup-values.js';
 import { isSourceField } from './field-sources.js';
-import { fieldsForTransport, isLockableField, RECORD_METADATA_FIELDS, validateRecord } from './model.js';
+import { fieldsForRecord, isLockableField, RECORD_METADATA_FIELDS, validateRecord } from './model.js';
 import { dateLabel } from './journey-date.js';
 import { ticketService } from './record-kind.js';
 import { escape as e } from './html.js';
@@ -21,7 +21,7 @@ function cleanRecord(row, removed) {
     if (typeof row.updatedAt !== 'string') throw new Error('删除标记缺少更新时间');
     return removeFields(row, field => ['id', 'deleted', 'updatedAt'].includes(field), removed);
   }
-  const fields = fieldsForTransport(row.type);
+  const fields = fieldsForRecord(row);
   const record = removeFields(row, field => fields.includes(field) || RECORD_METADATA_FIELDS.includes(field), removed);
   const sourceField = field => isSourceField(field, fields);
   const lookupField = field => LOOKUP_FIELDS.includes(field) && fields.includes(field);

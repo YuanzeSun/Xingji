@@ -1,3 +1,5 @@
+export const KTX_SEAT_CLASSES = Object.freeze({ 二等座: '일반실', 一等座: '우등실' });
+
 export const RAIL_SEAT_CLASSES = Object.freeze([
   '商务座', '特等座', '优选一等座', '一等座', '二等座', '高级软卧', '软卧', '硬卧', '一等卧', '二等卧', '动卧', '软座', '硬座', '新空调软卧', '新空调硬卧', '新空调软座', '新空调硬座'
 ]);
