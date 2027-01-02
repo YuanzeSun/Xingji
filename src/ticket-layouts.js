@@ -429,64 +429,74 @@ const ktxWeekdays = ['일/Sun', '월/Mon', '화/Tue', '수/Wed', '목/Thu', '금
 
 function ktxTicket(record) {
   const print = (x, y, value, size, attrs = '') => text(x, y, value, size, 'TicketKorean', attrs);
-  const center = 'text-anchor="middle"', bold = 'font-weight="700"';
+  const center = 'text-anchor="middle"', bold = 'font-weight="600"';
+  const digits = (x, y, value, size, attrs = '') =>
+    print(0, 0, value, size, `transform="translate(${x} ${y}) scale(.86 1)" font-weight="500" ${attrs}`);
   const date = calendarDate(record.departureDate);
   const [year, month, day] = date.split('-');
   const printedDate = date.length === 10
-    ? `${year}년 ${month}월 ${day}일 (${ktxWeekdays[new Date(date).getUTCDay()]})` : date || '—';
+    ? digits(109, 274, year, 40) + print(189, 274, '년', 22)
+      + digits(219, 274, month, 40) + print(260, 274, '월', 22)
+      + digits(290, 274, day, 40) + print(331, 274, '일', 22)
+      + print(366, 274, `(${ktxWeekdays[new Date(date).getUTCDay()]})`, 23)
+    : print(109, 274, date || '—', 32);
   const train = ktxService(record.service).slice(4);
   const station = (side, x, label) => {
     const place = ktxStation(record[side]);
-    return print(x, 328, label, 19) + print(x, 378, place?.korean || '—', 46, bold)
-      + print(x, 405, place?.english, 20);
+    return print(x, 324, label, 16) + print(x, 370, place?.korean || '—', 41, bold)
+      + print(x, 399, place?.english, 20);
   };
   const cell = (x, korean, english, value, extra = '') => `
-    ${print(x, 656, korean, 19, center)}
-    ${print(x, 681, english, 17, center)}
-    ${print(x, 740, value || '—', 32, center + ' ' + bold)}
-    ${print(x, 777, extra, 20, center)}`;
+    ${print(x, 650, korean, 18, center)}
+    ${print(x, 674, english, 16, center)}
+    ${digits(x, 723, value || '—', 36, center)}
+    ${print(x, 761, extra, 19, center)}`;
   const car = record.carriage && record.carriage.replace(/(?:车厢?|호차)$/, '').trim() + ' 호차';
   const fare = record.price && Number(record.price).toLocaleString('ko-KR') + '원';
   return `<rect width="560" height="1130" fill="#f7f7f0"/>
     <path d="M9 0v1130M551 0v1130" stroke="#b9c9a5" stroke-width="12" opacity=".55"/>
     <path d="M20 0v1130M540 0v1130" stroke="#c5d0b6" stroke-width="2" opacity=".55"/>
-    <g transform="translate(349 339) rotate(90) scale(1.9)" fill="#adbd93" opacity=".17" aria-hidden="true">
+    <g transform="translate(349 339) rotate(90) scale(1.9)" fill="#adbd93" opacity=".10" aria-hidden="true">
       ${KORAIL_MARK}
     </g>
     <g fill="#22211d">
-      <g transform="translate(29 81) scale(.49)" aria-label="KORAIL">${KORAIL_MARK}</g>
-      ${print(280, 158, '열 차 승 차 권', 47, center + ' ' + bold)}
-      ${print(280, 193, 'Train Ticket', 25, center)}
-      ${print(31, 260, '승차일자', 17)}
-      ${print(31, 279, 'YYYY.MM.DD', 13)}
-      ${print(116, 274, printedDate, 34, bold)}
-      <path d="M28 296H532 M28 825H532" fill="none" stroke="#22211d" stroke-width="8"/>
-      <path d="M28 521H532" fill="none" stroke="#55534a" stroke-width="1.6"/>
+      <g transform="translate(29 78) scale(.49)" aria-label="KORAIL">${KORAIL_MARK}</g>
+      ${print(280, 156, '열 차 승 차 권', 41, center + ' font-weight="500" letter-spacing="2"')}
+      ${print(280, 186, 'Train Ticket', 24, center)}
+      ${print(31, 258, '승차일자', 15)}
+      ${print(31, 275, 'YYYY.MM.DD', 12)}
+      ${printedDate}
+      <path d="M28 292H532 M28 517H532 M28 609H532 M28 781H532 M28 1016H532"
+        fill="none" stroke="#615e52" stroke-width="1.5" stroke-dasharray="1.6 4.2"/>
       ${station('origin', 30, '출발 From')}
       ${station('destination', 310, '도착 To')}
-      <path d="M224 441h34v-13l26 21-26 21v-13h-34z"/>
-      ${record.departureTime ? '<rect x="29" y="418" width="154" height="64" />' : ''}
-      ${print(106, 470, record.departureTime || '—', 51, center + (record.departureTime ? ' fill="#f7f7f0"' : ''))}
-      ${print(310, 470, record.arrivalTime || '—', 51)}
-      ${print(29, 508, '※ 승차일시와 이용구간을 확인하시기 바랍니다.', 19)}
-      ${print(31, 553, 'Train No.', 17)}
-      ${print(29, 602, train ? train + ' 열차' : '—', 38, bold)}
-      <g transform="translate(191 571) scale(1.48)" aria-label="KTX">${KTX_MARK}</g>
-      ${ktxStation(record.destination)?.korean === '부산' ? print(512, 596, '(부산행)', 23, 'text-anchor="end"') : ''}
-      <path d="M28 627H189V803H28Z M199 627H359V803H199Z M369 627H532V803H369Z" fill="none" stroke="#4e4d43" stroke-width="1.6"/>
-      ${!record.railPlatform ? '<path d="M42 635h133v29H42Z M76 666h65v23H76Z" />' : ''}
+      <path d="M221 433h34v-13l26 21-26 21v-13h-34z"/>
+      ${record.departureTime ? '<rect x="29" y="415" width="123" height="59" />' : ''}
+      ${digits(90, 462, record.departureTime || '—', 50, center + (record.departureTime ? ' fill="#f7f7f0"' : ''))}
+      ${digits(310, 462, record.arrivalTime || '—', 50)}
+      ${print(29, 501, '※ 승차일시와 이용구간을 반드시 확인하시기 바랍니다.', 20)}
+      ${print(31, 545, 'Train No.', 17)}
+      ${digits(29, 591, train ? train + ' 열차' : '—', 36)}
+      <g transform="translate(190 564) scale(1.34)" aria-label="KTX">${KTX_MARK}</g>
+      ${ktxStation(record.destination)?.korean === '부산' ? print(311, 589, '(부산행)', 22) : ''}
+      <path d="M28 610V780 M189 610V780 M199 610V780 M359 610V780 M369 610V780 M532 610V780"
+        fill="none" stroke="#595749" stroke-width="1.3"/>
+      ${!record.railPlatform ? '<path d="M50 629h118v26H50Z M79 657h60v22H79Z M29 704h159v27H29Z" />' : ''}
       <g ${!record.railPlatform ? 'fill="#f7f7f0"' : ''}>
-        ${print(109, 656, '타는 곳 번호', 19, center)}
-        ${print(109, 683, 'Tracks', 17, center)}
+        ${print(109, 650, '타는 곳 번호', 18, center)}
+        ${print(109, 674, 'Tracks', 16, center)}
+        ${!record.railPlatform ? print(109, 725, '역 전광판 확인', 19, center) : ''}
       </g>
-      ${record.railPlatform ? print(109, 740, record.railPlatform, 32, center + ' ' + bold)
-        : print(109, 737, '전광판 확인', 20, center + ' ' + bold) + print(109, 764, 'Check the schedule', 13, center)}
+      ${record.railPlatform ? digits(109, 723, record.railPlatform, 36, center)
+        : print(109, 750, 'Check the', 15, center) + print(109, 770, 'Schedule Board', 15, center)}
       ${cell(279, '호차번호', 'Car No.', car, KTX_SEAT_CLASSES[record.seatClass] || record.seatClass)}
       ${cell(450, '좌석번호', 'Seat No.', record.seat)}
-      ${print(30, 884, '영수액₩', 35, bold)}
-      ${print(369, 884, fare || '—', 43, 'text-anchor="end" ' + bold)}
-      ${record.ticketNumber ? `<path d="M28 999H532" stroke="#85847b" stroke-dasharray="4 5"/>
-        ${print(29, 1039, '승차권번호', 17)}${print(530, 1039, record.ticketNumber, 21, 'text-anchor="end"')}` : ''}
+      ${print(30, 838, '영수액₩', 34, bold)}
+      ${digits(169, 838, fare || '—', 40)}
+      ${fare ? print(31, 872, '(부가세포함)', 17) : ''}
+      ${print(528, 978, '고객센터 전화번호 : 1588-7788', 16, 'text-anchor="end"')}
+      ${print(528, 1001, '전화반환 전화번호 : 1544-8787', 16, 'text-anchor="end"')}
+      ${digits(529, 1068, record.ticketNumber, 22, 'text-anchor="end"')}
     </g>`;
 }
 
