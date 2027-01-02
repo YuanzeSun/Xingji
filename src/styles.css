@@ -781,11 +781,7 @@ dialog.related-tickets-dialog.with-flight-comparison{width:min(700px,calc(100% -
 .rail-lookup .field{margin:14px 0 0;max-width:240px}
 .rail-lookup-status{font-size:13px;line-height:1.8;color:#5a754c;margin:12px 0 0;overflow-wrap:anywhere;white-space:pre-line}
 .rail-lookup-status:empty{display:none}
-.ktx-stops{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:14px 0 0;padding:0;list-style:none;font-size:14px;color:var(--muted)}
-.ktx-stops li{display:flex;align-items:center;gap:5px;overflow-wrap:anywhere}
-.ktx-stops li+li:before{content:"→";color:var(--muted);font-weight:400}
-.ktx-stops .rail-my-stop{color:var(--ink);font-weight:600}
-.ktx-stops small{border:1px solid #d3dfc7;padding:1px 4px;border-radius:3px;font-size:11px;color:#3f6536;white-space:nowrap}
+.rail-stops.ktx-stops{min-width:0}
 .rail-query-links{display:flex;flex-wrap:wrap;column-gap:16px}
 .rail-query-link.text-button{min-height:44px;font-size:13px;color:var(--green);text-decoration:underline;text-underline-offset:3px}
 .rail-query-link[hidden]{display:none}

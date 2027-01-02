@@ -20,7 +20,7 @@ import { isRefundReceipt } from './record-kind.js';
 import { POINTS_FARE_LABEL, RAIL_POINTS_FARE } from './ticket-fare.js';
 import { ELECTRONIC_RAIL_RECEIPT, isAnonymousRedTemplate, isElectronicRailReceipt, isKtxTicket, isOldRedTemplate, isRailReceiptTemplate, KTX_TEMPLATE } from './rail-template.js';
 import { ktxService, ktxStation } from './ktx-rail.js';
-import { KORAIL_MARK, KTX_MARK } from './data/ktx-wordmarks.js';
+import { KORAIL_MARK, KTX_CHEONGRYONG_MARK } from './data/ktx-wordmarks.js';
 import { PINYIN_ADVANCES, PINYIN_TRACKING } from './data/rail-pinyin-metrics.js';
 const text = (x, y, value, size = 30, family = 'TicketSong', attrs = '') => value ? `<text x="${x}" y="${y}" font-size="${size}" font-family="${family},TicketRailFallback,TicketSong,serif" ${attrs}>${esc(value)}</text>` : '';
 const railBody = r => isRailReceiptTemplate(r.template) ? 'TicketFang' : 'TicketSong';
@@ -441,7 +441,7 @@ function ktxTicket(record) {
       + print(366, 274, `(${ktxWeekdays[new Date(date).getUTCDay()]})`, 23)
     : print(109, 274, date || '—', 32);
   const train = ktxService(record.service).slice(4);
-  const terminus = record.ktxSchedule?.end || (ktxStation(record.destination)?.korean === '부산' ? '부산' : '');
+  const terminus = record.ktxSchedule?.stops.at(-1)?.name || (ktxStation(record.destination)?.korean === '부산' ? '부산' : '');
   const station = (side, x, label) => {
     const place = ktxStation(record[side]);
     return print(x, 324, label, 16) + print(x, 370, place?.korean || '—', 41, bold)
@@ -477,9 +477,10 @@ function ktxTicket(record) {
       ${digits(310, 462, record.arrivalTime || '—', 50)}
       ${print(29, 501, '※ 승차일시와 이용구간을 반드시 확인하시기 바랍니다.', 20)}
       ${print(31, 545, 'Train No.', 17)}
-      ${digits(29, 591, train ? train + ' 열차' : '—', 36)}
-      <g transform="translate(190 564) scale(1.34)" aria-label="KTX">${KTX_MARK}</g>
-      ${terminus ? print(311, 589, `(${terminus}행)`, 22) : ''}
+      ${digits(29, 591, train || '—', 43)}
+      ${train ? print(37 + train.length * 21, 588, '열차', 24) : ''}
+      <g transform="translate(190 561) scale(1.47)" aria-label="KTX 청룡">${KTX_CHEONGRYONG_MARK}</g>
+      ${terminus ? print(326, 589, `(${terminus}행)`, 22) : ''}
       <path d="M28 610V780 M189 610V780 M199 610V780 M359 610V780 M369 610V780 M532 610V780"
         fill="none" stroke="#595749" stroke-width="1.3"/>
       ${!record.railPlatform ? '<path d="M50 629h118v26H50Z M79 657h60v22H79Z M29 704h159v27H29Z" />' : ''}

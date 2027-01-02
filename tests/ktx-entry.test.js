@@ -9,21 +9,19 @@ import { projectPoint } from '../src/geo.js';
 import { railwayGeometry, savedRailwayNetwork } from '../src/railway-network.js';
 import { journeyStatistics } from '../src/statistics-model.js';
 import { lookupKtxSchedule } from '../src/ktx-lookup.js';
-import { validateRecord } from '../src/model.js';
+import { createRecord, validateRecord } from '../src/model.js';
 import { fullBackup, readFullBackup } from '../src/archive-backup.js';
 
 const train = { run_ymd: '20241228', trn_no: '00021' };
-const plan = {
-  ...train, dptre_stn_nm: '행신', arvl_stn_nm: '부산', dptre_stn_cd: '3900361', arvl_stn_cd: '3900114',
-  trn_plan_dptre_dt: '2024-12-28 08:30:00.0', trn_plan_arvl_dt: '2024-12-28 11:16:00.0'
-};
-const stations = ['행신', '서울', '대전', '동대구', '부산'].map((stn_nm, i) => ({
-  ...train, stn_nm, stn_cd: ['3900361', '3900023', '3900073', '3900096', '3900114'][i],
-  trn_run_sn: String(i + 1), stop_se_cd: i === 0 ? '01' : i === 4 ? '05' : '11', mrnt_nm: '경부선',
-  trn_dptre_dt: '2024-12-28 08:59:00.0', trn_arvl_dt: '2024-12-28 11:22:00.0'
+const observed = time => time && `2024-12-28 ${time}:00.0`;
+const stations = [
+  ['행신', null, '08:30'], ['서울', '08:46', '08:58'], ['대전', '09:53', '09:57'],
+  ['동대구', '10:36', '10:39'], ['부산', '11:22', null]
+].map(([stn_nm, arrival, departure], i) => ({
+  ...train, stn_nm, trn_run_sn: String(i + 1), stop_se_cd: i === 0 ? '01' : i === 4 ? '05' : '11', mrnt_nm: '경부선',
+  trn_arvl_dt: observed(arrival), trn_dptre_dt: observed(departure)
 })).reverse();
 const response = item => Response.json({ response: { body: { items: { item } } } });
-const isPlan = url => url.pathname.endsWith('travelerTrainRunPlan');
 
 test('KTX paper tickets generate their ride segment only on save, even without departure time', async () => {
   const dom = new JSDOM('<div id="app"></div><div id="modal-root"></div><div id="toast-root"></div>',
@@ -45,7 +43,7 @@ test('KTX paper tickets generate their ride segment only on save, even without d
     const url = new URL(input);
     if (url.hostname !== 'openapis.korail.com') return server.fetch(input, options);
     lookups.push(url);
-    return Promise.resolve(response(isPlan(url) ? plan : stations));
+    return Promise.resolve(response(stations));
   };
   const form = () => document.querySelector('#editor-form');
   const wait = async check => {
@@ -87,7 +85,8 @@ test('KTX paper tickets generate their ride segment only on save, even without d
       service: '21', origin: '서울', destination: 'Busan', departureDate: '2024-12-28', seat: '8a', seatClass: '二等座', price: '59800'
     })) fill(form().elements[name], value);
     const paper = form().querySelector('#editor-preview svg[data-ktx-paper]');
-    assert.match(paper.textContent, /열 차 승 차 권.*서울.*부산.*21 열차/s);
+    assert.match(paper.textContent, /열 차 승 차 권.*서울.*부산.*21\s*열차/s);
+    assert.ok(paper.querySelector('g[aria-label="KTX 청룡"]'));
     assert.match(paper.textContent, /59,800원/);
     assert.match(paper.textContent, /일반실/);
     assert.equal(server.records().length, 0);
@@ -128,69 +127,76 @@ test('KTX paper tickets generate their ride segment only on save, even without d
     for (const name of ['departureTime', 'arrivalDayOffset', 'arrivalTime']) assert.equal(form().elements[name], undefined);
     form().querySelector('[data-ktx-lookup]').click();
     await wait(() => form().querySelector('.ktx-stops'));
-    assert.match(form().querySelector('[data-ktx-schedule]').textContent, /京釜线.*幸信 · 08:30.*釜山 · 11:16/);
-    assert.match(form().querySelector('#editor-preview svg').textContent, /11:16/);
-    assert.doesNotMatch(form().querySelector('#editor-preview svg').textContent, /08:30|08:59|11:22/);
+    assert.match(form().querySelector('[data-ktx-schedule]').textContent, /京釜线.*幸信.*08:30.*釜山.*11:22/s);
+    assert.match(form().querySelector('#editor-preview svg').textContent, /08:58.*11:22/s);
+    assert.doesNotMatch(form().querySelector('#editor-preview svg').textContent, /08:30|08:46/);
     form().querySelector('[data-ktx-lookup]').click();
     await wait(() => form().querySelector('[data-ktx-status]').textContent.includes('无变化'));
-    assert.equal(lookups.length, 4);
+    assert.equal(lookups.length, 2);
+    assert.ok(lookups.every(url => url.pathname.endsWith('/travelerTrainRunInfo')));
     assert.equal(lookups[0].searchParams.get('cond[trn_no::EQ]'), '00021');
     submit();
-    await wait(() => !form() && server.records()[0].arrivalTime === '11:16');
+    await wait(() => !form() && server.records()[0].arrivalTime === '11:22');
     const updated = server.records()[0];
     assert.deepEqual(updated.railRoute.segments, record.railRoute.segments);
     assert.deepEqual(updated.railRoute.stops.map(stop => stop.name), ['首尔', '大田', '东大邱', '釜山']);
-    assert.deepEqual(updated.ktxSchedule, {
-      service: 'KTX 21', day: '2024-12-28', start: '행신', end: '부산', intermediateStops: ['서울', '대전', '동대구'],
-      line: '경부선', startTime: '08:30', endTime: '11:16', endDayOffset: 0
-    });
+    assert.equal(updated.ktxSchedule.line, '경부선');
+    assert.deepEqual(updated.ktxSchedule.stops[1], { name: '서울', arrival: '2024-12-28 08:46', departure: '2024-12-28 08:58' });
     const backup = JSON.stringify(fullBackup([updated]));
-    assert.doesNotMatch(backup, /2024-12-28 (08:59|11:22)|trn_run_sn|3900361|trn_arvl_dt|trn_dptre_dt|actualDepartureTime|actualArrivalTime/);
+    assert.doesNotMatch(backup, /trn_run_sn|trn_arvl_dt|trn_dptre_dt|actualDepartureTime|actualArrivalTime/);
     assert.deepEqual(readFullBackup(JSON.parse(backup)).records[0].ktxSchedule, updated.ktxSchedule);
-    assert.equal(updated.fieldSources.ktxSchedule, 'korail');
-    assert.equal(updated.fieldSources.arrivalTime, 'korail');
-    assert.equal(updated.departureTime, '');
-    assert.equal(updated.fieldSources.departureTime, undefined);
-    assert.equal(validateRecord({ ...updated, departureTime: '08:59' }).departureTime, '');
+    for (const key of ['ktxSchedule', 'departureTime', 'arrivalTime']) assert.equal(updated.fieldSources[key], 'korail');
+    assert.equal(updated.departureTime, '08:58');
+    assert.equal(validateRecord({ ...updated, departureTime: '08:59' }).departureTime, '08:58');
+    const ride = scheduledJourneyTiming(updated);
+    assert.equal((ride.arrival - ride.departure) / 60_000, 144);
     const fullRide = validateRecord({ ...updated, origin: '幸信', originCode: '', railRoute: '' });
     const { departure, arrival } = scheduledJourneyTiming(fullRide);
-    assert.equal((arrival - departure) / 60_000, 166);
+    assert.equal((arrival - departure) / 60_000, 172);
     assert.equal(new Date(departure).toISOString(), '2024-12-27T23:30:00.000Z');
     assert.equal(validateRecord({ ...updated, service: 'KTX 23' }).ktxSchedule, undefined);
     document.querySelector('[data-action="view"][data-id="' + record.id + '"]').click();
     await wait(() => document.querySelector('dialog .ktx-stops'));
-    assert.deepEqual(Array.from(document.querySelectorAll('dialog .ktx-stops li'), li => li.textContent),
-      ['幸信', '首尔上车', '大田', '东大邱', '釜山下车']);
+    assert.deepEqual(Array.from(document.querySelectorAll('dialog .ktx-stops tbody tr'), row =>
+      Array.from(row.cells, cell => cell.textContent)), [
+      ['幸信', '—', '08:30'], ['首尔上车', '08:46', '08:58'], ['大田', '09:53', '09:57'],
+      ['东大邱', '10:36', '10:39'], ['釜山下车', '11:22', '—']
+    ]);
     document.querySelector('dialog [data-action="edit"]').click();
     await wait(form);
     assert.ok(form().querySelector('.ktx-stops'));
     fill(form().elements.destination, '大田');
     assert.equal(form().querySelector('.ktx-stops'), null);
-    assert.doesNotMatch(form().querySelector('#editor-preview svg').textContent, /11:16/);
+    assert.doesNotMatch(form().querySelector('#editor-preview svg').textContent, /08:58|11:22/);
   } finally {
     window.dispatchEvent(new window.Event('offline'));
     dom.window.close();
   }
 });
 
-test('Korail keeps partial plans separate from confirmed stops and rejects conflicting segments', async () => {
-  const record = { service: '21', departureDate: '2024-12-28', origin: '首尔', destination: '釜山' };
-  const lookup = (data, rows, trip = record) => lookupKtxSchedule(trip, {
-    fetcher: async url => response(isPlan(url) ? data : rows), now: Date.parse('2024-12-30')
+test('Korail uses only the selected run and the actual times at the two selected stations', async () => {
+  const record = { type: 'rail', template: 'rail-ktx', service: '21', departureDate: '2024-12-28', origin: '大田', destination: '东大邱' };
+  const lookup = (rows, trip = record) => lookupKtxSchedule(trip, {
+    fetcher: async () => response(rows), now: Date.parse('2024-12-30')
   });
-  const planOnly = await lookupKtxSchedule(record, {
-    fetcher: async url => { assert.ok(isPlan(url)); return response(plan); }, now: Date.parse('2024-12-27T15:30Z')
-  });
-  assert.equal(planOnly.intermediateStops, undefined);
-  assert.equal(planOnly.startTime, '08:30');
-  const stopsOnly = await lookup([], stations);
-  assert.deepEqual(stopsOnly.intermediateStops, ['서울', '대전', '동대구']);
-  assert.equal(stopsOnly.startTime, undefined);
-  assert.equal(stopsOnly.endTime, undefined);
-  assert.equal(await lookup(plan, stations, { ...record, origin: '光明' }), undefined);
-  assert.equal((await lookup(plan, stations.slice(1))).intermediateStops, undefined);
-  const complete = await lookup(plan, stations);
-  assert.deepEqual(await lookup(plan, [], { ...record, ktxSchedule: complete }), complete);
-  assert.equal(await lookup({ ...plan, run_ymd: '20241229' }, []), undefined);
-  await assert.rejects(lookup({ ...plan, arvl_stn_cd: '3900000' }, stations), /首末站不一致/);
+  await assert.rejects(lookupKtxSchedule(record, {
+    fetcher: () => assert.fail('unexpected lookup'), now: Date.parse('2024-12-27T15:30Z')
+  }), /次日/);
+  assert.equal(await lookup(stations, { ...record, origin: '光明' }), undefined);
+  await assert.rejects(lookup(stations.slice(1)), /经停站不完整/);
+  assert.equal(await lookup(stations.map(row => ({ ...row, run_ymd: '20241229' }))), undefined);
+  assert.equal(await lookup(stations.map(row => ({ ...row, trn_no: '00022' }))), undefined);
+  const ride = createRecord({ ...record, ktxSchedule: await lookup(stations) });
+  assert.equal(ride.departureTime, '09:57');
+  assert.equal(ride.arrivalTime, '10:36');
+  const partial = stations.map(row => row.stn_nm === '대전' ? { ...row, trn_dptre_dt: null } : row);
+  const missing = createRecord({ ...record, ktxSchedule: await lookup(partial) });
+  assert.equal(missing.departureTime, '');
+  assert.equal(missing.arrivalTime, '10:36');
+  assert.equal(await lookup(stations.map(row => row.stn_nm === '대전' ? { ...row, trn_dptre_dt: observed('08:00') } : row)), undefined);
+  const toBusan = { ...record, destination: '釜山' };
+  const later = [{ ...stations[0], trn_arvl_dt: '2024-12-29 00:02:00.0' }, ...stations.slice(1)];
+  const overnight = createRecord({ ...toBusan, ktxSchedule: await lookup(later, toBusan) });
+  assert.equal(overnight.arrivalDayOffset, 1);
+  assert.equal(overnight.arrivalTime, '00:02');
 });

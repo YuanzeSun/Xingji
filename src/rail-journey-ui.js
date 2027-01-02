@@ -87,23 +87,23 @@ function coachesMarkup(record, coaches) {
 export function ktxScheduleMarkup(record) {
   const schedule = record.ktxSchedule;
   if (!schedule) return '';
-  const { start, end, line, startTime, endTime, endDayOffset } = schedule;
-  const label = station => ktxStation(station)?.name || station;
+  const { stops, day, line } = schedule;
+  const { from, to } = ktxStopRange(schedule, ktxRange(record));
   const mainLine = line === '경부선' ? '京釜线 · 경부선' : line;
-  const endDay = endDayOffset ? '+' + endDayOffset + ' 天 ' : '';
-  const endpoints = facts([
-    [startTime ? '计划始发' : '始发站', [label(start), startTime].filter(Boolean).join(' · ')],
-    [endTime ? '计划终到' : '终到站', [label(end), endTime && endDay + endTime].filter(Boolean).join(' · ')]
-  ]);
-  let list = '';
-  if (schedule.intermediateStops) {
-    const { stops, from, to } = ktxStopRange(schedule, ktxRange(record));
-    list = `<ol class="ktx-stops" aria-label="列车停站">${stops.map((station, index) => {
-      const marker = index === from ? '上车' : index === to ? '下车' : '';
-      return `<li class="${index >= from && index <= to ? 'rail-my-stop' : 'rail-outside-stop'}">${e(label(station))}${marker ? '<small>' + marker + '</small>' : ''}</li>`;
-    }).join('')}</ol>`;
-  }
-  return `<section class="rail-journey-section"><div class="rail-section-heading"><h3>列车全程</h3>${mainLine ? '<span>主运行线路 · ' + e(mainLine) + '</span>' : ''}</div>${endpoints}${list}</section>`;
+  const time = value => !value ? '—' : (value.startsWith(day) ? '' : '<small>' + e(value.slice(0, 10)) + '</small>') +
+    '<time>' + e(value.slice(11)) + '</time>';
+  const rows = stops.map(({ name, arrival, departure }, index) => {
+    const marker = index === from ? '上车' : index === to ? '下车' : '';
+    const style = index < from || index > to ? 'rail-outside-stop' : marker ? 'rail-my-stop rail-endpoint' : 'rail-my-stop';
+    return `<tr class="${style}"><th scope="row">${e(ktxStation(name)?.name || name)}${marker ? '<small>' + marker + '</small>' : ''}</th>
+      <td>${time(arrival)}</td><td>${time(departure)}</td></tr>`;
+  }).join('');
+  return `<section class="rail-journey-section">
+    <div class="rail-section-heading"><h3>列车全程</h3>${mainLine ? '<span>主运行线路 · ' + e(mainLine) + '</span>' : ''}</div>
+    <div class="rail-stops-scroll" tabindex="0" role="region" aria-label="Korail 实际到发时刻">
+      <table class="rail-stops ktx-stops"><thead><tr><th>车站</th><th>实际到达</th><th>实际出发</th></tr></thead><tbody>${rows}</tbody></table>
+    </div>
+  </section>`;
 }
 
 export function railJourneyMarkup(record, records = []) {

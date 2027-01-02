@@ -1,6 +1,6 @@
 import { KTX_STATIONS, KTX_TRACK } from './data/ktx-corridor.js';
 import { calendarDate } from './journey-date.js';
-import { isDayOffset } from './journey-days.js';
+import { journeyDayOffset } from './journey-days.js';
 
 export const KTX_ROUTE_SOURCE = 'ktx-gyeongbu';
 export const KTX_ZONE = 'Asia/Seoul';
@@ -38,42 +38,51 @@ export function ktxMileage({ from, to }) {
   return from.mileage === null ? '' : String(Number((to.mileage - from.mileage).toFixed(1)));
 }
 
-// An absent list means the intermediate stops are unknown. An empty array means a nonstop train.
-export function ktxStopRange(schedule, range) {
-  const stops = [schedule.start, ...schedule.intermediateStops, schedule.end];
-  return { stops, from: stops.indexOf(range.from.korean), to: stops.indexOf(range.to.korean) };
+export function ktxStopRange({ stops }, range) {
+  const index = station => stops.findIndex(stop => stop.name === station.korean);
+  return { from: index(range.from), to: index(range.to) };
 }
 
 export function ktxRideTimes(record, schedule) {
   const range = ktxRange(record);
-  const startsHere = schedule?.startTime && schedule.start === range?.from.korean;
-  const endsHere = schedule?.endTime && schedule.end === range?.to.korean;
+  if (!schedule || !range) return { departureTime: '', arrivalDayOffset: '', arrivalTime: '' };
+  const { from, to } = ktxStopRange(schedule, range);
+  const { departure } = schedule.stops[from], { arrival } = schedule.stops[to];
   return {
-    departureTime: startsHere ? schedule.startTime : '',
-    arrivalDayOffset: endsHere ? schedule.endDayOffset : '',
-    arrivalTime: endsHere ? schedule.endTime : ''
+    departureTime: departure?.slice(11) || '',
+    arrivalDayOffset: arrival ? journeyDayOffset(schedule.day, arrival.slice(0, 10), 'arrivalDayOffset', 'rail') : '',
+    arrivalTime: arrival?.slice(11) || ''
   };
 }
 
 export function normalizeKtxSchedule(record, schedule = record.ktxSchedule) {
   if (!schedule) return;
-  const { service, day, start, end, intermediateStops, line, startTime, endTime, endDayOffset } = schedule;
+  const { service, day, line, stops } = schedule;
   const range = ktxRange(record);
   if (!range || !service || service !== ktxService(record.service) || day !== calendarDate(record.departureDate) || day.length !== 10) return;
-  const name = value => typeof value === 'string' && value.trim() && value.length <= 60;
-  if (!name(start) || !name(end)) return;
-  const result = { service, day, start, end };
-  if (intermediateStops !== undefined) {
-    if (!Array.isArray(intermediateStops) || intermediateStops.length > 100 || !intermediateStops.every(name)) return;
-    const { stops, from, to } = ktxStopRange(schedule, range);
-    if (from < 0 || to <= from || new Set(stops).size !== stops.length) return;
-    result.intermediateStops = [...intermediateStops];
-    if (name(line)) result.line = line;
-  } else if (!(ktxStation(start)?.index <= range.from.index && ktxStation(end)?.index >= range.to.index)) return;
-  const time = value => typeof value === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
-  if (time(startTime) && time(endTime) && isDayOffset(endDayOffset, 'arrivalDayOffset', 'rail') &&
-      (endDayOffset || endTime >= startTime)) Object.assign(result, { startTime, endTime, endDayOffset });
-  if (result.intermediateStops || result.startTime) return result;
+  if (!Array.isArray(stops) || stops.length < 2 || stops.length > 100) return;
+  const nameValid = value => typeof value === 'string' && value.trim() && value.length <= 60;
+  const result = { service, day, stops: [] };
+  if (nameValid(line)) result.line = line;
+  let previous = day;
+  for (const stop of stops) {
+    if (!nameValid(stop?.name)) return;
+    const item = { name: stop.name };
+    for (const key of ['arrival', 'departure']) {
+      const value = stop[key];
+      if (!value) continue;
+      if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\d (?:[01]\d|2[0-3]):[0-5]\d$/.test(value) ||
+          value < previous || journeyDayOffset(day, value.slice(0, 10), 'arrivalDayOffset', 'rail') === '') return;
+      item[key] = value;
+      previous = value;
+    }
+    result.stops.push(item);
+  }
+  const { from, to } = ktxStopRange(result, range);
+  if (from < 0 || to <= from || new Set(stops.map(stop => stop.name)).size !== stops.length) return;
+  const departure = stops[from].departure;
+  if (departure && !departure.startsWith(day)) return;
+  return result;
 }
 
 export function buildKtxRoute(record, range, queriedAt = new Date().toISOString()) {
@@ -82,8 +91,8 @@ export function buildKtxRoute(record, range, queriedAt = new Date().toISOString(
   const line = segments.flat();
   const mileage = ktxMileage(range);
   const schedule = normalizeKtxSchedule(record);
-  const ride = schedule?.intermediateStops && ktxStopRange(schedule, range);
-  const stops = ride ? ride.stops.slice(ride.from, ride.to + 1).map(ktxStation).filter(Boolean) : [from, to];
+  const ride = schedule && ktxStopRange(schedule, range);
+  const stops = ride ? schedule.stops.slice(ride.from, ride.to + 1).map(stop => ktxStation(stop.name)).filter(Boolean) : [from, to];
   return {
     service: ktxService(record.service), origin: from.name, destination: to.name, queriedAt,
     source: KTX_ROUTE_SOURCE, segments,
