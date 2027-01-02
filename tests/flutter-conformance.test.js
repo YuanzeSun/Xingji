@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {calendarDate,dateLabel} from '../src/journey-date.js';
-import {DAY_OFFSET_FIELDS} from '../src/journey-days.js';
 import {deduplicateRecords,mergeThreeWay,validateRecord,FIELDS,SCHEMA_VERSION,TEMPLATES} from '../src/model.js';
 import {readBCBP} from '../src/bcbp-reader.js';
 import {railLineFixtures} from './helpers/rail-line-fixtures.js';
@@ -14,10 +13,11 @@ test('shared rail line fixtures track the verified browser geometry matcher',asy
 });
 const flutterOnlyFields = ['airline', 'boardingCodeOperatingFlight', 'arrivalDate', 'actualDepartureDate', 'actualArrivalDate'];
 const sharedRecord = record => Object.fromEntries(Object.entries(record).filter(([field]) =>
-  !flutterOnlyFields.includes(field) && !DAY_OFFSET_FIELDS.includes(field)));
+  !flutterOnlyFields.includes(field) && !fields.webOnlyFields.includes(field)));
 test('shared Flutter and Web archive fields match with documented Web additions',()=>{
   assert.deepEqual(fields.fields.filter(field => !flutterOnlyFields.includes(field)),
-    FIELDS.filter(field => !DAY_OFFSET_FIELDS.includes(field)));
+    FIELDS.filter(field => !fields.webOnlyFields.includes(field)));
+  assert.deepEqual(FIELDS.filter(field => fields.webOnlyFields.includes(field)), fields.webOnlyFields);
   assert.equal(fields.schemaVersion,SCHEMA_VERSION);
   assert.deepEqual({...fields.templates, ...fields.webOnlyTemplates},TEMPLATES);
 });

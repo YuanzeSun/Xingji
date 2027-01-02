@@ -66,7 +66,8 @@ export function clearLookupValues(record) {
   for(const key of Object.keys(record.lookupValues || {}))if(isLookupValue(record,key)){record[key]='';changes[key]='';}
   record.lookupValues={};record.railJourney='';record.railRoute='';
   delete record.flightStop;
-  const removed = [...Object.keys(changes),'railJourney','railRoute','flightStop'];
+  delete record.ktxSchedule;
+  const removed = [...Object.keys(changes),'railJourney','railRoute','flightStop','ktxSchedule'];
   record.fieldSources={...record.fieldSources};
   if (record.railFieldDates) record.railFieldDates = { ...record.railFieldDates };
   for (const key of removed) {

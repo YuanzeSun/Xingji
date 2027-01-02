@@ -1,4 +1,6 @@
 import { KTX_STATIONS, KTX_TRACK } from './data/ktx-corridor.js';
+import { calendarDate } from './journey-date.js';
+import { isDayOffset } from './journey-days.js';
 
 export const KTX_ROUTE_SOURCE = 'ktx-gyeongbu';
 export const KTX_ZONE = 'Asia/Seoul';
@@ -36,15 +38,56 @@ export function ktxMileage({ from, to }) {
   return from.mileage === null ? '' : String(Number((to.mileage - from.mileage).toFixed(1)));
 }
 
+// An absent list means the intermediate stops are unknown. An empty array means a nonstop train.
+export function ktxStopRange(schedule, range) {
+  const stops = [schedule.start, ...schedule.intermediateStops, schedule.end];
+  return { stops, from: stops.indexOf(range.from.korean), to: stops.indexOf(range.to.korean) };
+}
+
+export function ktxRideTimes(record, schedule) {
+  const range = ktxRange(record);
+  const startsHere = schedule?.startTime && schedule.start === range?.from.korean;
+  const endsHere = schedule?.endTime && schedule.end === range?.to.korean;
+  return {
+    departureTime: startsHere ? schedule.startTime : '',
+    arrivalDayOffset: endsHere ? schedule.endDayOffset : '',
+    arrivalTime: endsHere ? schedule.endTime : ''
+  };
+}
+
+export function normalizeKtxSchedule(record, schedule = record.ktxSchedule) {
+  if (!schedule) return;
+  const { service, day, start, end, intermediateStops, line, startTime, endTime, endDayOffset } = schedule;
+  const range = ktxRange(record);
+  if (!range || !service || service !== ktxService(record.service) || day !== calendarDate(record.departureDate) || day.length !== 10) return;
+  const name = value => typeof value === 'string' && value.trim() && value.length <= 60;
+  if (!name(start) || !name(end)) return;
+  const result = { service, day, start, end };
+  if (intermediateStops !== undefined) {
+    if (!Array.isArray(intermediateStops) || intermediateStops.length > 100 || !intermediateStops.every(name)) return;
+    const { stops, from, to } = ktxStopRange(schedule, range);
+    if (from < 0 || to <= from || new Set(stops).size !== stops.length) return;
+    result.intermediateStops = [...intermediateStops];
+    if (name(line)) result.line = line;
+  } else if (!(ktxStation(start)?.index <= range.from.index && ktxStation(end)?.index >= range.to.index)) return;
+  const time = value => typeof value === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
+  if (time(startTime) && time(endTime) && isDayOffset(endDayOffset, 'arrivalDayOffset', 'rail') &&
+      (endDayOffset || endTime >= startTime)) Object.assign(result, { startTime, endTime, endDayOffset });
+  if (result.intermediateStops || result.startTime) return result;
+}
+
 export function buildKtxRoute(record, range, queriedAt = new Date().toISOString()) {
   const { from, to } = range;
   const segments = KTX_TRACK.slice(from.index, to.index);
   const line = segments.flat();
   const mileage = ktxMileage(range);
+  const schedule = normalizeKtxSchedule(record);
+  const ride = schedule?.intermediateStops && ktxStopRange(schedule, range);
+  const stops = ride ? ride.stops.slice(ride.from, ride.to + 1).map(ktxStation).filter(Boolean) : [from, to];
   return {
     service: ktxService(record.service), origin: from.name, destination: to.name, queriedAt,
     source: KTX_ROUTE_SOURCE, segments,
-    stops: [from, to].map(({ name, coordinates }) => ({ name, coordinates })),
+    stops: stops.map(({ name, coordinates }) => ({ name, coordinates })),
     lineLabels: [{ name: '京釜高速线', coordinates: line[Math.floor(line.length / 2)],
       ...(mileage && { distanceKm: Number(mileage) }) }]
   };

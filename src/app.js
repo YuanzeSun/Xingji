@@ -95,7 +95,7 @@ const icons = {
   compass: '<circle cx="12" cy="12" r="9"/><path d="m16 8-2.4 5.6L8 16l2.4-5.6L16 8Z"/>'
 };
 const icon = (name, cls = '') => `<svg class="icon ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name] || icons.ticket}</svg>`;
-const labels = { ...BOARDING_METADATA_LABELS, flightStop: '经停机场', ...SUPPLEMENT_FIELDS, railPlatform:'上车站台', type: '交通方式', template: '票面样式', origin: '出发站 / 机场', destination: '到达站 / 机场', originCity: '出发城市', destinationCity: '到达城市', originCode: '出发站拼音 / 机场码', destinationCode: '到达站拼音 / 机场码', service: '车次 / 航班号', departureDate: '出发日期', departureTime: '出发时间', arrivalDayOffset: '到达日期', arrivalTime: '到达时间', departureZone: '出发地时区', arrivalZone: '到达地时区', passenger: '旅客姓名', identity: '证件号（身份证 / 护照）', carriage: '车厢', seat: '座位 / 铺位', seatClass: '席别 / 舱位', price: '票价（元）', orderNumber: '订单号', ticketNumber: '票号', saleCode: '底部售票码', issuer: '售票站', gate: '检票口 / 登机口', departureTerminal: '出发航站楼', arrivalTerminal: '到达航站楼', boardingTime: '登机时间', aircraft: '机型', railBureau: '担当路局', railModel: '车型', railTrainsets:'车组编号', railInvoice:'电子报销凭证资料', railPowerSupply:'供电制式', railMileage:'铁路里程（km）', flightTrack: '飞行航迹', flightDistance:'航程距离（km）', railRunner: '担当客运段', railCarOwner: '车辆归属单位', railJourney: '铁路行程资料', aircraftRegistration: '飞机编号', pnr: '订座编号 PNR', provenance: '票面性质', deleted: '删除状态', ticketMarks: '票面标识', ticketCode: '条码', boardingCode: '机票条码' };
+const labels = { ...BOARDING_METADATA_LABELS, flightStop: '经停机场', ...SUPPLEMENT_FIELDS, railPlatform:'上车站台', type: '交通方式', template: '票面样式', origin: '出发站 / 机场', destination: '到达站 / 机场', originCity: '出发城市', destinationCity: '到达城市', originCode: '出发站拼音 / 机场码', destinationCode: '到达站拼音 / 机场码', service: '车次 / 航班号', departureDate: '出发日期', departureTime: '出发时间', arrivalDayOffset: '到达日期', arrivalTime: '到达时间', departureZone: '出发地时区', arrivalZone: '到达地时区', passenger: '旅客姓名', identity: '证件号（身份证 / 护照）', carriage: '车厢', seat: '座位 / 铺位', seatClass: '席别 / 舱位', price: '票价（元）', orderNumber: '订单号', ticketNumber: '票号', saleCode: '底部售票码', issuer: '售票站', gate: '检票口 / 登机口', departureTerminal: '出发航站楼', arrivalTerminal: '到达航站楼', boardingTime: '登机时间', aircraft: '机型', railBureau: '担当路局', railModel: '车型', railTrainsets:'车组编号', railInvoice:'电子报销凭证资料', railPowerSupply:'供电制式', railMileage:'铁路里程（km）', flightTrack: '飞行航迹', flightDistance:'航程距离（km）', railRunner: '担当客运段', railCarOwner: '车辆归属单位', railJourney: '铁路行程资料', ktxSchedule: 'Korail 列车全程', aircraftRegistration: '飞机编号', pnr: '订座编号 PNR', provenance: '票面性质', deleted: '删除状态', ticketMarks: '票面标识', ticketCode: '条码', boardingCode: '机票条码' };
 const imports = { task: null, backup: null, railPoints: null };
 let importView = 0;
 const state = { records: [], base: [], settings: sharedSettings(), settingsBase: sharedSettings(), flightKeyDraft: null, settingsError: '', page: 'archive', profileDraft: null, profileBase: null, profileDirty: false, profileError: '', filters: searchOptions(), filterOpen: false, mapView: { layers: ['airway', 'railway'], year: 'all' }, limit: 48, showDemo: false, config: null, syncMeta: { verified: false, pending: false, head: '', revision: 0 }, connectionStatus: 'checking', saving: false, syncing: false, lastSync: null, syncMessage: '', resetRequest: null, resetting: false, flightYear: String(new Date().getFullYear()), flightResultYear: null, flightResult: null };
@@ -1138,7 +1138,7 @@ function field(key, r, options = {}) {
   const dayOffset = DAY_OFFSET_FIELDS.includes(key);
   const choices = dayOffset ? [['', '未选择'], ...dayOffsets(key, r.type).map(day => [day, dayOffsetLabel(day)])] : options.options;
   const hintText = dayOffset ? departureReferenceHint(calendarDate(r.departureDate), r.type)
-    : options.hint ?? (r.type === 'flight' ? flightTimeZoneLabel(key) : ktx && type === 'time' ? '韩国当地时间' : '');
+    : options.hint ?? (r.type === 'flight' ? flightTimeZoneLabel(key) : '');
   const description = hintText ? `aria-describedby="${key}-hint"` : '';
   const asciiParentheses = key === 'aircraft' ? ' data-ascii-parentheses' : '';
   const placeholder = ktx ? ({ origin: '如：首尔 / Seoul', destination: '如：釜山 / Busan', service: '如：21', seat: '如：8A' })[key] : placeholders[key];
@@ -1275,8 +1275,7 @@ function flightEditorSections(record) {
 function railEditorSections(record) {
   const fields = (...keys) => keys.map(key => field(key, record)).join('');
   if (isKtxTicket(record)) return [
-    editorSection('乘车行程', fields('origin', 'destination', 'service', 'departureDate') + ktxLookupMarkup + fields('departureTime') +
-      journeyTimePair(record, 'arrivalDayOffset')),
+    editorSection('乘车行程', fields('origin', 'destination', 'service', 'departureDate') + ktxLookupMarkup),
     editorSection('座席与站台', fields('carriage', 'seat', 'seatClass', 'railPlatform')),
     editorSection('票务', fields('price', 'ticketNumber'))
   ].join('');
@@ -1305,8 +1304,8 @@ function railEditorSections(record) {
 }
 
 function focusMissingTicketField(form, record, metric) {
-  if (metric === 'railLines') {
-    const query = form.querySelector('[data-rail-lookup]');
+  if (metric === 'railLines' || (metric === 'railTravelTime' && isKtxTicket(record))) {
+    const query = form.querySelector('[data-rail-lookup], [data-ktx-lookup]');
     query?.focus({ preventScroll: true });
     query?.closest('.rail-lookup')?.scrollIntoView?.({ block: 'center' });
     return;
@@ -1603,9 +1602,13 @@ function editRecord(record, {
     if (!flight && previousRecord.template !== draft.template) {
       const nextKtx = isKtxTicket(draft);
       if (ktx !== nextKtx) {
-        for (const key of ['service', 'origin', 'destination', 'originCode', 'destinationCode', 'price', 'railRoute',
+        clearEditorLookupValues();
+        const resetFields = ['service', 'origin', 'destination', 'originCode', 'destinationCode', 'price', 'railRoute',
+          'departureTime', 'arrivalDayOffset', 'arrivalTime',
           'railJourney', 'railMileage', 'railModel', 'railStanding', 'ticketMarks', 'passenger', 'identity', 'seatClass', 'issuer', 'saleCode',
-          'railBureau', 'railRunner', 'railCarOwner', 'railTrainsets', 'railPowerSupply', 'railPlatform', 'orderNumber', 'ticketNumber']) {
+          'railBureau', 'railRunner', 'railCarOwner', 'railTrainsets', 'railPowerSupply', 'railPlatform', 'orderNumber', 'ticketNumber'];
+        draft.lockedFields = draft.lockedFields.filter(key => !resetFields.includes(key));
+        for (const key of resetFields) {
           draft[key] = key === 'ticketMarks' ? [] : key === 'railStanding' ? false : '';
           delete draft.fieldSources[key];
         }

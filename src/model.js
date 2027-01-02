@@ -26,14 +26,14 @@ import { normalizeRailJourney, railJourneyMatches, normalizeRailTrainsets } from
 import { requireCompleteIdentity } from './identity.js';
 import { normalizeRailInvoice } from './rail-invoice.js';
 import { DEFAULT_RAIL_TEMPLATE, PAPER_TICKET_NUMBERS, SUPPLEMENT_FIELDS, TEMPLATES, isElectronicRailReceipt, isKtxTicket, isRailReceiptTemplate } from './rail-template.js';
-import { ktxRange, ktxService, ktxStation, KTX_MODEL } from './ktx-rail.js';
+import { ktxRange, ktxRideTimes, ktxService, ktxStation, KTX_MODEL, normalizeKtxSchedule } from './ktx-rail.js';
 export { DEFAULT_RAIL_TEMPLATE, TEMPLATES };
 export const SCHEMA_VERSION = 2;
-const OPTIONAL_FIELDS = ['railInvoice', 'flightTrack', 'flightStop', 'railShowIssuer', 'marketingFlightNumber'];
-export const FIELDS = ['type', 'template', 'origin', 'destination', 'originCity', 'destinationCity', 'originCode', 'destinationCode', 'service', 'departureDate', 'departureTime', 'arrivalDayOffset', 'arrivalTime', ...ACTUAL_FLIGHT_FIELDS, 'flightDistance', 'flightTrack', 'flightStop', 'departureZone', 'arrivalZone', 'passenger', 'identity', 'carriage', 'seat', 'seatClass', 'railStanding', 'price', 'orderNumber', 'ticketNumber', 'saleCode', 'issuer', 'railShowIssuer', 'gate', 'departureTerminal', 'arrivalTerminal', 'boardingDayOffset', 'boardingTime', 'aircraft', 'aircraftRegistration', 'railBureau', 'railModel', 'railTrainsets', 'railPowerSupply', 'railMileage', 'railRunner', 'railCarOwner', 'railPlatform', 'railRoute', 'railJourney', 'railInvoice', ...Object.keys(SUPPLEMENT_FIELDS), 'pnr', 'ticketMarks', 'ticketCode', 'boardingCode', 'boardingCodeSource', 'boardingLegIndex', ...BOARDING_METADATA_FIELDS, 'lookupValues', 'fieldSources', 'provenance', 'deleted'];
-const flightFields = FIELDS.filter(field => field !== 'orderNumber');
-const railFields = FIELDS.filter(field => field === 'arrivalDayOffset' || !DAY_OFFSET_FIELDS.includes(field));
-const ktxFields = railFields.filter(field => field !== 'passenger' && field !== 'identity');
+const OPTIONAL_FIELDS = ['railInvoice', 'ktxSchedule', 'flightTrack', 'flightStop', 'railShowIssuer', 'marketingFlightNumber'];
+export const FIELDS = ['type', 'template', 'origin', 'destination', 'originCity', 'destinationCity', 'originCode', 'destinationCode', 'service', 'departureDate', 'departureTime', 'arrivalDayOffset', 'arrivalTime', ...ACTUAL_FLIGHT_FIELDS, 'flightDistance', 'flightTrack', 'flightStop', 'departureZone', 'arrivalZone', 'passenger', 'identity', 'carriage', 'seat', 'seatClass', 'railStanding', 'price', 'orderNumber', 'ticketNumber', 'saleCode', 'issuer', 'railShowIssuer', 'gate', 'departureTerminal', 'arrivalTerminal', 'boardingDayOffset', 'boardingTime', 'aircraft', 'aircraftRegistration', 'railBureau', 'railModel', 'railTrainsets', 'railPowerSupply', 'railMileage', 'railRunner', 'railCarOwner', 'railPlatform', 'railRoute', 'railJourney', 'ktxSchedule', 'railInvoice', ...Object.keys(SUPPLEMENT_FIELDS), 'pnr', 'ticketMarks', 'ticketCode', 'boardingCode', 'boardingCodeSource', 'boardingLegIndex', ...BOARDING_METADATA_FIELDS, 'lookupValues', 'fieldSources', 'provenance', 'deleted'];
+const flightFields = FIELDS.filter(field => field !== 'orderNumber' && field !== 'ktxSchedule');
+const railFields = FIELDS.filter(field => field !== 'ktxSchedule' && (field === 'arrivalDayOffset' || !DAY_OFFSET_FIELDS.includes(field)));
+const ktxFields = [...railFields.filter(field => field !== 'passenger' && field !== 'identity' && !ACTUAL_FLIGHT_FIELDS.includes(field)), 'ktxSchedule'];
 export function fieldsForRecord(record) {
   if (record.type === 'flight') return flightFields;
   return isKtxTicket(record) ? ktxFields : railFields;
@@ -80,7 +80,7 @@ export function validateRecord(input) {
   const fields = fieldsForRecord(input);
   const out = { id: input.id };
   for (const field of fields) {
-    if (field === 'flightTrack' || field === 'flightStop') continue;
+    if (field === 'flightTrack' || field === 'flightStop' || field === 'ktxSchedule') continue;
     if (field === 'railShowIssuer') {
       if (isRailReceiptTemplate(input.template) && input.railShowIssuer === true) out.railShowIssuer = true;
       continue;
@@ -144,6 +144,11 @@ export function validateRecord(input) {
     const service = ktxService(out.service);
     if (out.service && !service) throw Object.assign(new Error('请填写有效的 KTX 车次。'), { fields: ['service'] });
     out.service = service;
+    const schedule = normalizeKtxSchedule(input);
+    if (schedule) out.ktxSchedule = schedule;
+    const times = ktxRideTimes(out, schedule);
+    Object.assign(out, times);
+    markFieldSources(out, ['ktxSchedule', ...Object.keys(times)], 'korail');
     out.railModel = KTX_MODEL;
     out.fieldSources.railModel = 'default';
     delete out.fieldSources.railJourney;

@@ -441,6 +441,7 @@ function ktxTicket(record) {
       + print(366, 274, `(${ktxWeekdays[new Date(date).getUTCDay()]})`, 23)
     : print(109, 274, date || '—', 32);
   const train = ktxService(record.service).slice(4);
+  const terminus = record.ktxSchedule?.end || (ktxStation(record.destination)?.korean === '부산' ? '부산' : '');
   const station = (side, x, label) => {
     const place = ktxStation(record[side]);
     return print(x, 324, label, 16) + print(x, 370, place?.korean || '—', 41, bold)
@@ -478,7 +479,7 @@ function ktxTicket(record) {
       ${print(31, 545, 'Train No.', 17)}
       ${digits(29, 591, train ? train + ' 열차' : '—', 36)}
       <g transform="translate(190 564) scale(1.34)" aria-label="KTX">${KTX_MARK}</g>
-      ${ktxStation(record.destination)?.korean === '부산' ? print(311, 589, '(부산행)', 22) : ''}
+      ${terminus ? print(311, 589, `(${terminus}행)`, 22) : ''}
       <path d="M28 610V780 M189 610V780 M199 610V780 M359 610V780 M369 610V780 M532 610V780"
         fill="none" stroke="#595749" stroke-width="1.3"/>
       ${!record.railPlatform ? '<path d="M50 629h118v26H50Z M79 657h60v22H79Z M29 704h159v27H29Z" />' : ''}

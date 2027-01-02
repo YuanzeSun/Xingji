@@ -75,6 +75,13 @@
     "provenance",
     "deleted"
   ],
+  "webOnlyFields": [
+    "arrivalDayOffset",
+    "actualDepartureDayOffset",
+    "actualArrivalDayOffset",
+    "boardingDayOffset",
+    "ktxSchedule"
+  ],
   "lookupFields": [
     "railBureau",
     "railModel",
