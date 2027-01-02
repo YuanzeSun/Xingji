@@ -3,7 +3,7 @@ import { escape as e } from './html.js';
 import { railJourneyMatches, railJourneyRange, railTrainsetIds, isEmuModel, RAIL_TIMETABLE_REFERENCES } from './rail-journey.js';
 import { isJourneyRecord } from './record-kind.js';
 import { railLookupDataDate } from './rail-lookup-model.js';
-import { ktxRange, ktxStation, ktxStopRange } from './ktx-rail.js';
+import { ktxRange, ktxStation, ktxStopRange, normalizeKtxSchedule } from './ktx-rail.js';
 
 const source = (url, text, date, name = 'RailGo', dataDate) => `<p class="rail-journey-source"><a href="${url}" target="_blank" rel="noopener noreferrer">${text}：${name}</a>${dataDate ? ` · 资料日期 ${e(dataDate)}` : ''}${date ? ` · 查询于 ${e(new Date(date).toLocaleDateString('zh-CN'))}` : ''}</p>`;
 const facts = entries => `<dl class="rail-facts">${entries.filter(([,value])=>value).map(([name,value])=>`<div${String(value).length>35 ? ' class="rail-fact-wide"' : ''}><dt>${e(name)}</dt><dd>${e(value)}</dd></div>`).join('')}</dl>`;
@@ -85,7 +85,7 @@ function coachesMarkup(record, coaches) {
 }
 
 export function ktxScheduleMarkup(record) {
-  const schedule = record.ktxSchedule;
+  const schedule = normalizeKtxSchedule(record);
   if (!schedule) return '';
   const { stops, day, line } = schedule;
   const { from, to } = ktxStopRange(schedule, ktxRange(record));

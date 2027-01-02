@@ -9,6 +9,8 @@ import { projectPoint } from '../src/geo.js';
 import { railwayGeometry, savedRailwayNetwork } from '../src/railway-network.js';
 import { journeyStatistics } from '../src/statistics-model.js';
 import { lookupKtxSchedule } from '../src/ktx-lookup.js';
+import { railJourneyMarkup } from '../src/rail-journey-ui.js';
+import { ticketSVG } from '../src/tickets.js';
 import { createRecord, validateRecord } from '../src/model.js';
 import { fullBackup, readFullBackup } from '../src/archive-backup.js';
 
@@ -22,6 +24,18 @@ const stations = [
   trn_arvl_dt: observed(arrival), trn_dptre_dt: observed(departure)
 })).reverse();
 const response = item => Response.json({ response: { body: { items: { item } } } });
+
+test('cached KTX tickets without usable stops can render before sync without changing the record', () => {
+  const ticket = createRecord({ type: 'rail', template: 'rail-ktx', service: '21', departureDate: '2024-12-28', origin: '首尔', destination: '釜山' });
+  for (const stops of [undefined, [], [null, null], 'invalid']) {
+    const ktxSchedule = { service: ticket.service, day: '2024-12-28', end: '부산', endTime: '11:16', stops };
+    const cached = { ...ticket, ktxSchedule };
+    const before = structuredClone(cached);
+    assert.match(ticketSVG(cached), /부산행/);
+    assert.equal(railJourneyMarkup(cached), '');
+    assert.deepEqual(cached, before);
+  }
+});
 
 test('KTX paper tickets generate their ride segment only on save, even without departure time', async () => {
   const dom = new JSDOM('<div id="app"></div><div id="modal-root"></div><div id="toast-root"></div>',

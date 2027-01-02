@@ -19,7 +19,7 @@ import { AIRLINE_LOGO_DEFAULT_SOURCE } from './data/airline-logos.js';
 import { isRefundReceipt } from './record-kind.js';
 import { POINTS_FARE_LABEL, RAIL_POINTS_FARE } from './ticket-fare.js';
 import { ELECTRONIC_RAIL_RECEIPT, isAnonymousRedTemplate, isElectronicRailReceipt, isKtxTicket, isOldRedTemplate, isRailReceiptTemplate, KTX_TEMPLATE } from './rail-template.js';
-import { ktxService, ktxStation } from './ktx-rail.js';
+import { ktxService, ktxStation, normalizeKtxSchedule } from './ktx-rail.js';
 import { KORAIL_MARK, KTX_CHEONGRYONG_MARK } from './data/ktx-wordmarks.js';
 import { PINYIN_ADVANCES, PINYIN_TRACKING } from './data/rail-pinyin-metrics.js';
 const text = (x, y, value, size = 30, family = 'TicketSong', attrs = '') => value ? `<text x="${x}" y="${y}" font-size="${size}" font-family="${family},TicketRailFallback,TicketSong,serif" ${attrs}>${esc(value)}</text>` : '';
@@ -441,7 +441,7 @@ function ktxTicket(record) {
       + print(366, 274, `(${ktxWeekdays[new Date(date).getUTCDay()]})`, 23)
     : print(109, 274, date || '—', 32);
   const train = ktxService(record.service).slice(4);
-  const terminus = record.ktxSchedule?.stops.at(-1)?.name || (ktxStation(record.destination)?.korean === '부산' ? '부산' : '');
+  const terminus = normalizeKtxSchedule(record)?.stops.at(-1).name || (ktxStation(record.destination)?.korean === '부산' ? '부산' : '');
   const station = (side, x, label) => {
     const place = ktxStation(record[side]);
     return print(x, 324, label, 16) + print(x, 370, place?.korean || '—', 41, bold)
